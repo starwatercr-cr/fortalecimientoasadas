@@ -48,3 +48,12 @@ test('professional recommendation distinguishes deficit, storage gap, incomplete
 test('decision report is rendered with priorities and removed MINAE map section',()=>{
  const html=readFileSync('private/nuestra-agua.html','utf8'),js=readFileSync('private/agua.js','utf8');assert.match(html,/Recomendación técnica para la toma de decisiones/);assert(!html.includes('Consultar fuentes en el mapa del MINAE'));assert(!html.includes('mapas.da.go.cr'));assert.match(js,/RECOMENDACIÓN TÉCNICA PARA LA TOMA DE DECISIONES/);assert.match(js,/Responsable sugerido/);assert.match(js,/Entregable esperado/);
 });
+test('connection capacity display shows remaining estimate separately from projected connections',()=>{
+ const js=readFileSync('private/agua.js','utf8'),out={innerHTML:''},d={...base,flows:[10],tankCapacity:1000},ctx={el:()=>out,safe:s=>String(s),waterAnalysisComments,d,r:computeWater(d),sources:[{name:'Fuente',summer:10,winter:12,summerDate:'2026-04-01'}]};
+ vm.createContext(ctx);vm.runInContext(js.slice(js.indexOf('function renderProfessional('),js.indexOf('function renderDecision(')),ctx);
+ vm.runInContext("renderProfessional(d,r,sources,'summer')",ctx);
+ assert.match(out.innerHTML,/CONEXIONES ADICIONALES ESTIMADAS/);
+ assert.match(out.innerHTML,/Nuevas ya proyectadas<\/small><strong>50<\/strong>/);
+ assert.match(out.innerHTML,/Total del escenario<\/small><strong>450<\/strong>/);
+ assert.match(readFileSync('public/water-analysis.css','utf8'),/wa-capacity-top>b\{[^}]*white-space:nowrap/);
+});
