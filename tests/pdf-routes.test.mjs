@@ -9,7 +9,7 @@ assert.ok(fileList,'La lista de archivos privados debe estar presente');
 const protectedFiles=new Set([...fileList.matchAll(/'([^']+)'/g)].map(m=>m[1]));
 
 test('los generadores PDF y sus dependencias privadas tienen ruta autorizada',()=>{
- const pages=['contabilidad','diagnostico','disponibilidades','abonados','anc','planes','aforos','equipo','operacion','panel-gestion','nuestra-asada','bodega','morosidad','minutas'];
+ const pages=['contabilidad','diagnostico','disponibilidades','abonados','anc','planes','aforos','equipo','operacion','panel-gestion','nuestra-asada','bodega','morosidad','minutas','atencion-abonados'];
  const scripts=new Set(['assets/jspdf.umd.min.js','assets/diagnostic-fonts.js']);
  for(const page of pages){
   const html=readFileSync('private/'+page+'.html','utf8');

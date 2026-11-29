@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {casesAPI,validateCase} from '../netlify/lib/subscriber-cases.mjs';
+import {allowedTools} from '../public/tools-catalog.js';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',ID='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
+const who={user:{id:ID},role:'Administración',asada:{id:A,name:'ASADA Ejemplo'}};
+const base={date:'2026-11-28',type:'Consulta',name:'Persona de prueba',subscriber:'P-1',contact:'prueba@example.test',subject:'Solicitud de revisión',description:'Revisión del servicio',channel:'Presencial',state:'Recibido',responsible:'Administración',due:'2026-12-01',response:'',responseDate:''};
+const req=(api,data)=>new Request('https://test/api/'+api,{method:data===undefined?'GET':'POST',body:data===undefined?undefined:JSON.stringify(data)});
+const deps=(w,sb,storage=async()=>{throw Error('unexpected storage');})=>({authorized:async()=>w,sessionToken:()=>'',body:r=>r.json(),uuid:v=>typeof v==='string'&&/^[0-9a-f-]{36}$/.test(v),json:(d,status=200)=>Response.json(d,{status}),PublicError,sb,storage});
+const fail=m=>{throw Error(m);};
+test('tool catalog exposes attention and availability without resurrecting analysis',()=>{
+ const tools=allowedTools(who).filter(t=>t.areas.includes('cobros'));assert.deepEqual(tools.map(t=>t.id),['atencion','disponibilidades','morosidad']);assert(!allowedTools({...who,external:true,modules:['abonados']}).some(t=>t.id==='atencion'));
+});
+test('case validation requires response before closing; public submission cannot set state',()=>{
+ assert.equal(validateCase(base,fail).state,'Recibido');
+ assert.throws(()=>validateCase({...base,state:'Cerrado'},fail));
+ assert.equal(validateCase({...base,state:'Resuelto',response:'Respuesta',responseDate:'2026-11-29'},fail).response,'Respuesta');
+ const p=validateCase({...base,state:'Cerrado',responsible:'fake'},fail,{publicIntake:true});assert.equal(p.state,'Recibido');assert.equal(p.responsible,'');assert.equal(p.channel,'Formulario web');
+});
+test('case records preserve tracking and scope, reject stale update and unsafe attachment',async()=>{
+ let row;const calls=[];const sb=async(route,opts)=>{calls.push(route);if(opts?.method==='POST'){assert.equal(opts.body.asada_id,A);row={...opts.body,id:ID,case_no:1,version:1,attachments:[]};return [row];}assert(route.includes('asada_id=eq.'+A));if(opts?.method==='PATCH'){assert(route.includes('version=eq.'+row.version));row={...row,...opts.body};}return row?[row]:[];};
+ const d=deps(who,sb,async(method,path)=>{assert(path.startsWith(A+'/'+ID+'/'));return {url:'https://storage.example/signed'};}),call=(api,data)=>casesAPI(api.split('?')[0],req(api,data),d);
+ await call('cases-save',{payload:base,followup:'Contacto inicial'});assert.equal(row.payload.log.length,1);
+ await call('cases-save',{id:ID,version:1,payload:{...base,state:'En trámite'},followup:'Revisión de caso'});assert.equal(row.payload.log.length,2);
+ await assert.rejects(call('cases-save',{id:ID,version:1,payload:base}),e=>e.status===409);
+ await assert.rejects(call('cases-list?asada='+B),e=>e.status===403);
+ const upload=body=>casesAPI('cases-upload',new Request('https://test/api/cases-upload?id='+ID+'&version=2&name=Respaldo',{method:'POST',headers:{'Content-Type':'application/pdf'},body}),d);
+ await assert.rejects(upload('invalid'),e=>e.status===400);await upload('%PDF-1.4');assert.equal(row.attachments.length,1);
+ assert.equal((await call('cases-file?id='+ID+'&file='+row.attachments[0].id)).status,302);
+ await assert.rejects(casesAPI('cases-save',req('cases-save',{payload:base}),deps({...who,role:'Operación'},()=>{throw Error('no DB');})),e=>e.status===403);
+});
+test('public invitation is hashed, cannot submit twice, and never exposes case details',async()=>{
+ let invite,used=false;const sb=async(route,opts)=>{if(route.includes('subscriber_case_invites')&&opts?.method==='POST'){invite=opts.body;return null;}if(route.includes('rpc/submit_subscriber_case')){assert.equal(opts.body.p_hash,invite.token_hash);assert.equal(opts.body.p_payload.state,'Recibido');if(used)return [];used=true;return [{case_year:2026,case_no:2,id:ID}];}throw Error(route);};
+ const d=deps(who,sb),r=await (await casesAPI('cases-invite',req('cases-invite',{asada:A}),d)).json(),token=new URL(r.url).hash.slice(1);assert.equal(token.length,43);assert.equal(invite.token_hash.length,64);assert.notEqual(token,invite.token_hash);
+ const pub={...d,authorized:()=>{throw Error('no session should be needed');}};
+ const submit=()=>casesAPI('cases-public-submit',req('cases-public-submit',{token,payload:base,accept:true}),pub);
+ const data=await (await submit()).json();assert.deepEqual(data,{reference:'AT-2026-0002'});await assert.rejects(submit(),e=>e.status===410);
+});
+test('response generates actual unbranded PDF with recipient, case number and response only',async()=>{
+ const c={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Intl,Date};c.window=c;c.self=c;vm.createContext(c);
+ for(const file of ['jspdf.umd.min.js','minutes-fonts.js'])vm.runInContext(readFileSync('private/assets/'+file,'utf8'),c);
+ c.asada=A;c.name='ASADA Ejemplo';let generated,lines=[];const C=c.jspdf.jsPDF;c.jspdf.jsPDF=function(opts){const doc=new C(opts),original=doc.text;doc.text=function(v,...a){lines.push(String(v));return original.call(this,v,...a);};doc.save=()=>{generated=Buffer.from(doc.output('arraybuffer'));};return doc;};
+ c.r={id:ID,case_year:2026,case_no:1,payload:{...base,response:'Oficio de respuesta a la solicitud.',responseDate:'2026-11-29',log:[{note:'Nota interna'}]}};
+ const js=readFileSync('private/atencion-abonados.js','utf8');vm.runInContext("const dateLabel=s=>s;const reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');"+js.slice(js.indexOf('async function pdf('),js.indexOf("$('new-case').onclick")),c);
+ await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert(lines.some(x=>x.includes('AT-2026-0001')));assert(lines.some(x=>x.includes('Persona de prueba')));assert(lines.some(x=>x.includes('Oficio de respuesta')));assert(!lines.some(x=>/Star Water|Nota interna|Revisión del servicio/i.test(x)));
+});

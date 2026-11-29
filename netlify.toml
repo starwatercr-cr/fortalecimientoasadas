@@ -675,3 +675,15 @@
   to = "/.netlify/functions/gateway?file=assets/minutes-fonts.js"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/atencion-abonados.html"
+  to = "/.netlify/functions/gateway?file=atencion-abonados.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/atencion-abonados.js"
+  to = "/.netlify/functions/gateway?file=atencion-abonados.js"
+  status = 200
+  force = true
