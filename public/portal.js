@@ -1,7 +1,7 @@
 (() => {
  const $=id=>document.getElementById(id),message=$('portal-message');
  // All authenticated tools use the same header navigation; the module ignores public routes.
- if(!document.getElementById('portal-login-form')&&!document.getElementById('trial-register-form'))import('/workspace-navigation.js?v=2').catch(()=>{});
+ if(!document.getElementById('portal-login-form')&&!document.getElementById('trial-register-form'))import('/workspace-navigation.js?v=3').catch(()=>{});
  function notify(text){if(message)message.textContent=text;}
  async function api(route,body){const res=await fetch('/api/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});let data;try{data=await res.json();}catch{throw new Error('No pudimos conectar con la plataforma. Revise que el acceso privado esté configurado.');}if(!res.ok)throw new Error(data.error||'No fue posible completar la operación.');return data;}
  const fields=form=>Object.fromEntries(new FormData(form));

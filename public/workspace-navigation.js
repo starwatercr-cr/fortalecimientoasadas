@@ -43,13 +43,27 @@ function makeHost(){
  const brand=document.createElement('a');brand.className='brand';brand.href='/herramientas.html';brand.setAttribute('aria-label','Star Water · Mi espacio de trabajo');
  const image=document.createElement('img');image.src='/assets/logo.png';image.alt='Star Water';image.width=452;image.height=128;brand.append(image);inner.append(brand);header.append(inner);document.body.prepend(header);return inner;
 }
+function mountSupport(){
+ const existing=[...document.querySelectorAll('a.whatsapp-float')];
+ const button=existing.shift()||document.createElement('a');
+ existing.forEach(a=>a.remove());
+ button.classList.add('whatsapp-float','sw-support-float');
+ button.href='https://wa.me/50673006172?text='+encodeURIComponent('Hola, necesito apoyo con la plataforma de Star Water para ASADAS.');
+ button.target='_blank';button.rel='noopener noreferrer';
+ button.setAttribute('aria-label','Soporte Star Water por WhatsApp (abre una nueva pestaña)');
+ button.title='Soporte Star Water por WhatsApp';
+ const image=document.createElement('img');image.src='/assets/whatsapp.svg';image.width=30;image.height=30;image.alt='';
+ const tip=document.createElement('span');tip.className='whatsapp-tip sw-support-tip';tip.textContent='Soporte Star Water';tip.setAttribute('aria-hidden','true');
+ button.replaceChildren(image,tip);
+ document.body.append(button);
+}
 function mount(){
  if(!Object.hasOwn(toolAreas,page)||document.querySelector('.sw-workspace-navigation'))return;
  const protectedAdmin=document.getElementById('portal-admin');if(page==='administrar-accesos.html'&&protectedAdmin?.hidden){
    const observer=new MutationObserver(()=>{if(!protectedAdmin.hidden){observer.disconnect();mount();}});
    observer.observe(protectedAdmin,{attributes:true,attributeFilter:['hidden']});return;
  }
- const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=2';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=3';document.head.append(style);
  document.body.classList.add('sw-nav-unified');
  const host=makeHost();host.classList.add('sw-navigation-host');
  const home=page==='herramientas.html',target=returnTarget();
@@ -98,6 +112,7 @@ function mount(){
  for(const legacy of host.querySelectorAll('#nav-links,.workspace-header-nav')){suppress(legacy);const button=host.querySelector('.menu-toggle');if(button)suppress(button);}
  if(host.matches('.sw-top')){const person=host.querySelector('.sw-person');if(person&&person.children.length===1&&person.firstElementChild?.dataset.swNavReplaced==='true')suppress(person);}
  host.append(controls);
+ mountSupport();
 }
 if(Object.hasOwn(toolAreas,page)){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
