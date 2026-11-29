@@ -1,5 +1,5 @@
 import {loadLaborPDF} from './labor-pdf.js';
-import {contractsView,laborEditor,downloadSavedLabor} from './labor-ui.js';
+import {contractsView,laborEditor,downloadSavedLabor} from './labor-ui.js?v=20261129-secciones';
 import {evaluationAreas,evaluationResult,ratingLabels} from './evaluation-model.js';
 (()=>{'use strict';
 const root=document.getElementById('team'),$=q=>root.querySelector(q),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),lines=s=>esc(s).replace(/\n/g,'<br>');
