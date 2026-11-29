@@ -669,3 +669,9 @@
   to = "/.netlify/functions/gateway?file=minutas.js"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/assets/minutes-fonts.js"
+  to = "/.netlify/functions/gateway?file=assets/minutes-fonts.js"
+  status = 200
+  force = true

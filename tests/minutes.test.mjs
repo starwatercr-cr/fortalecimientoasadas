@@ -44,14 +44,21 @@ test('saved notes, agreements and signed file stay scoped and versioned',async()
  assert.equal(storageCalls[1].method,'SIGN_DOWNLOAD');
  await run('minutes-save',{id:ID,version:3,payload:{...p,notes:'Updated'}});assert.equal(row.revision,3);assert.equal(row.attachments[0].revision,2);
 });
-test('download generates a real multipage PDF with a section for signatures',async()=>{
+test('download generates a real PDF with embedded fonts, signatures, letterhead and pagination',async()=>{
  const vm=await import('node:vm'),fs=await import('node:fs');
  const c={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Intl,Date};c.window=c;c.self=c;vm.createContext(c);
- vm.runInContext(fs.readFileSync('private/assets/jspdf.umd.min.js','utf8'),c);
- let generated,filename,pages;
- const C=c.jspdf.jsPDF;c.jspdf.jsPDF=function(opts){const doc=new C({...opts,compress:false});doc.save=name=>{generated=Buffer.from(doc.output('arraybuffer'));filename=name;pages=doc.getNumberOfPages();};return doc;};
- c.asada=A;c.asadaName='ASADA Ejemplo';c.r={id:ID,revision:2,payload:{...base,notes:'Anotaciones y observaciones. '.repeat(200),participants:[{name:'Persona de prueba',role:'AyA'},{name:'Representante ASADA',role:'Administración'}]}};
+ for(const file of ['jspdf.umd.min.js','minutes-fonts.js'])vm.runInContext(fs.readFileSync('private/assets/'+file,'utf8'),c);
+ const fixture='data:image/png;base64,'+fs.readFileSync('tests/fixtures/letterhead.png').toString('base64');
+ c.SWLetterhead={load:async()=>({enabled:true,name:'ASADA de prueba',tax:'3-002-123456',email:'agua@example.invalid',address:'Costa Rica',logo:fixture})};
+ let generated,filename,pages,lines=[];
+ const C=c.jspdf.jsPDF;c.jspdf.jsPDF=function(opts){const doc=new C({...opts,compress:false});const original=doc.text;doc.text=function(value,...args){lines.push(String(value));return original.call(this,value,...args);};doc.save=name=>{generated=Buffer.from(doc.output('arraybuffer'));filename=name;pages=doc.getNumberOfPages();};return doc;};
+ c.asada=A;c.asadaName='ASADA Ejemplo';const sample={...base,subject:'Solicitud de nuevas previstas para proyecto',notes:'Se revisó la solicitud y el alcance del proyecto. La persona desarrolladora presentará la información por escrito.',participants:[{name:'Persona de prueba',role:'AyA'},{name:'Representante ASADA',role:'Administración'},{name:'Tercera persona',role:'Junta Directiva'}],agreements:[{action:'Entregar informe técnico para revisión de la Junta Directiva.',responsible:'Junta Directiva',due:'2026-12-30',status:'Pendiente'}]};
+ c.r={id:ID,revision:2,payload:sample};
  const src=fs.readFileSync('private/minutas.js','utf8');
  vm.runInContext(src.slice(src.indexOf('const dateLabel='),src.indexOf('let asada=')) + src.slice(src.indexOf('async function pdf('),src.indexOf("$('new-minute').addEventListener")),c);
- await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert.match(filename,/Minuta_2026-11-28/);assert(pages>1);const raw=generated.toString('latin1');assert.match(raw,/Firmas de las personas participantes/);assert.match(raw,/Persona de prueba/);assert.match(raw,/Representante ASADA/);
+ await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert.match(filename,/Minuta_2026-11-28/);assert.match(generated.toString('latin1'),/\/FontFile2/);
+ assert(lines.includes('05  ·  FIRMAS DE LAS PERSONAS PARTICIPANTES'));assert(lines.includes('Persona de prueba'));assert(lines.includes('Representante ASADA'));assert(lines.includes('ASADA de prueba'));assert(lines.includes('Minuta de visita y reunión'));
+ assert.equal(pages,1);fs.mkdirSync('/tmp/minutes-pdf-check',{recursive:true});fs.writeFileSync('/tmp/minutes-pdf-check/Minuta.pdf',generated);
+ c.r={id:ID,revision:2,payload:{...sample,notes:'Anotaciones y observaciones. '.repeat(200)}};
+ await vm.runInContext('pdf(r)',c);assert(pages>1);fs.writeFileSync('/tmp/minutes-pdf-check/Minuta-larga.pdf',generated);
 });

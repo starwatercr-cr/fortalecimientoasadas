@@ -27,20 +27,79 @@ function detail(r){hideEditor();current=r;const p=r.payload;const att=r.attachme
  $('minute-detail').hidden=false;$('minute-detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function pdf(r){
- const C=window.jspdf?.jsPDF;if(!C)throw Error('No se cargó el generador PDF. Actualice la página.');
- const doc=new C({unit:'mm',format:'a4',compress:true}),p=r.payload,W=210,margin=18,maxY=273,width=W-margin*2;let y=20;
- try{await window.SWLetterhead.load(asada);y=window.SWLetterhead.pdf(doc)||20;}catch{/* The ASADA title is always printed below. */}
- doc.setProperties({title:'Minuta de visita · '+p.subject,author:asadaName});
- const ensure=h=>{if(y+h>maxY){doc.addPage();y=20;}};
- const text=(v,size=10,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(32,53,64);const parts=doc.splitTextToSize(String(v||'—').replace(/\r/g,''),width);for(const l of parts){ensure(5);doc.text(l,margin,y);y+=5;}};
- const heading=v=>{ensure(15);y+=4;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,103,112);doc.text(v,margin,y);y+=7;};
- text('MINUTA DE VISITA / REUNIÓN',17,true);text(asadaName,12,true);text('Referencia: '+r.id.slice(0,8).toUpperCase()+' · Versión '+r.revision,9);
- heading('Información general');text('Asunto: '+p.subject,11,true);text('Tipo: '+p.type+' · Visitante: '+p.visitor);text('Fecha: '+dateLabel(p.date)+(p.time?' · Hora: '+p.time:''));if(p.place)text('Lugar: '+p.place);
- heading('Participantes');if(p.participants.length)p.participants.forEach((x,i)=>text((i+1)+'. '+x.name+(x.role?' · '+x.role:'')));else text('Sin participantes registrados.');
- heading('Anotaciones');text(p.notes||'Sin anotaciones.');
- heading('Acuerdos y compromisos');if(p.agreements.length)p.agreements.forEach((x,i)=>{text((i+1)+'. '+x.action,10,true);text('Responsable: '+(x.responsible||'Por definir')+' · Fecha límite: '+(x.due?dateLabel(x.due):'Por definir')+' · Estado: '+x.status,9);y+=2;});else text('Sin acuerdos registrados.');
- heading('Firmas de las personas participantes');const signatures=p.participants.length?p.participants:[{name:'Nombre y firma',role:''},{name:'Nombre y firma',role:''}];for(const x of signatures){ensure(29);y+=13;doc.setDrawColor(126,149,155);doc.line(margin,y,margin+95,y);y+=5;text(x.name,10,true);if(x.role)text(x.role,9);y+=3;}
- const count=doc.internal.getNumberOfPages();for(let i=1;i<=count;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(90,110,119);doc.text('STAR WATER · Registro de minuta · '+i+' de '+count,W-margin,288,{align:'right'});}
+ const C=window.jspdf?.jsPDF,fonts=window.SWMinutesFonts;
+ if(!C||!fonts)throw Error('No se cargó el formato de la minuta. Actualice la página.');
+ const doc=new C({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true}),p=r.payload,W=210,margin=19,edge=W-margin,width=W-margin*2,maxY=271;
+ for(const [family,style,key] of [['MinutesSans','normal','regular'],['MinutesSans','bold','semibold'],['MinutesSerif','normal','title']]){
+  const name='Minutes-'+key+'.ttf';doc.addFileToVFS(name,fonts[key]);doc.addFont(name,family,style);
+ }
+ const ink=[30,46,57],muted=[79,98,110],teal=[14,90,100],rule=[204,218,221],reference=r.id.slice(0,8).toUpperCase();
+ let y=18,letterhead=null;
+ try{letterhead=await window.SWLetterhead.load(asada);}catch{/* The ASADA name remains visible if a letterhead cannot load. */}
+ const lh=letterhead?.enabled!==false?letterhead:null;
+ const clean=v=>String(v??'').replace(/\r/g,'').normalize('NFC');
+ const style=(size=10.5,bold=false,color=ink,family='MinutesSans')=>{doc.setFont(family,bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
+ const wrap=(value,w=width,size=10.5,bold=false,color=ink,family='MinutesSans')=>{style(size,bold,color,family);return doc.splitTextToSize(clean(value)||'—',w);};
+ const line=(x1,yy,x2=edge,color=rule)=>{doc.setDrawColor(...color);doc.setLineWidth(.22);doc.line(x1,yy,x2,yy);};
+ const page=()=>{doc.addPage();style(8.2,true,muted);doc.text('MINUTA DE VISITA / REUNIÓN',margin,13);style(8,false,muted);doc.text(reference+' · Versión '+r.revision,edge,13,{align:'right'});line(margin,17);y=24;};
+ const ensure=h=>{if(y+h>maxY)page();};
+ const text=(value,{size=10.5,bold=false,color=ink,x=margin,w=width,lh:leading=5.1,family='MinutesSans'}={})=>{
+  const ls=wrap(value,w,size,bold,color,family);for(const l of ls){ensure(leading);style(size,bold,color,family);doc.text(l,x,y);y+=leading;}
+ };
+ const section=(v)=>{ensure(17);y+=3;style(9,true,teal);doc.text(v,margin,y);line(margin,y+2.3);y+=9;};
+ const field=(label,value,x,w,top)=>{
+  style(8,true,muted);doc.text(label,x,top);
+  const ls=wrap(value,w,10.3);for(let i=0;i<ls.length;i++)doc.text(ls[i],x,top+5+i*4.8);
+  return 5+ls.length*4.8;
+ };
+ // Institutional letterhead, using the same ASADA profile but the new embedded typography.
+ let headerX=margin,headerY=18,headerW=width,logoBottom=18;
+ if(lh?.logo){try{const im=doc.getImageProperties(lh.logo),scale=Math.min(25/im.width,20/im.height);doc.addImage(lh.logo,'PNG',margin,13,im.width*scale,im.height*scale);headerX+=32;headerW-=32;logoBottom=13+im.height*scale;}catch{/* A damaged logo does not suppress the ASADA identification. */}}
+ const name=lh?.name||asadaName||'ASADA';
+ for(const l of wrap(name,headerW,12.2,true)){doc.text(l,headerX,headerY);headerY+=5.3;}
+ if(lh){for(const value of [lh.tax?'Cédula jurídica: '+lh.tax:'',[lh.phone?'Teléfono: '+lh.phone:'',lh.email||''].filter(Boolean).join(' · '),lh.address||''].filter(Boolean)){for(const l of wrap(value,headerW,8.4,false,muted)){doc.text(l,headerX,headerY);headerY+=4;}}}
+ y=Math.max(headerY,logoBottom)+4;line(margin,y,edge,teal);y+=13;
+ doc.setProperties({title:'Minuta de visita · '+p.subject,author:name});
+ text('Minuta de visita y reunión',{size:23,family:'MinutesSerif',lh:9.5});y+=1;
+ style(8.6,false,muted);doc.text('Referencia: '+reference+'   |   Versión '+r.revision,margin,y);y+=8;
+ section('01  ·  INFORMACIÓN GENERAL');
+ text(p.subject,{size:12,bold:true,lh:5.8});y+=3;
+ const gap=9,col=(width-gap)/2;
+ // Compact two-column metadata; long values wrap independently.
+ for(const pairs of [[['Tipo de visita',p.type],['Visitante / institución',p.visitor]],[['Fecha y hora',dateLabel(p.date)+(p.time?' · '+p.time:'')],['Lugar',p.place||'No indicado']]]){
+  const heights=pairs.map((pair,i)=>5+wrap(pair[1],col,10.3).length*4.8);ensure(Math.max(...heights)+4);
+  const top=y;for(let i=0;i<pairs.length;i++)field(...pairs[i],margin+i*(col+gap),col,top);y+=Math.max(...heights)+3;
+ }
+ section('02  ·  PARTICIPANTES');
+ if(p.participants.length)for(const [i,x] of p.participants.entries()){
+  const desc=x.name+(x.role?' · '+x.role:'');ensure(6);style(8.8,true,teal);doc.text(String(i+1).padStart(2,'0'),margin,y);text(desc,{x:margin+9,w:width-9,lh:5.1});
+ }else text('Sin participantes registrados.',{color:muted});
+ section('03  ·  ANOTACIONES');
+ text(p.notes||'Sin anotaciones.',{lh:5.4});
+ section('04  ·  ACUERDOS Y COMPROMISOS');
+ if(p.agreements.length)for(const [i,x] of p.agreements.entries()){
+  ensure(15);style(9,true,teal);doc.text(String(i+1).padStart(2,'0'),margin,y);
+  text(x.action,{x:margin+9,w:width-9,lh:5.2});
+  text('Responsable: '+(x.responsible||'Por definir')+'   |   Fecha límite: '+(x.due?dateLabel(x.due):'Por definir')+'   |   Estado: '+x.status,{x:margin+9,w:width-9,size:8.6,color:muted,lh:4.4});
+  y+=4;
+ }else text('Sin acuerdos registrados.',{color:muted});
+ const signatures=p.participants.length?p.participants:[{name:'Nombre y firma',role:''},{name:'Nombre y firma',role:''}];
+ // Keep the section title with the first signature row and provide enough actual writing space.
+ const sigCols=signatures.length===3||signatures.length>=5?3:2,sigGap=sigCols===3?8:14,sigW=(width-sigGap*(sigCols-1))/sigCols;
+ const signatureRow=start=>signatures.slice(start,start+sigCols).map(x=>({names:wrap(x.name,sigW,9.5,true),roles:x.role?wrap(x.role,sigW,8.3,false,muted):[]}));
+ const signatureHeight=group=>30+Math.max(...group.map(g=>g.names.length*4.4+g.roles.length*4));
+ ensure(12+signatureHeight(signatureRow(0)));section('05  ·  FIRMAS DE LAS PERSONAS PARTICIPANTES');
+ for(let i=0;i<signatures.length;i+=sigCols){
+  const group=signatureRow(i),rowH=signatureHeight(group);ensure(rowH);
+  for(const [j,g] of group.entries()){
+   const x=margin+j*(sigW+sigGap);let sy=y+20;line(x,sy,x+sigW,[127,146,153]);sy+=5;
+   style(9.5,true);for(const nameLine of g.names){doc.text(nameLine,x,sy);sy+=4.4;}
+   style(8.3,false,muted);for(const roleLine of g.roles){doc.text(roleLine,x,sy);sy+=4;}
+  }y+=rowH;
+ }
+ const count=doc.internal.getNumberOfPages();for(let i=1;i<=count;i++){
+  doc.setPage(i);line(margin,282);style(8,false,muted);doc.text('STAR WATER  ·  Registro de minuta',margin,287);doc.text('Página '+i+' de '+count,edge,287,{align:'right'});
+ }
  doc.save('Minuta_'+p.date+'_'+r.id.slice(0,8)+'_v'+r.revision+'.pdf');
 }
 $('new-minute').addEventListener('click',()=>showEditor());$('cancel-editor').addEventListener('click',()=>{if(discard())hideEditor();});
