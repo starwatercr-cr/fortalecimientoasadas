@@ -5,6 +5,24 @@
   force = true
 
 [[redirects]]
+  from = "/propuestas-asesoria.html"
+  to = "/.netlify/functions/gateway?file=propuestas-asesoria.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/propuestas-asesoria.js"
+  to = "/.netlify/functions/gateway?file=propuestas-asesoria.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/advisory-proposal-pdf.js"
+  to = "/.netlify/functions/gateway?file=advisory-proposal-pdf.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/presentacion-plataforma.html"
   to = "/.netlify/functions/gateway?file=presentacion-plataforma.html"
   status = 200

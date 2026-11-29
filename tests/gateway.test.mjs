@@ -176,3 +176,21 @@ test('solo la cuenta administradora propietaria puede abrir Facturación y sus o
   assert.match(await (await handler(req('file='+file))).text(),/id="billing-access"/);
  }
 });
+
+test('cotizador de asesoría mensual se reserva a administración de Star Water',async()=>{
+ const files=['propuestas-asesoria.html','propuestas-asesoria.js','advisory-proposal-pdf.js'];
+ const config=fs.readFileSync('netlify.toml','utf8');
+ for(const f of files){
+  assert(protectedFiles.has(f));assert(!fs.existsSync('build/'+f));
+  assert(config.includes('from = "/'+f+'"\n  to = "/.netlify/functions/gateway?file='+f+'"\n  status = 200\n  force = true'));
+  assert.equal((await handler(req('file='+f,undefined,''))).status,f.endsWith('.html')?303:401);
+  for(const role of ['Administración','Junta Directiva','Operación']){mock({role});assert.equal((await handler(req('file='+f))).status,403);}
+  mock({admin:true});assert.equal((await handler(req('file='+f))).status,200);
+ }
+ const {normalizeAdvisory,formatFee}=await import('../private/advisory-proposal-pdf.js');
+ const d=normalizeAdvisory({asadaName:' ASADA prueba ',date:'2026-11-29',duration:6,fee:250000});
+ assert.equal(d.asadaName,'ASADA prueba');assert.equal(d.fee,250000);assert.match(formatFee(d.fee),/250/);
+ for(const change of [{asadaName:''},{asadaName:'x'.repeat(161)},{date:'2026-02-30'},{duration:4},{fee:-1},{fee:1.001}])assert.throws(()=>normalizeAdvisory({...d,...change}));
+ assert.match(fs.readFileSync('private/herramientas.html','utf8'),/id="sw-admin-advisory"[^>]+hidden/);
+ assert.match(fs.readFileSync('private/tools-page.js','utf8'),/advisory.hidden=who.admin!==true\|\|who.external===true/);
+});
