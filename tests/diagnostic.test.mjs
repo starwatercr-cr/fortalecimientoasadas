@@ -31,3 +31,30 @@ test('La navegación vuelve al inicio del bloque y respeta encabezado fijo y mov
  assert.match(js,/getBoundingClientRect\(\)\.bottom/);
  assert.match(js,/prefers-reduced-motion: reduce/);
 });
+
+test('Informe profesional: PDF real con fuentes embebidas, resultados, anexo completo, firma y membrete sin marca adicional',async()=>{
+ const c={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Intl,Date};c.window=c;c.self=c;vm.createContext(c);
+ for(const f of ['assets/jspdf.umd.min.js','assets/minutes-fonts.js','assets/diagnostic-fonts.js','diagnostic-model.js','diagnostic-pdf.js'])vm.runInContext(readFileSync('private/'+f,'utf8'),c);
+ const logo='data:image/png;base64,'+readFileSync('tests/fixtures/letterhead.png').toString('base64');
+ let scoped=true;c.SWLetterhead={get:()=>{if(!scoped)throw Error('No se debe consultar el membrete de otra ASADA');return {name:'ASADA de prueba',tax:'3-002-123456',logo,address:'Costa Rica'};}};
+ const original=c.jspdf.jsPDF;let lines=[],coords=[];
+ c.jspdf.jsPDF=function(opts){const doc=new original(opts),write=doc.text;doc.text=function(v,x,y,opt){lines.push(String(v));coords.push({x,y,page:doc.getCurrentPageInfo().pageNumber});return write.call(this,v,x,y,opt);};return doc;};
+ const m=c.AsadaDiagnostic.forRole('Junta Directiva'),a=Object.fromEntries(m.questions.map(q=>[q.id,{value:'1'}]));a[m.questions[0].id]={value:'0'};a[m.questions[1].id]={value:'unknown'};
+ const optional=m.questions.find(q=>q.allowNA);a[optional.id]={value:'na',reason:'No hay personal contratado.'};
+ const r=m.result(a),meta={asada:'ASADA de prueba',role:'Junta Directiva',date:'2026-11-29',evaluator:'Persona evaluadora',evaluatorRole:'Asesoría',interviewee:'Persona entrevistada',intervieweeRole:'Presidencia'};
+ const doc=c.buildDiagnosticPDF({meta,result:r,notes:{0:'Información pendiente y monto ₡100.000.'},signature:logo});
+ const bytes=Buffer.from(doc.output('arraybuffer'));assert.equal(bytes.subarray(0,4).toString(),'%PDF');assert.match(bytes.toString('latin1'),/\/FontFile2/);assert(doc.getNumberOfPages()>5);
+ const content=lines.join('\n');for(const word of ['Diagnóstico inicial','Panorama por área','Hallazgos por área','Plan inicial de mejora','Anexo de respuestas','Participantes y firmas','Cédula jurídica','No hay personal contratado','₡100.000','Resultado provisional','firma dibujada'])assert(content.includes(word),word);
+ for(const q of m.questions)assert(lines.includes(q.id.toUpperCase()),q.id);
+ assert(lines.includes('Página '+doc.getNumberOfPages()+' de '+doc.getNumberOfPages()));assert(!/STAR WATER/i.test(content));assert(coords.every(p=>p.y>=0&&p.y<=287),JSON.stringify(coords.filter(p=>p.y>287)));
+ // A prospective ASADA without a platform profile must obtain a report without a stale logo.
+ scoped=false;lines=[];coords=[];const admin=c.AsadaDiagnostic.forRole('Administración'),unknown=Object.fromEntries(admin.questions.map(q=>[q.id,{value:'unknown'}]));
+ const prospect=c.buildDiagnosticPDF({meta:{...meta,asada:'ASADA sin registrar',role:'Administración',evaluator:'Nombre extenso '.repeat(10),evaluatorRole:'Función extensa '.repeat(9)},result:admin.result(unknown),notes:{0:'Observación extensa. '.repeat(45)},useLetterhead:false});
+ assert.equal(Buffer.from(prospect.output('arraybuffer')).subarray(0,4).toString(),'%PDF');assert(lines.includes('Sin valoración'));assert(!lines.some(x=>x.includes('3-002-123456')));assert(coords.every(p=>p.y<=287));
+});
+test('Las tipografías del informe se permiten al perfil externo autorizado sin abrir otros módulos',async()=>{
+ const {externalAllowed}=await import('../netlify/lib/access.mjs');
+ assert(externalAllowed({external:true,modules:['diagnostico']},'assets/minutes-fonts.js'));
+ assert(!externalAllowed({external:true,modules:['agua']},'assets/minutes-fonts.js'));
+ assert(!externalAllowed({external:true,modules:['diagnostico']},'minutas.js'));
+});
