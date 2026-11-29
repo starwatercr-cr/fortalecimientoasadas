@@ -33,3 +33,18 @@ test('tank illustration distinguishes actual full, half, empty and unknown in re
   const d={...base,tankStored:stored};ctx.d=d;ctx.r=computeWater(d);ctx.sources=[{name:'Naciente A',summer:3,winter:4,summerDate:'2026-04-01'}];vm.runInContext("renderProfessional(d,r,sources,'summer')",ctx);assert(out.innerHTML.includes(expected));assert(out.innerHTML.includes('Almacenamiento adicional'));assert(out.innerHTML.includes('Naciente A'));
  }
 });
+
+test('professional recommendation distinguishes deficit, storage gap, incomplete data and conditional margin',async()=>{
+ const {buildWaterDecision}=await import('../private/water-model.js');
+ const sources=[{summer:5,winter:7,summerDate:'2026-04-01',winterDate:'2026-09-01'}],context={sources,season:'summer',days:30};
+ const d=base,r=computeWater(d),deficit=buildWaterDecision(d,r,context);
+ assert.equal(deficit.tone,'critical');assert.match(deficit.summary,/Brecha de/);assert.equal(deficit.actions[0].rank,1);assert.match(deficit.actions[0].decision,/sustituto de caudal/);assert(deficit.actions.some(a=>a.title.includes('almacenamiento')&&a.evidence.includes('Brecha')));
+ const gap={...d,flows:[10],tankCapacity:100},gapDecision=buildWaterDecision(gap,computeWater(gap),context);assert.equal(gapDecision.tone,'warning');
+ const full={...gap,tankCapacity:1000},favorable=buildWaterDecision(full,computeWater(full),context);assert.equal(favorable.tone,'conditional');assert.match(favorable.summary,/no constituye una autorización/);
+ const unknown={...d,flows:[null]},missing=buildWaterDecision(unknown,computeWater(unknown),context);assert.equal(missing.tone,'pending');
+ assert.equal(buildWaterDecision(full,computeWater(full),{...context,sources:[{summer:5}]}).tone,'pending');
+ assert(favorable.actions.every(a=>a.evidence&&a.decision&&a.owner&&a.deliverable));assert(!favorable.summary.includes('NaN'));
+});
+test('decision report is rendered with priorities and removed MINAE map section',()=>{
+ const html=readFileSync('private/nuestra-agua.html','utf8'),js=readFileSync('private/agua.js','utf8');assert.match(html,/Recomendación técnica para la toma de decisiones/);assert(!html.includes('Consultar fuentes en el mapa del MINAE'));assert(!html.includes('mapas.da.go.cr'));assert.match(js,/RECOMENDACIÓN TÉCNICA PARA LA TOMA DE DECISIONES/);assert.match(js,/Responsable sugerido/);assert.match(js,/Entregable esperado/);
+});
