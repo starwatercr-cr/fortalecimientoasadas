@@ -312,5 +312,13 @@ function make(profile){
  return {role:profile.role,title:profile.title,description:profile.description,areas,questions,result,label};
 }
 const instruments=Object.fromEntries(profiles.map(p=>[p.role,make(p)]));
-window.AsadaDiagnostic={version:3,roles:profiles.map(({role,title,description})=>({role,title,description})),forRole:role=>instruments[role]||null,label};
+function compareAssessments(first,second){
+ if(!first||!second||first.id===second.id||first.perspective!==second.perspective||first.model_version!==second.model_version)return null;
+ const order=(a,b)=>String(a.evaluation_date).localeCompare(String(b.evaluation_date))||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id));
+ const [base,follow]=[first,second].sort(order),a=base.summary?.areas||[],b=follow.summary?.areas||[];
+ const diff=(x,y)=>typeof x==='number'&&typeof y==='number'?y-x:null;
+ if(!a.length||a.length!==b.length||a.some((v,i)=>v.index!==b[i].index||v.name!==b[i].name))return null;
+ return {base,follow,delta:diff(base.score,follow.score),coverageDelta:diff(base.coverage,follow.coverage),provisional:base.summary?.provisional===true||follow.summary?.provisional===true||base.coverage!==100||follow.coverage!==100,areas:a.map((v,i)=>({name:v.name,short:v.short,base:v.score,follow:b[i].score,baseCoverage:v.coverage,followCoverage:b[i].coverage,delta:diff(v.score,b[i].score)}))};
+}
+(typeof window!=='undefined'?window:globalThis).AsadaDiagnostic={version:3,roles:profiles.map(({role,title,description})=>({role,title,description})),forRole:role=>instruments[role]||null,label,compareAssessments};
 })();

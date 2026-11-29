@@ -1,7 +1,8 @@
 (()=>{
 'use strict';
-window.buildDiagnosticPDF=function({meta,result:r,notes={},signature=null,useLetterhead=true}){
+window.buildDiagnosticPDF=function({meta,result:r,notes={},signature=null,signatures={},useLetterhead=true}){
  if(!window.jspdf?.jsPDF)throw Error('No se pudo cargar el generador PDF. Actualice la página e intente nuevamente.');
+ const drawn={...signatures,...(signature&&!signatures.interviewee?{interviewee:signature}:{})};
  const fonts=window.SWMinutesFonts,alternate=window.AsadaDiagnosticFonts;
  if(!fonts&&!alternate)throw Error('No se cargó la tipografía del informe. Actualice e intente nuevamente.');
  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true});
@@ -196,12 +197,12 @@ window.buildDiagnosticPDF=function({meta,result:r,notes={},signature=null,useLet
  ensure(signatureHeight+24);y+=8;const top=y;
  for(const [i,p] of participants.entries()){
   const left=x+i*(col+gap);draw(layout(p.label,col,{size:9,bold:true,color:C.teal}),left,top);
-  if(i===1&&signature){try{const im=doc.getImageProperties(signature),scale=Math.min((col-4)/im.width,28/im.height);doc.addImage(signature,'PNG',left+2,top+8,im.width*scale,im.height*scale);}catch{throw Error('No se pudo incorporar la firma. Intente dibujarla nuevamente.');}}
+  const image=drawn[i===0?'evaluator':'interviewee'];if(image){try{const im=doc.getImageProperties(image),scale=Math.min((col-4)/im.width,28/im.height);doc.addImage(image,'PNG',left+2,top+8,im.width*scale,im.height*scale);}catch{throw Error('No se pudo incorporar la firma. Intente dibujarla nuevamente.');}}
   rule(top+39,left,left+col,C.muted);
   draw(layout('Firma',col,{size:8,color:C.muted}),left,top+40);
   draw(p.name,left,top+47);draw(p.job,left,top+47+p.name.height+1.2);
  }
- y=top+signatureHeight;text(signature?'Se incorporó una firma dibujada en pantalla; no es una firma digital certificada.':'No se incorporó una firma en pantalla; quedan los espacios para completar en el documento impreso.',{size:8.8,color:C.muted,leading:4.2});
+ y=top+signatureHeight;const countDrawn=Number(Boolean(drawn.evaluator))+Number(Boolean(drawn.interviewee));text(countDrawn===2?'Se incorporaron las dos firmas dibujadas en pantalla. No son firmas digitales certificadas.':countDrawn===1?'Se incorporó una firma dibujada en pantalla; no es una firma digital certificada. La otra firma puede completarse en el documento impreso.':'No se incorporó una firma en pantalla; quedan los espacios para completar en el documento impreso.',{size:8.8,color:C.muted,leading:4.2});
  y+=12;rule(y);y+=5;text('Confidencialidad y uso institucional',{size:10.5,bold:true,color:C.navy,after:2});
  text('Conserve este informe como línea base y contraste las respuestas con los respaldos correspondientes. Comparta el documento únicamente con las personas autorizadas.',{size:9.4,color:C.muted,leading:4.5});
  const count=doc.getNumberOfPages();

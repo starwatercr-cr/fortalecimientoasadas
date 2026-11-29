@@ -1,6 +1,7 @@
 import {fieldOrdersAPI} from '../lib/field-orders.mjs';
 import {casesAPI} from '../lib/subscriber-cases.mjs';
 import {minutesAPI} from '../lib/minutes.mjs';
+import {diagnosticsAPI} from '../lib/diagnostics.mjs';
 import {technicalStudies} from '../lib/technical-studies.mjs';
 import {billingAPI,canManageBilling} from '../lib/billing.mjs';
 import {clientRequests} from '../lib/client-requests.mjs';
@@ -67,7 +68,7 @@ async function teamStorage(method,object,bytes,type,bucket='asada-team-private')
  if(method==='POST'){
   let b=await call('bucket/'+bucket);
   if(b.status===404||b.status===400){
-   const created=await call('bucket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:bucket,name:bucket,public:false,file_size_limit:['asada-profile-private','asada-plans-private','asada-availability-private','asada-minutes-private','asada-subscriber-cases-private'].includes(bucket)?5242880:2097152,allowed_mime_types:['application/pdf','image/jpeg','image/png']})});
+   const created=await call('bucket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:bucket,name:bucket,public:false,file_size_limit:['asada-profile-private','asada-plans-private','asada-availability-private','asada-minutes-private','asada-subscriber-cases-private','asada-diagnostics-private'].includes(bucket)?5242880:2097152,allowed_mime_types:['application/pdf','image/jpeg','image/png']})});
    if(!created.ok&&created.status!==409&&created.status!==400)throw new PublicError(502,'No se pudo preparar el archivo privado.');
    b=await call('bucket/'+bucket);
   }
@@ -115,6 +116,7 @@ async function dispatch(request,authorized=authorizeToken){
   if(api){
    if(api.startsWith('field-order-'))return await fieldOrdersAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-field-orders-private')});
    if(api.startsWith('cases-'))return await casesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-subscriber-cases-private')});
+   if(api.startsWith('diagnostic-'))return await diagnosticsAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-diagnostics-private')});
    if(api.startsWith('minutes-'))return await minutesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-minutes-private')});
    if(api.startsWith('study-'))return await technicalStudies(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,profileStorage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-profile-private')});
    if(api.startsWith('client-request-'))return await clientRequests(api,request,{sb,owner:()=>owner(request,authorized),body,uuid,json,PublicError});
