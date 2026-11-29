@@ -26,3 +26,14 @@
 .guide-actions .button{text-align:center}
 .guide-secondary{font-weight:650}
 @media(max-width:780px){.guide-hero-grid,.guide-layout{grid-template-columns:minmax(0,1fr)}.guide-hero-grid img{max-height:250px}.guide-index{position:static}.guide-page h1{max-width:none}.guide-article>section{scroll-margin-top:85px}}
+
+/* Local, privacy-preserving water-loss estimate in the practical leak guide. */
+.guide-calculator{padding:20px;border:1px solid #c8dfe2;border-radius:14px;background:#f0f7f7;margin:20px 0}
+.guide-calc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.guide-calc-fields label{font-weight:650;font-size:.96rem;color:#163b4b;display:grid;gap:6px}
+.guide-calc-fields input{width:100%;min-width:0;padding:11px 12px;border:1px solid #abc7d0;border-radius:8px;font:inherit;color:#153747;background:#fff}
+.guide-calc-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.guide-calc-results[hidden]{display:none}
+.guide-calc-results>div{background:#fff;border:1px solid #d2e4e7;border-radius:8px;padding:12px;min-width:0}
+.guide-calc-results small{display:block;font-size:.8rem;color:#4f6c76}.guide-calc-results strong{display:block;font-size:1.2rem;color:#104d5b;overflow-wrap:anywhere}
+.guide-calc-note{font-size:.85rem;color:#506b75;margin-top:12px!important}.guide-calc-error{color:#9c3032;margin:8px 0!important}.guide-calc-error:empty{display:none}
+@media(max-width:640px){.guide-calc-fields,.guide-calc-results{grid-template-columns:1fr}.guide-calculator{padding:14px}.guide-calculator .button{width:100%}}

@@ -26,7 +26,7 @@
   function area() {
     if (page === '/deteccion-de-fugas' || page === '/como-detectar-fuga-de-agua') return 'fugas';
     if (page.startsWith('/tienda') || page === '/como-elegir-equipos-de-agua') return 'tienda';
-    if (['/programa','/plataforma','/gestion-de-asadas','/estudios-tecnicos-asadas','/capacitacion-asadas'].includes(page)) return 'asadas';
+    if (['/programa','/plataforma','/gestion-de-asadas','/estudios-tecnicos-asadas','/capacitacion-asadas','/como-preparar-un-estudio-tecnico-asada','/capacitacion-junta-directiva-asada'].includes(page)) return 'asadas';
     return 'general';
   }
   // Slugs come from static product-page paths; never send link text or URL query strings.
