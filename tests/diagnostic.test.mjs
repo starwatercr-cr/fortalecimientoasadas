@@ -23,3 +23,11 @@ test('Selector muestra solo dos perspectivas, informe y progreso dinámicos; dia
  const page=readFileSync('private/diagnostico.html','utf8'),js=readFileSync('private/diagnostic.js','utf8'),tools=readFileSync('private/tools-page.js','utf8'),pdf=readFileSync('private/diagnostic-pdf.js','utf8');
  assert.equal((page.match(/name="role" value=/g)||[]).length,2);assert(!page.includes('Equipo conjunto'));assert(js.includes('model.questions.length'));assert(js.includes('catalog.forRole(meta.role)'));assert(js.includes('roleChanged||asadaChanged'));assert(pdf.includes('Diagnóstico inicial - '));assert(tools.includes("t.id==='diagnostico'&&canOpenTool"));
 });
+
+test('La navegación vuelve al inicio del bloque y respeta encabezado fijo y movimiento reducido',()=>{
+ const js=readFileSync('private/diagnostic.js','utf8');
+ assert.match(js,/revealBlock\(\$\('diagnostic-questions'\),\$\('group-title'\)\)/);
+ assert.match(js,/revealBlock\(\$\('diagnostic-result'\),\$\('result-title'\)\)/);
+ assert.match(js,/getBoundingClientRect\(\)\.bottom/);
+ assert.match(js,/prefers-reduced-motion: reduce/);
+});
