@@ -22,3 +22,11 @@ test('Contrato guardado queda ligado al trabajador de su ASADA; evita otras ASAD
  await assert.rejects(call({...input,id:C,version:1}),e=>e.status===409);
  for(role of ['Junta Directiva','Operación','Consulta externa'])await assert.rejects(call(input),e=>e.status===403);
 });
+
+test('El contrato usa catorce cláusulas, tres bloques temáticos y campos de identidad estructurados',()=>{
+ const data=laborParagraphs(complete()).paragraphs;
+ assert.deepEqual(data.filter(r=>r.heading&&!r.title).map(r=>r.text.slice(0,2)),Array.from({length:14},(_,i)=>String(i+1).padStart(2,'0')));
+ assert.deepEqual(data.filter(r=>r.section).map(r=>r.text),['Funciones y condiciones de trabajo','Derechos y responsabilidades','Cierre y firmas']);
+ assert.equal(data.find(r=>r.label==='Salario bruto').value,Number(500000).toLocaleString('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2})+' colones · Mensual');
+ assert.equal(data.filter(r=>r.signature).length,2);
+});
