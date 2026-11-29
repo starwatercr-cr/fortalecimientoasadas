@@ -175,6 +175,12 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  if(!kinds.includes(input.kind))fail('Seleccione un tipo de registro válido.');
  let old=null;if(input.id){if(!uuid(input.id)||!Number.isInteger(input.version)||input.version<1)fail('El registro no es válido.');old=(await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+input.id+'&deleted=eq.false&select=id,kind,version,payload'))?.[0];if(!old||old.kind!==input.kind)fail('El registro no está disponible.',404);if(old.version!==input.version)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
  if(input.archive&&!old)fail('Seleccione el registro que desea archivar.');
+ if(input.kind==='budget'&&old&&(old.payload.adjustments?.length||input.payload?.adjustments?.length)){
+  if(input.archive)fail('La partida tiene modificaciones respaldadas. Conserve el historial y corrija la modificación si corresponde.',409);
+  const prev=old.payload,next=input.payload||{};
+  if(!Array.isArray(next.adjustments)||(prev.adjustments||[]).some(a=>!next.adjustments.some(n=>n?.month===a.month))||next.originalAmount!==(prev.originalAmount??prev.amount)||next.part?.trim()!==prev.part||String(next.reference||'').trim()!==String(prev.reference||'')||['service','budgetType','group'].some(k=>(next[k]||({service:'Sin clasificar',budgetType:'expense',group:'Sin clasificar'})[k])!==(prev[k]||({service:'Sin clasificar',budgetType:'expense',group:'Sin clasificar'})[k])))fail('Conserve el presupuesto original y las modificaciones registradas. Actualice únicamente el respaldo o el monto de cada modificación.',409);
+ }
+
  let payload=input.archive?old.payload:validate(input.kind,input.kind==='project'&&old?{...input.payload,...(input.payload?.method===undefined&&old.payload.method?{method:old.payload.method}:{}),...(input.payload?.budgetPlan===undefined&&old.payload.budgetPlan?{budgetPlan:{...old.payload.budgetPlan,estimate:globalThis.SWProjectModel.totals(old.payload.budgetPlan).detailed?old.payload.budgetPlan.estimate:input.payload?.budget}}:{})}:input.payload,year,fail);
  if(!input.archive&&input.kind==='service_order'&&old)payload=preserveFieldReport(payload,old.payload);
  if(!input.archive&&input.kind==='service_outage'&&old)payload={...payload,documentId:old.payload.documentId||'',restoredAt:old.payload.restoredAt||'',restoredBy:old.payload.restoredBy||'',restorationNote:old.payload.restorationNote||''};
@@ -295,7 +301,21 @@ function validate(kind,p,y,fail){
  }
  if(kind==='movement'){if(!['in','out'].includes(p.type))fail('Seleccione entrada o salida.');if(num('amount')<=0)fail('El monto debe ser mayor que cero.');return {date:date('date'),type:p.type,amount:num('amount'),part:str('part'),concept:str('concept',500),reference:str('reference',160,false),...classification()};}
  if(kind==='petty'){if(num('amount')<=0)fail('El monto debe ser mayor que cero.');if(typeof p.reimbursed!=='boolean')fail('Revise el reintegro.');const voucherDate=date('date'),reimbursementDate=p.reimbursed&&p.reimbursementDate?date('reimbursementDate','any'):'';if(reimbursementDate&&reimbursementDate<voucherDate)fail('La fecha del reintegro no puede ser anterior al comprobante.');return {date:voucherDate,amount:num('amount'),concept:str('concept',500),reference:str('reference',160),responsible:str('responsible'),reimbursed:p.reimbursed,...(p.part!==undefined?{part:str('part')}:{}),...classification(),...(p.reimbursementDate!==undefined||reimbursementDate?{reimbursementDate}:{}),...(p.reimbursementReference!==undefined?{reimbursementReference:p.reimbursed?str('reimbursementReference',160,false):''}:{}),...(p.notes!==undefined?{notes:str('notes',1000,false)}:{})};}
- if(kind==='budget')return {part:str('part'),amount:num('amount'),reference:str('reference',500,false),...classification()};
+ if(kind==='budget'){
+ const base={part:str('part'),amount:num('amount'),reference:str('reference',500,false),...classification()};
+ if(p.adjustments===undefined&&p.originalAmount===undefined)return base;
+ if(!Array.isArray(p.adjustments)||p.adjustments.length<1||p.adjustments.length>2)fail('Registre una modificación por junio y otra por noviembre, como máximo.');
+ const originalAmount=num('originalAmount'),seen=new Set(),adjustments=p.adjustments.map(a=>{
+  if(!a||typeof a!=='object'||![6,11].includes(a.month)||seen.has(a.month))fail('Seleccione una modificación de junio o noviembre sin duplicarla.');seen.add(a.month);
+  if(typeof a.delta!=='number'||!Number.isFinite(a.delta)||Math.abs(a.delta)>1e12||Math.round(a.delta*100)===0)fail('Revise el monto de la modificación.');
+  const dt=typeof a.date==='string'?new Date(a.date+'T12:00:00Z'):new Date(NaN);
+  if(typeof a.date!=='string'||!a.date.startsWith(y+'-'+String(a.month).padStart(2,'0')+'-')||!/^\d{4}-\d{2}-\d{2}$/.test(a.date)||Number.isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==a.date)fail('La fecha debe corresponder al mes de modificación y año de la partida.');
+  const text=(key,max)=>{if(typeof a[key]!=='string'||!a[key].trim()||a[key].length>max)fail('Indique el acuerdo o referencia y la justificación de la modificación.');return a[key].trim();};
+  return {month:a.month,date:a.date,delta:Math.round(a.delta*100)/100,reference:text('reference',500),reason:text('reason',1000)};
+ }).sort((a,b)=>a.month-b.month);
+ let cents=Math.round(originalAmount*100);for(const a of adjustments){cents+=Math.round(a.delta*100);if(cents<0||cents>1e14)fail('El presupuesto vigente después de cada modificación debe ser no negativo y no superar el límite.');}
+ return {...base,amount:cents/100,originalAmount,adjustments};
+ }
  if(kind==='statement'){
   const result={},groups=['cash','receivables','fixed','other','liabilities','payables','equity','income','expenses'];
   for(const k of groups)result[k]=num(k,k==='equity');

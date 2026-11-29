@@ -20,3 +20,10 @@ test('Presupuesto: ingresos e inversiones conservan clasificación, filtros y mo
 test('Presupuesto: registros anteriores se conservan sin inventar un servicio ni duplicar caja chica',()=>{
  const rows=ctx.budgetMatrix([{part:'Administración',amount:100}],[{date:'2026-01-01',type:'out',part:'Administración',amount:10}]);assert.equal(rows.length,1);assert.equal(rows[0].service,'Sin clasificar');assert.equal(rows[0].budgetType,'expense');assert.equal(rows[0].executed,10);
 });
+
+test('Presupuesto: mantiene importe original y aplica junio y noviembre únicamente al corte',()=>{
+ const budget={...part,amount:135,originalAmount:100,adjustments:[{month:6,delta:50},{month:11,delta:-15}]};
+ const tx=[{...part,type:'out',amount:90,date:'2026-05-25'},{...part,type:'out',amount:20,date:'2026-06-01'},{...part,type:'out',amount:10,date:'2026-11-01'}];
+ const m5=ctx.budgetMatrix([budget],tx,5)[0],m6=ctx.budgetMatrix([budget],tx,6)[0],m11=ctx.budgetMatrix([budget],tx,11)[0];
+ assert.equal(m5.annual,100);assert.equal(m5.remaining,10);assert.equal(m6.annual,150);assert.equal(m6.remaining,40);assert.equal(m11.annual,135);assert.equal(m11.remaining,15);assert.equal(m11.original,100);assert.equal(m11.june,50);assert.equal(m11.november,-15);
+});

@@ -26,3 +26,14 @@ test('estado financiero conserva detalle por cuenta y valida los totales del gru
  await assert.rejects(h.save('statement',{...samples.statement,lines:[{...lines[0],amount:12}]}),e=>e.status===400);
  await assert.rejects(h.save('statement',{...samples.statement,lines:[{group:'unknown',name:'Caja',amount:10}]}),e=>e.status===400);
 });
+
+test('Presupuesto: modificaciones respaldadas de junio y noviembre preservan el original y versiones',async()=>{
+ const h=harness(),base={...samples.budget,amount:100000,part:'Materiales',reference:'Acta inicial',service:'Acueducto',budgetType:'expense',group:'Operativos'};
+ const r=(await (await h.save('budget',base)).json()).record;
+ const j={month:6,date:'2026-06-15',delta:20000,reference:'Acuerdo 10',reason:'Reparaciones'},n={month:11,date:'2026-11-20',delta:-10000,reference:'Acuerdo 25',reason:'Reasignación'};
+ const revision={...base,amount:110000,originalAmount:100000,adjustments:[j,n]};
+ const saved=(await (await h.save('budget',revision,{id:r.id,version:r.version})).json()).record;
+ assert.equal(saved.payload.amount,110000);assert.equal(saved.payload.originalAmount,100000);assert.deepEqual(saved.payload.adjustments,[j,n]);
+ for(const payload of [{...revision,originalAmount:110000},{...revision,adjustments:[j]},{...revision,part:'Otro'},{...revision,adjustments:[{...j,date:'2026-07-01'},n]},{...revision,adjustments:[{...j,delta:-110000},n]},{...revision,adjustments:[{...j,reference:''},n]}])await assert.rejects(h.save('budget',payload,{id:saved.id,version:saved.version}));
+ await assert.rejects(h.save('budget',{}, {id:saved.id,version:saved.version,archive:true}),e=>e.status===409);
+});
