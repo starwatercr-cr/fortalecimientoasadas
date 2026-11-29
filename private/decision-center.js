@@ -81,7 +81,7 @@ function loadAgenda(){
  }catch{storageOK=false;}
 }
 function agendaShell(financial){
- return '<section class="dc-agenda" aria-labelledby="dc-agenda-title"><div class="dc-section-title"><h2 id="dc-agenda-title">¿Qué tenemos que decidir?</h2><span>Asuntos detectados en los registros y próximos pasos para la sesión.</span></div>'+
+ return '<section class="dc-agenda" aria-labelledby="dc-agenda-title"><div class="dc-section-title"><h2 id="dc-agenda-title">¿Qué requiere nuestra atención?</h2><span>Asuntos detectados en los registros y próximos pasos para la administración.</span></div>'+
  '<div class="dc-agenda-layout"><article class="dc-card dc-agenda-list"><div class="dc-agenda-tools"><label>Área<select id="dc-agenda-filter">'+agendaFilters.filter(([k])=>financial||!['payments','cash','finance','budget','arrears','board'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><div class="dc-chips" aria-label="Vista de seguimiento"><button type="button" data-agenda-view="pending" aria-pressed="true">Por revisar</button><button type="button" data-agenda-view="reviewed" aria-pressed="false">Ya revisé</button></div></div><div id="dc-priorities"></div><p class="dc-agenda-note" id="dc-agenda-note"></p><p class="dc-visually-hidden" id="dc-agenda-live" role="status"></p></article><aside class="dc-card dc-agenda-insight" id="dc-agenda-insight"></aside></div></section>';
 }
 function priorities(){
@@ -124,8 +124,10 @@ const mark=e.target.closest('[data-review-key]');if(mark){
 if(e.target.closest('[data-agenda-more]')){agendaLimit+=6;priorities();}
 if(e.target.closest('[data-close]'))$('dc-detail').hidden=true;const bar=e.target.closest('[data-index]');if(bar){selected=Number(bar.dataset.index);$('dc-month').value=selected;selectMonth();}});
 $('dc-content').addEventListener('change',e=>{if(e.target.id==='dc-agenda-filter'){filter=e.target.value;agendaLimit=6;priorities();}});
+if(!document.getElementById('sw-priorities-panel')){
 const accountToggle=$('sw-account-toggle');
 accountToggle.hidden=false;
 accountToggle.addEventListener('click',()=>accountToggle.setAttribute('aria-expanded',String(accountToggle.getAttribute('aria-expanded')!=='true')));
 const menu=document.querySelector('.menu-toggle');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));menu.closest('.sw-side').classList.toggle('sw-expanded',open);});
+}
 (async()=>{try{who=await api('me');const d=await api('panel-asadas');asadas=d.asadas;const q=new URLSearchParams(location.search),requested=q.get('asada');$('dc-asada').innerHTML='<option value="">Seleccione una ASADA</option>'+asadas.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('');if(asadas.some(a=>a.id===requested))$('dc-asada').value=requested;else if(asadas.length===1)$('dc-asada').value=asadas[0].id;const y=Number(q.get('year'));if(y>=1900&&y<=2200&&Number.isInteger(y)){$('dc-year').value=y;$('dc-cut').value=y<year?12:month;}const cut=Number(q.get('month'));if(Number.isInteger(cut)&&cut>=1&&cut<=12)$('dc-cut').value=cut;await load();}catch(e){$('dc-status').textContent=e.message;}})();

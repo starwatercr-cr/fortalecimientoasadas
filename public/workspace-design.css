@@ -333,3 +333,10 @@
 #sw-tools .sw-area-back{grid-column:1/-1;justify-self:start;border:0;background:none;color:#076a75;font:inherit;font-weight:600;padding:8px 0;cursor:pointer}
 #sw-area-title{scroll-margin-top:16px}
 @media(max-width:600px){#sw-tools.workspace-home .sw-area-choice{grid-template-columns:38px minmax(0,1fr) 20px;gap:10px;padding:13px}#sw-tools .sw-area-choice-icon{width:38px;height:38px}#sw-tools .sw-area-choice-count{grid-column:2;grid-row:2;margin-top:-7px}#sw-tools .sw-area-choice-arrow{grid-column:3;grid-row:1/3}}
+
+/* Priorities use the existing workspace navigation and account controls. */
+#sw-tools.workspace-home .sw-heading[hidden],#sw-tools.workspace-home #sw-content[hidden],#sw-tools.workspace-home .sw-priorities-panel[hidden]{display:none!important}
+#sw-tools.workspace-home .sw-priorities-panel{padding:0 0 24px;--dc-deep:#102e42;--dc-muted:#4f6773;--dc-accent:#087983;scroll-margin-top:18px}
+#sw-tools.workspace-home .sw-priorities-back{margin-bottom:22px;font-size:14px}
+#sw-tools.workspace-home .sw-priorities-panel .dc-head h1{font-size:clamp(27px,3vw,42px);line-height:1.15;letter-spacing:-.035em}
+#sw-tools.workspace-home .sw-priorities-panel .dc-head h1:focus{outline:none}

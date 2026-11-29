@@ -21,3 +21,14 @@ test('Agua y operación muestra Balance Hídrico y no ofrece Mapa del acueducto'
 test('acuerdos de pago pertenecen a Junta Directiva; calendario y facturación no aparecen en el menú',()=>{assert(filterTools(who,{area:'junta'}).some(t=>t.id==='pagos'));assert(!filterTools(who,{area:'cobros'}).some(t=>t.id==='pagos'));assert(!TOOLS.some(t=>['calendar','facturacion'].includes(t.id)));});
 
 test('Abonados y cobros conserva morosidad y retira el análisis de abonados incluso de favoritos y recientes',()=>{assert.deepEqual(filterTools(who,{area:'cobros'}).map(x=>x.id),['atencion','disponibilidades','morosidad']);const p=readPreferences(who,{getItem:()=>JSON.stringify({favorites:['abonados','morosidad'],recent:['abonados']})});assert.deepEqual(p,{favorites:['morosidad'],recent:[]});assert(protectedFiles.has('abonados.html'));assert(protectedFiles.has('atencion-abonados.html'));});
+
+test('Prioridades de la administración stays in the existing workspace without adding a sidebar item',()=>{
+ const home=fs.readFileSync('private/herramientas.html','utf8'),legacy=fs.readFileSync('private/decision-center.html','utf8'),script=fs.readFileSync('private/tools-page.js','utf8');
+ assert.match(home,/id="decision-center-entry"[^>]*href="herramientas.html\?vista=prioridades"[^>]*data-priorities/);
+ assert.match(home,/id="sw-priorities-panel"[^>]*hidden/);
+ assert.match(home,/Prioridades de la administración/);
+ assert.equal((home.match(/class="sw-nav" data-area=/g)||[]).length,6);
+ assert.doesNotMatch(legacy,/<a class="sw-nav" href="\/decision-center.html"/);
+ assert.match(script,/import\('\.\/decision-center.js\?v=76'\)/);
+ assert.match(script,/who\.external\)return/);
+});
