@@ -53,7 +53,7 @@ async function openPriorities({navigate=true}={}){
  prioritiesActive=true;$('sw-content').hidden=true;root.querySelector('.sw-heading').hidden=true;panel.hidden=false;root.classList.add('dc-shell');$('decision-center-entry')?.setAttribute('aria-expanded','true');
  if(navigate&&new URLSearchParams(location.search).get('vista')!=='prioridades')history.pushState({},'',prioritiesURL(true));
  $('sw-priorities-title').focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'smooth'});
- try{if(!prioritiesModule)prioritiesModule=import('./decision-center.js?v=77');await prioritiesModule;}catch(error){prioritiesModule=null;$('dc-status').textContent='No se pudieron cargar las prioridades. Vuelva a intentarlo.';}
+ try{if(!prioritiesModule)prioritiesModule=import('./decision-center.js?v=78');await prioritiesModule;}catch(error){prioritiesModule=null;$('dc-status').textContent='No se pudieron cargar las prioridades. Vuelva a intentarlo.';}
 }
 function closePriorities({navigate=true,focus=false}={}){
  if(!prioritiesActive)return;const panel=$('sw-priorities-panel');prioritiesActive=false;panel.hidden=true;$('sw-content').hidden=false;root.querySelector('.sw-heading').hidden=false;root.classList.remove('dc-shell');$('decision-center-entry')?.setAttribute('aria-expanded','false');
