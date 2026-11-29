@@ -11,7 +11,6 @@ export const TOOLS=[
 {id:'operacion',name:'Bitácora de operación',desc:'Registre labores, mediciones y pendientes.',href:'operacion.html',icon:'check',areas:['agua'],module:'operacion'},
 {id:'bodega',name:'Proveeduría',desc:'Controle materiales, existencias y proveedores.',href:'bodega.html',icon:'box',areas:['agua'],module:'bodega'},
 {id:'minae',name:'Mapa de fuentes · MINAE',desc:'Consulte información geográfica del agua.',href:'https://mapas.da.go.cr/mapnew.php',icon:'map',areas:['agua'],external:true,module:'agua'},
-{id:'abonados',name:'Análisis e Información de Abonados',desc:'Transforme datos de consumo en decisiones.',href:'abonados.html',icon:'users',areas:['cobros'],module:'abonados'},
 {id:'morosidad',name:'Seguimiento de morosidad',desc:'Organice gestiones de cobro y compromisos.',href:'morosidad.html',icon:'clock',areas:['cobros'],module:'morosidad'},
 {id:'pagos',name:'Acuerdos de pago',desc:'Revise los compromisos de pago para la Junta Directiva.',href:'panel-gestion.html',view:'payments',icon:'wallet',areas:['cobros'],module:'panel'},
 {id:'diagnostico',name:'Diagnóstico de la ASADA',desc:'Identifique fortalezas y prioridades de mejora.',href:'diagnostico.html',icon:'target',areas:['junta'],module:'diagnostico'},
