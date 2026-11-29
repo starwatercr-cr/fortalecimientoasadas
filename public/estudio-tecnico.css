@@ -92,3 +92,16 @@
 .sp-invite-feedback:not(:empty){font-size:13px;color:#815617;font-weight:600}.sp-invite-feedback:empty{display:none}
 
 .sp-record-actions .sp-delete{color:#a22b35;border-color:#e3b8bc;background:#fff}.sp-record-actions .sp-delete:hover{background:#fff0f0;border-color:#b73c45}
+
+/* Private invitation history: collapsed by default to keep the quotation workspace focused. */
+#study-workspace .study-quote-history{margin-top:22px;border:1px solid #d4e4e8;border-radius:10px;background:#fff}
+#study-workspace .study-quote-history>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;padding:15px 17px;list-style:none;background:#f1f7f8;border-radius:10px;color:#173747}
+#study-workspace .study-quote-history>summary::-webkit-details-marker{display:none}
+#study-workspace .study-quote-history>summary strong{display:block;font-size:16px;font-weight:650}
+#study-workspace .study-quote-history>summary small{display:block;color:#57717b;font-size:12px;margin-top:3px}
+#study-workspace .study-history-toggle{width:10px;height:10px;border-right:2px solid #086f87;border-bottom:2px solid #086f87;transform:rotate(45deg);flex:none;margin:0 4px 5px 0}
+#study-workspace .study-quote-history[open]>.study-history-toggle,#study-workspace .study-quote-history[open]>summary .study-history-toggle{transform:rotate(225deg);margin-bottom:0}
+#study-workspace .study-history-content{padding:16px 17px 4px}
+#study-workspace .study-history-content>p{margin:0 0 12px}
+#study-workspace .study-history-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.55fr);gap:12px;margin-bottom:12px}
+@media(max-width:640px){#study-workspace .study-history-filter{grid-template-columns:1fr}#study-workspace .study-history-content{padding:12px}#study-workspace .study-quote-history>summary{padding:13px}}
