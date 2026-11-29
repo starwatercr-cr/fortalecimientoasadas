@@ -1,3 +1,4 @@
+import '../../public/project-model.js';
 import {preserveFieldReport} from './field-orders.mjs';
 import {agreementMatches,agreementProgress,agreementWithProgress} from './agreement-search.mjs';
 import {computeWater} from '../../private/water-model.js';
@@ -7,7 +8,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  const fail=(m,s=400)=>{throw new PublicError(s,m);};
  const who=await authorized(sessionToken(request));const url=new URL(request.url);
  if(api==='panel-asadas')return json({isPlatformAdmin:who.admin===true,asadas:who.admin?await sb('/rest/v1/asadas?active=eq.true&select=id,name&order=name.asc'):[who.asada],canEdit:who.admin||['Administración','Junta Directiva'].includes(who.role),canEditOperations:who.admin||['Administración','Junta Directiva'].includes(who.role),canCompleteOrders:who.admin||['Administración','Junta Directiva','Operación'].includes(who.role),canRestoreOutages:who.admin||['Administración','Junta Directiva','Operación'].includes(who.role)});
- const input=request.method==='POST'?await body(request):null;
+ const input=request.method==='POST'?await body(request,api==='panel-save'?65536:undefined):null;
  const requested=input?.asada||url.searchParams.get('asada');
  let asada=who.asada;
  if(who.admin){if(!uuid(requested))fail('Seleccione una ASADA.');asada=(await sb('/rest/v1/asadas?id=eq.'+encodeURIComponent(requested)+'&active=eq.true&select=id,name'))?.[0];if(!asada)fail('La ASADA no está activa.',403);}
@@ -174,7 +175,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  if(!kinds.includes(input.kind))fail('Seleccione un tipo de registro válido.');
  let old=null;if(input.id){if(!uuid(input.id)||!Number.isInteger(input.version)||input.version<1)fail('El registro no es válido.');old=(await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+input.id+'&deleted=eq.false&select=id,kind,version,payload'))?.[0];if(!old||old.kind!==input.kind)fail('El registro no está disponible.',404);if(old.version!==input.version)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
  if(input.archive&&!old)fail('Seleccione el registro que desea archivar.');
- let payload=input.archive?old.payload:validate(input.kind,input.payload,year,fail);
+ let payload=input.archive?old.payload:validate(input.kind,input.kind==='project'&&old?{...input.payload,...(input.payload?.method===undefined&&old.payload.method?{method:old.payload.method}:{}),...(input.payload?.budgetPlan===undefined&&old.payload.budgetPlan?{budgetPlan:{...old.payload.budgetPlan,estimate:globalThis.SWProjectModel.totals(old.payload.budgetPlan).detailed?old.payload.budgetPlan.estimate:input.payload?.budget}}:{})}:input.payload,year,fail);
  if(!input.archive&&input.kind==='service_order'&&old)payload=preserveFieldReport(payload,old.payload);
  if(!input.archive&&input.kind==='service_outage'&&old)payload={...payload,documentId:old.payload.documentId||'',restoredAt:old.payload.restoredAt||'',restoredBy:old.payload.restoredBy||'',restorationNote:old.payload.restorationNote||''};
  if(!input.archive&&['service_order','service_outage'].includes(input.kind)&&payload.pointId){
@@ -219,7 +220,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
    if(!doc||doc.filename!==docRef.name||doc.type!==docRef.type)fail('El adjunto no pertenece a esta ASADA.',403);
   }
  }
- if(new TextEncoder().encode(JSON.stringify(payload)).length>10000)fail('El registro es demasiado extenso. Reduzca las observaciones o la cantidad de fuentes.',413);
+ if(new TextEncoder().encode(JSON.stringify(payload)).length>(input.kind==='project'?50000:10000))fail('El registro es demasiado extenso. Reduzca las observaciones o la cantidad de fuentes.',413);
  const row={payload,updated_by:who.user.id,updated_at:new Date().toISOString()};
  let result;
  if(old){result=await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+old.id+'&version=eq.'+input.version+'&deleted=eq.false',{method:'PATCH',body:{...row,version:input.version+1,deleted:input.archive===true},prefer:'return=representation'});if(!result.length)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
@@ -325,7 +326,7 @@ function validate(kind,p,y,fail){
   if(!['Tanque','Tubería','Macromedición','Fuente de agua','Calidad del agua','Otro'].includes(type))fail('Seleccione el tipo de proyecto.');
   if(!['Idea','En estudio','Listo para financiar','En ejecución','Finalizado'].includes(state))fail('Seleccione el estado del proyecto.');
   const progress=num('progress');if(progress>100)fail('El avance debe estar entre 0 y 100 %.');
-  const budget=num('budget'),secured=num('secured');if(secured>budget)fail('El financiamiento confirmado supera el presupuesto.');
+  const legacyBudget=num('budget'),budgetPlan=globalThis.SWProjectModel.normalizePlan(p.budgetPlan,fail),method=globalThis.SWProjectModel.normalizeMethod(p.method,fail),budget=globalThis.SWProjectModel.totals(budgetPlan,legacyBudget).total,secured=num('secured');if(secured>budget)fail('El financiamiento confirmado supera el presupuesto.');
   if(!Array.isArray(p.documents)||p.documents.length>12)fail('Adjunte hasta 12 documentos por proyecto.');
   const documents=p.documents.map(d=>{
    if(!d||typeof d.id!=='string'||!/^[-0-9a-f]{36}$/i.test(d.id)||typeof d.name!=='string'||!d.name.trim()||d.name.length>180||!['application/pdf','image/jpeg','image/png'].includes(d.type)||!['Estudio técnico','Presupuesto','Acuerdo de Junta','Permiso','Fotografía','Otro respaldo'].includes(d.category))fail('Revise los documentos adjuntos.');
@@ -333,7 +334,7 @@ function validate(kind,p,y,fail){
   });
   if(new Set(documents.map(d=>d.id)).size!==documents.length)fail('Un documento está repetido.');
   if(!['Normal','Alta','Urgente'].includes(p.priority))fail('Seleccione la prioridad.');
-  return {title:str('title',200),type,sector:str('sector',160),state,priority:str('priority',30),problem:str('problem',2500),solution:str('solution',2500,false),benefit:str('benefit',1500,false),scope:str('scope',2000,false),technical:str('technical',1200,false),budget,secured,funding:str('funding',800,false),responsible:str('responsible',160,false),agreement:str('agreement',500,false),permits:str('permits',1000,false),start:p.start?date('start','any'):'',target:p.target?date('target','any'):'',progress,notes:str('notes',1500,false),documents};
+  return {title:str('title',200),type,sector:str('sector',160),state,priority:str('priority',30),problem:str('problem',2500),solution:str('solution',2500,false),benefit:str('benefit',1500,false),scope:str('scope',2000,false),technical:str('technical',1200,false),budget,secured,funding:str('funding',800,false),responsible:str('responsible',160,false),agreement:str('agreement',500,false),permits:str('permits',1000,false),start:p.start?date('start','any'):'',target:p.target?date('target','any'):'',progress,notes:str('notes',1500,false),documents,...(method?{method}:{}),...(budgetPlan?{budgetPlan}:{})};
  }
  if(kind==='service_order'){
   if(!['Pendiente','En proceso','Terminada'].includes(p.state)||!['Normal','Prioritaria','Urgente'].includes(p.priority))fail('Revise el estado y la prioridad.');

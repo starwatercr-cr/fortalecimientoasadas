@@ -88,7 +88,7 @@ export async function technicalStudies(api,request,{sb,authorized,sessionToken,b
   if(input.link&&filtered.length>=12)fail('El proyecto admite hasta 12 respaldos.');
   const next=input.link?[...filtered,{id:doc.id,name:doc.filename,type:doc.type,category:'Estudio técnico'}]:filtered;
   const payload={...project.payload,documents:next};
-  if(Buffer.byteLength(JSON.stringify(payload))>10000)fail('El proyecto es demasiado extenso.',413);
+  if(Buffer.byteLength(JSON.stringify(payload))>50000)fail('El proyecto es demasiado extenso.',413);
   const rows=await sb(projectScope+'&id=eq.'+project.id+'&version=eq.'+project.version+'&select=id',{method:'PATCH',body:{payload,version:project.version+1,updated_by:who.user.id,updated_at:now},prefer:'return=representation'});
   if(!rows?.length)fail('El proyecto cambió. Actualice e intente nuevamente.',409);
   return json({ok:true});
