@@ -1,6 +1,6 @@
 import {decisionSummary} from './decision-model.js';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:1}),money=n=>'₡ '+Number(n).toLocaleString('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-let asada='',asadas=[],who=null,s=null,data={},year=Number(today().slice(0,4)),month=Number(today().slice(5,7)),selected=month-1,filter='all',busy=false,agendaView='pending',agendaLimit=6,reviewed=new Set(),storageOK=true;
+let asada='',asadas=[],who=null,s=null,data={},year=Number(today().slice(0,4)),month=Number(today().slice(5,7)),selected=month-1,filter='all',busy=false,agendaView='pending',agendaLimit=6,agendaRecords=new Map(),legacyReviewed=new Set(),storageOK=true,editing=null;
 $('dc-year').value=year;$('dc-cut').innerHTML=months.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');$('dc-cut').value=month;
 async function api(route){const r=await fetch('/api/'+route,{credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo consultar este apartado.');return d;}
 function link(page,params={}){return page+'?'+new URLSearchParams({asada,year,month,from:'centro',...params});}
@@ -57,9 +57,9 @@ if(financial&&!data.panelError&&s.percent>100)items.push({k:'budget',title:'Las 
 const distinct=new Map();
 for(const x of items){
  const source=x.id??x.title+'|'+x.note;
- let hash=2166136261;for(const c of x.k+'|'+x.rank+'|'+source)hash=Math.imul(hash^c.charCodeAt(0),16777619);
- const key=x.k+'-'+(hash>>>0).toString(36);
- if(!distinct.has(key))distinct.set(key,{...x,key});
+ const hashKey=value=>{let hash=2166136261;for(const c of value)hash=Math.imul(hash^c.charCodeAt(0),16777619);return x.k+'-'+(hash>>>0).toString(36);};
+ const key=hashKey(x.k+'|'+source),legacyKeys=[0,1,2].map(rank=>hashKey(x.k+'|'+rank+'|'+source));
+ if(!distinct.has(key))distinct.set(key,{...x,key,legacyKeys});
 }
 return [...distinct.values()].sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title,'es'));
 }
@@ -69,37 +69,75 @@ const agendaActions={
 };
 const priorityNames=['Atención prioritaria','Requiere seguimiento','Próximos pasos'];
 const agendaFilters=[['all','Todo'],['payments','Pagos'],['cash','Efectivo'],['finance','Finanzas'],['budget','Presupuesto'],['arrears','Morosidad'],['board','Acuerdos'],['prevention','Planes'],['workplan','Plan anual'],['quality','Calidad del agua'],['water','Balance hídrico'],['stock','Proveeduría'],['operations','Operación']];
-function agendaKey(){
+function agendaKey(version=2){
  const account=who?.user?.id||who?.email;
- return account?'sw-decision-agenda-v1:'+encodeURIComponent(account)+':'+asada+':'+year:null;
+ return account?'sw-decision-agenda-v'+version+':'+encodeURIComponent(account)+':'+asada+':'+year:null;
+}
+const validKey=k=>typeof k==='string'&&/^[a-z]+-[a-z0-9]+$/.test(k);
+const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+const dateLabel=d=>validDate(d)?d.split('-').reverse().join('/'):''; 
+const stateOf=r=>r?.state==='done'?'done':r?.state==='followup'&&validDate(r.due)&&r.due>today()?'followup':'pending';
+const canSeeItem=k=>who.admin||['Administración','Junta Directiva'].includes(who.role)||!['payments','paying','cash','finance','budget','arrears','board'].includes(k);
+function saveAgenda(){
+ if(!storageOK)return false;
+ try{localStorage.setItem(agendaKey(),JSON.stringify({records:[...agendaRecords],legacy:[...legacyReviewed]}));return true;}
+ catch{storageOK=false;return false;}
 }
 function loadAgenda(){
- reviewed=new Set();storageOK=!!agendaKey();
+ editing=null;agendaRecords=new Map();legacyReviewed=new Set();storageOK=!!agendaKey();
  if(storageOK)try{
-  const saved=JSON.parse(localStorage.getItem(agendaKey())||'[]');
-  if(Array.isArray(saved))reviewed=new Set(saved.filter(k=>typeof k==='string'&&/^[a-z]+-[a-z0-9]+$/.test(k)).slice(0,1000));
+  const raw=localStorage.getItem(agendaKey());
+  if(raw){const saved=JSON.parse(raw);if(Array.isArray(saved.records))agendaRecords=new Map(saved.records.filter(e=>Array.isArray(e)&&validKey(e[0])&&e[1]&&['pending','followup','done'].includes(e[1].state)&&Array.isArray(e[1].history)));if(Array.isArray(saved.legacy))legacyReviewed=new Set(saved.legacy.filter(validKey));}
+  else{const old=JSON.parse(localStorage.getItem(agendaKey(1))||'[]');if(Array.isArray(old))legacyReviewed=new Set(old.filter(validKey));}
  }catch{storageOK=false;}
 }
+function taskItems(){
+ const items=agendaItems(),keys=new Set(items.map(x=>x.key));let migrated=false;
+ for(const x of items){
+  if(!agendaRecords.has(x.key)&&x.legacyKeys.some(k=>legacyReviewed.has(k))){
+   agendaRecords.set(x.key,{state:'done',due:'',history:[{action:'Revisión anterior',at:'',note:''}],snapshot:{k:x.k,title:x.title,note:x.note,rank:x.rank}});migrated=true;
+  }
+  for(const key of x.legacyKeys)if(legacyReviewed.delete(key))migrated=true;
+ }
+ if(migrated)saveAgenda();
+ // Keep completed follow-up notes available even if the source no longer raises the alert.
+ for(const [key,r] of agendaRecords)if(!keys.has(key)&&r.state==='done'&&r.snapshot&&canSeeItem(r.snapshot.k)&&agendaActions[r.snapshot.k])items.push({...r.snapshot,key,archived:true});
+ return items;
+}
 function agendaShell(financial){
- return '<section class="dc-agenda" aria-labelledby="dc-agenda-title"><div class="dc-section-title"><h2 id="dc-agenda-title">¿Qué requiere nuestra atención?</h2><span>Asuntos detectados en los registros y próximos pasos para la administración.</span></div>'+
- '<div class="dc-agenda-layout"><article class="dc-card dc-agenda-list"><div class="dc-agenda-tools"><label>Área<select id="dc-agenda-filter">'+agendaFilters.filter(([k])=>financial||!['payments','cash','finance','budget','arrears','board'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><div class="dc-chips" aria-label="Vista de seguimiento"><button type="button" data-agenda-view="pending" aria-pressed="true">Por revisar</button><button type="button" data-agenda-view="reviewed" aria-pressed="false">Ya revisé</button></div></div><div id="dc-priorities"></div><p class="dc-agenda-note" id="dc-agenda-note"></p><p class="dc-visually-hidden" id="dc-agenda-live" role="status"></p></article><aside class="dc-card dc-agenda-insight" id="dc-agenda-insight"></aside></div></section>';
+ return '<section class="dc-agenda" aria-labelledby="dc-agenda-title"><div class="dc-section-title"><h2 id="dc-agenda-title">¿Qué requiere nuestra atención?</h2><span>Resuelva su agenda de seguimiento, programe fechas y deje notas de lo realizado.</span></div>'+
+ '<div class="dc-agenda-layout"><article class="dc-card dc-agenda-list"><div class="dc-agenda-tools"><label>Área<select id="dc-agenda-filter">'+agendaFilters.filter(([k])=>financial||!['payments','cash','finance','budget','arrears','board'].includes(k)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><div class="dc-chips dc-task-tabs" aria-label="Vista de seguimiento"><button type="button" data-agenda-view="pending" aria-pressed="true">Pendientes <span></span></button><button type="button" data-agenda-view="followup" aria-pressed="false">En seguimiento <span></span></button><button type="button" data-agenda-view="done" aria-pressed="false">Listos <span></span></button></div></div><div id="dc-priorities"></div><p class="dc-agenda-note" id="dc-agenda-note"></p><p class="dc-agenda-feedback" id="dc-agenda-live" role="status" aria-live="polite"></p></article><aside class="dc-card dc-agenda-insight" id="dc-agenda-insight"></aside></div></section>';
+}
+function editorHTML(x,r){
+ if(editing?.key!==x.key)return '';
+ const mode=editing.mode,follow=mode==='followup',done=mode==='done',note=mode==='note';
+ const heading=follow?'Programar seguimiento':done?'Marcar como listo':note?'Agregar nota':'Reabrir pendiente';
+ const button=follow?'Guardar seguimiento':done?'Confirmar listo':note?'Guardar nota':'Reabrir';
+ return '<form class="dc-task-editor" data-task-form="'+esc(x.key)+'"><h4>'+heading+'</h4><p>'+(follow?'Seleccione cuándo desea volver a revisar este asunto.':done?'Cierre esta tarea en su agenda. El estado oficial del módulo no cambia.':note?'Deje constancia de lo que hizo o acordó.':'El asunto volverá a la lista de pendientes.')+'</p>'+
+ (follow?'<label>Próxima fecha de seguimiento<input name="due" type="date" required min="'+today()+'" value="'+esc(validDate(r?.due)&&r.due>=today()?r.due:today())+'"></label>':'')+
+ '<label>Nota '+(note?'':'(opcional)')+'<textarea name="note" rows="2" maxlength="600" '+(note?'required':'')+' placeholder="Ej. Se coordinó con la Junta; queda pendiente confirmar el acuerdo."></textarea></label><div class="dc-editor-actions"><button type="submit" class="button primary">'+button+'</button><button type="button" class="button outline" data-task-cancel>Cancelar</button></div><p class="dc-editor-error" role="alert"></p></form>';
 }
 function priorities(){
- const items=agendaItems(),done=items.filter(x=>reviewed.has(x.key)).length;
- const pending=items.filter(x=>!reviewed.has(x.key));
- const counts=priorityNames.map((_,i)=>pending.filter(x=>x.rank===i).length);
- const total=pending.length;
- $('dc-agenda-insight').innerHTML='<h3>Así se distribuyen los pendientes</h3>'+
- '<div class="dc-agenda-total"><strong>'+total+'</strong><span>asuntos por revisar</span></div>'+
+ const items=taskItems(),pending=items.filter(x=>stateOf(agendaRecords.get(x.key))==='pending'),scheduled=items.filter(x=>stateOf(agendaRecords.get(x.key))==='followup'),done=items.filter(x=>stateOf(agendaRecords.get(x.key))==='done');
+ const counts=priorityNames.map((_,i)=>pending.filter(x=>x.rank===i).length),total=pending.length;
+ const groups={pending,followup:scheduled,done};
+ for(const b of document.querySelectorAll('[data-agenda-view]')){b.setAttribute('aria-pressed',String(b.dataset.agendaView===agendaView));b.querySelector('span').textContent=groups[b.dataset.agendaView].length;}
+ $('dc-agenda-insight').innerHTML='<h3>Su agenda de trabajo</h3><div class="dc-agenda-total"><strong>'+total+'</strong><span>pendientes de atención</span></div>'+
  (total?'<div class="dc-priority-graph" role="img" aria-label="'+esc(priorityNames.map((n,i)=>n+': '+counts[i]).join(', '))+'">'+counts.map((n,i)=>n?'<i class="dc-rank-'+i+'" style="flex-grow:'+n+'"></i>':'').join('')+'</div>':'')+
- '<ul class="dc-priority-legend">'+priorityNames.map((n,i)=>'<li><i class="dc-rank-'+i+'"></i>'+n+'<strong>'+counts[i]+'</strong></li>').join('')+'</ul><p class="dc-agenda-note">'+done+' marcado'+(done===1?'':'s')+' como revisado'+(done===1?'':'s')+'. Un asunto puede seguir abierto en su módulo aunque ya se haya revisado aquí.</p>';
- const filtered=(agendaView==='reviewed'?items.filter(x=>reviewed.has(x.key)):pending).filter(x=>filter==='all'||x.k===filter||filter==='payments'&&x.k==='paying');
+ '<ul class="dc-priority-legend">'+priorityNames.map((n,i)=>'<li><i class="dc-rank-'+i+'"></i>'+n+'<strong>'+counts[i]+'</strong></li>').join('')+'</ul><div class="dc-task-stats"><div><span>En seguimiento</span><strong>'+scheduled.length+'</strong></div><div><span>Listos</span><strong>'+done.length+'</strong></div></div><p class="dc-agenda-note">Los seguimientos cuya fecha llega regresan a Pendientes. Marcar listo organiza su agenda; no registra pagos, aprobaciones ni cierres oficiales.</p>';
+ const filtered=groups[agendaView].filter(x=>filter==='all'||x.k===filter||filter==='payments'&&x.k==='paying');
+ if(agendaView==='followup')filtered.sort((a,b)=>agendaRecords.get(a.key).due.localeCompare(agendaRecords.get(b.key).due));
  const visible=filtered.slice(0,agendaLimit);
  $('dc-priorities').innerHTML=visible.length?visible.map(x=>{
-  const [action,note]=agendaActions[x.k];
-  return '<article class="dc-agenda-item"><div class="dc-agenda-meta"><span class="dc-tag dc-tag-'+x.rank+'">'+priorityNames[x.rank]+'</span><span>'+esc(agendaFilters.find(([k])=>k===(x.k==='paying'?'payments':x.k))?.[1]||'Gestión')+'</span></div><h3>'+esc(x.title)+'</h3><p>'+esc(x.note)+'</p><p class="dc-next-action"><strong>'+action+':</strong> '+note+'</p><div class="dc-agenda-actions"><button type="button" data-detail="'+x.k+'">Ver detalle</button><a href="'+esc(target(x.k))+'">Ir al módulo ↗</a><button type="button" data-review-key="'+x.key+'">'+(reviewed.has(x.key)?'Volver a pendientes':'Marcar revisado')+'</button></div></article>';
- }).join('')+(filtered.length>visible.length?'<button type="button" class="button outline" data-agenda-more>Ver más · '+(filtered.length-visible.length)+' restantes</button>':''):'<div class="dc-empty">'+(agendaView==='reviewed'?'Todavía no hay asuntos marcados como revisados en este filtro.':'No hay asuntos pendientes en este filtro con los datos disponibles.')+'</div>';
- $('dc-agenda-note').textContent=storageOK?'Las marcas se guardan en este navegador para su cuenta y ASADA. El estado oficial se actualiza en el módulo correspondiente.':'Las marcas solo se conservan mientras esta página esté abierta. El estado oficial se actualiza en el módulo correspondiente.';
+  const [action,note]=agendaActions[x.k],r=agendaRecords.get(x.key),state=stateOf(r),history=r?.history||[],due=r?.due,latest=history.findLast(h=>h.note),status=state==='done'?'Listo':state==='followup'?'Seguimiento · '+dateLabel(due):r?.state==='followup'?'Seguimiento para '+dateLabel(due)+' · por atender':'';
+  return '<article class="dc-agenda-item"><div class="dc-agenda-meta"><span class="dc-tag dc-tag-'+x.rank+'">'+priorityNames[x.rank]+'</span><span>'+esc(agendaFilters.find(([k])=>k===(x.k==='paying'?'payments':x.k))?.[1]||'Gestión')+'</span>'+(status?'<span class="dc-task-status dc-task-'+state+'">'+esc(status)+'</span>':'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.note)+'</p>'+
+  (x.archived?'<p class="dc-task-muted">Este asunto ya no aparece en la consulta actual. Se conserva su historial de agenda.</p>':'<p class="dc-next-action"><strong>'+action+':</strong> '+note+'</p>')+
+  (latest?'<div class="dc-task-last-note"><strong>Última nota</strong><p>'+esc(latest.note)+'</p></div>':'')+
+  (history.length?'<details class="dc-task-history"><summary>Historial ('+history.length+')</summary><ol>'+[...history].reverse().map(h=>'<li><strong>'+esc(h.action)+'</strong>'+(h.at?'<small>'+esc(new Date(h.at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'}))+'</small>':'')+(h.due?'<p>Fecha: '+esc(dateLabel(h.due))+'</p>':'')+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</li>').join('')+'</ol></details>':'')+
+  '<div class="dc-agenda-actions dc-task-links">'+(x.archived?'':'<button type="button" data-detail="'+x.k+'">Ver detalle</button><a href="'+esc(target(x.k))+'">Ir al módulo ↗</a>')+'</div>'+
+  '<div class="dc-task-actions">'+(state==='done'?(x.archived?'':'<button type="button" class="button outline" data-task-mode="reopen" data-task-key="'+x.key+'">Reabrir</button>'):'<button type="button" class="button primary" data-task-mode="done" data-task-key="'+x.key+'">✓ Listo</button><button type="button" class="button outline" data-task-mode="followup" data-task-key="'+x.key+'">'+(state==='followup'?'Cambiar fecha':'Dar seguimiento')+'</button>')+'<button type="button" class="button outline" data-task-mode="note" data-task-key="'+x.key+'">+ Nota</button></div>'+editorHTML(x,r)+'</article>';
+ }).join('')+(filtered.length>visible.length?'<button type="button" class="button outline" data-agenda-more>Ver más · '+(filtered.length-visible.length)+' restantes</button>':''):'<div class="dc-empty">'+(agendaView==='done'?'Aquí aparecerán los asuntos marcados como listos.':agendaView==='followup'?'No hay seguimientos programados en este filtro.':'No hay pendientes en este filtro con los datos disponibles.')+'</div>';
+ $('dc-agenda-note').textContent=storageOK?'Agenda personal: notas y fechas guardadas en este navegador para su cuenta y ASADA. El estado oficial se actualiza en el módulo correspondiente.':'No se pudo guardar en el navegador. Los cambios se conservan solo mientras esta página permanezca abierta.';
 }
 function details(k,animate=false){const box=$('dc-detail'),titles={workplan:'Plan anual y responsables',budget:'Detalle del presupuesto',board:'Acuerdos y responsables',stock:'Reposición de materiales',operations:'Seguimiento operativo',water:'Disponibilidad de agua',payments:'Pagos pendientes de aprobación',paying:'Pagos aprobados pendientes de realizar',cash:'Efectivo según registros',finance:'Estado financiero y lectura sencilla',arrears:'Seguimiento de morosidad',quality:'Resultados de agua que requieren atención'};let html='';const row=(title,note)=>'<div class="dc-detail-row"><strong>'+esc(title)+'</strong><small>'+esc(note)+'</small></div>';
 if(k==='budget')html=data.panelError?row('Consulta no disponible',data.panelError):s.budgets.length?s.budgets.map(r=>row(r.payload.part,money(r.payload.amount)+' · presupuesto anual · '+(r.payload.service||'Sin clasificar'))).join(''):'<p>Falta registrar el presupuesto anual de la ASADA.</p>';
@@ -113,17 +151,25 @@ if(k==='water'){const w=s.water?.payload,r=s.waterResults,v=n=>n===null?'Datos p
 html+=newDetails(k,row);
 box.hidden=false;box.classList.remove('sw-panel-enter');box.innerHTML='<div class="dc-detail-top"><h2>'+titles[k]+'</h2><button type="button" class="button outline" data-close> cerrar detalle</button></div>'+html+'<p><a class="button primary" href="'+target(k)+'">Abrir '+({prevention:'Planes y seguimiento',workplan:'Plan anual de trabajo',budget:'presupuesto',board:'acuerdos de Junta',stock:'bodega',operations:'bitácora',water:'Nuestra agua',payments:'acuerdos de pago',paying:'acuerdos de pago',cash:'flujo de efectivo',finance:'Nuestras finanzas',arrears:'seguimiento de morosidad',quality:'bitácora y resultados de agua'}[k])+'</a></p>';if(animate){void box.offsetWidth;box.classList.add('sw-panel-enter');}box.focus();box.scrollIntoView({behavior:!animate||matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 async function load(){if(busy)return;year=Number($('dc-year').value);month=Number($('dc-cut').value);asada=$('dc-asada').value;if(!asada){$('dc-content').innerHTML='<div class="dc-empty">Seleccione una ASADA para comenzar.</div>';return;}if(!Number.isInteger(year)||year<1900||year>2200)return;busy=true;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=true);$('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Consultando los registros de su ASADA…</p></div>';$('dc-status').textContent='Consultando información…';try{const opsEnd=[new Date(Date.UTC(year,month,0)).toISOString().slice(0,10),today()].sort()[0],start=year+'-01-01';const financial=who.admin||['Administración','Junta Directiva'].includes(who.role);const queries=[financial?api('panel-data?'+new URLSearchParams({asada,year})):Promise.resolve({records:[]}),api('warehouse-data?asada='+asada),start<=opsEnd?api('ops-data?'+new URLSearchParams({asada,start,end:opsEnd})):Promise.resolve({records:[]}),financial?api('arrears-data?asada='+encodeURIComponent(asada)):Promise.resolve({records:[]}),api('panel-planning?'+new URLSearchParams({asada,year})),api('plans-data?asada='+encodeURIComponent(asada))];const result=await Promise.allSettled(queries);data={opsEnd};['panel','warehouse','operations','arrears','planning','prevention'].forEach((k,i)=>{if(result[i].status==='fulfilled')data[k]=result[i].value;else data[k==='operations'?'opsError':k+'Error']=result[i].reason.message;});s=decisionSummary({...data,year,month,today:today()});filter='all';agendaView='pending';agendaLimit=6;selected=month-1;loadAgenda();draw();$('dc-status').textContent=result.some(r=>r.status==='rejected')?'Parte de la información no pudo consultarse. Los apartados afectados indican No disponible.':'Registros consultados. Abra cada indicador para revisar el detalle.';}catch(e){$('dc-status').textContent='No se pudo preparar el Centro: '+e.message;$('dc-content').innerHTML='<div class="dc-empty">Intente actualizar los registros.</div>';}finally{busy=false;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=false);}}
-$('dc-form').addEventListener('submit',e=>{e.preventDefault();load();});$('dc-asada').addEventListener('change',load);$('dc-content').addEventListener('click',e=>{const metric=e.target.closest('[data-finance]');if(metric){$('dc-finance-note').textContent=financeMessage(metric.dataset.finance);document.querySelectorAll('[data-finance]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.finance===metric.dataset.finance)));}const detail=e.target.closest('[data-detail]');if(detail){e.preventDefault();details(detail.dataset.detail,e.detail>0);}const v=e.target.closest('[data-agenda-view]');if(v){agendaView=v.dataset.agendaView;agendaLimit=6;document.querySelectorAll('[data-agenda-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===v)));priorities();}
-const mark=e.target.closest('[data-review-key]');if(mark){
- const key=mark.dataset.reviewKey,was=reviewed.has(key);
- if(was)reviewed.delete(key);else reviewed.add(key);
- if(storageOK)try{localStorage.setItem(agendaKey(),JSON.stringify([...reviewed].slice(-1000)));}catch{storageOK=false;}
- priorities();$('dc-agenda-live').textContent=was?'Asunto devuelto a pendientes.':'Asunto marcado como revisado.';
- document.querySelector('[data-agenda-view][aria-pressed="true"]').focus();
-}
+$('dc-form').addEventListener('submit',e=>{e.preventDefault();load();});$('dc-asada').addEventListener('change',load);$('dc-content').addEventListener('click',e=>{const metric=e.target.closest('[data-finance]');if(metric){$('dc-finance-note').textContent=financeMessage(metric.dataset.finance);document.querySelectorAll('[data-finance]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.finance===metric.dataset.finance)));}const detail=e.target.closest('[data-detail]');if(detail){e.preventDefault();details(detail.dataset.detail,e.detail>0);}const v=e.target.closest('[data-agenda-view]');if(v){editing=null;agendaView=v.dataset.agendaView;agendaLimit=6;document.querySelectorAll('[data-agenda-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===v)));priorities();}
+const task=e.target.closest('[data-task-mode]');
+if(task){editing={key:task.dataset.taskKey,mode:task.dataset.taskMode};priorities();document.querySelector('[data-task-form] input,[data-task-form] textarea')?.focus();}
+if(e.target.closest('[data-task-cancel]')){const key=editing?.key,mode=editing?.mode;editing=null;priorities();document.querySelector('[data-task-key="'+key+'"][data-task-mode="'+mode+'"]')?.focus();}
 if(e.target.closest('[data-agenda-more]')){agendaLimit+=6;priorities();}
 if(e.target.closest('[data-close]'))$('dc-detail').hidden=true;const bar=e.target.closest('[data-index]');if(bar){selected=Number(bar.dataset.index);$('dc-month').value=selected;selectMonth();}});
-$('dc-content').addEventListener('change',e=>{if(e.target.id==='dc-agenda-filter'){filter=e.target.value;agendaLimit=6;priorities();}});
+$('dc-content').addEventListener('change',e=>{if(e.target.id==='dc-agenda-filter'){editing=null;filter=e.target.value;agendaLimit=6;priorities();}});
+$('dc-content').addEventListener('submit',e=>{
+ const form=e.target.closest('[data-task-form]');if(!form)return;e.preventDefault();
+ const x=taskItems().find(i=>i.key===form.dataset.taskForm);if(!x||editing?.key!==x.key)return;
+ const mode=editing.mode,fields=new FormData(form),note=String(fields.get('note')||'').trim(),due=String(fields.get('due')||'');
+ if((mode==='followup'&&(!validDate(due)||due<today()))||(mode==='note'&&!note)){form.querySelector('.dc-editor-error').textContent='Complete la fecha o nota solicitada.';return;}
+ const previous=agendaRecords.get(x.key)||{state:'pending',due:'',history:[]};
+ const state=mode==='done'?'done':mode==='followup'?'followup':mode==='reopen'?'pending':previous.state;
+ const when=mode==='followup'?due:mode==='note'?previous.due:'';
+ const action={done:'Marcado listo',followup:'Seguimiento programado',reopen:'Reabierto',note:'Nota agregada'}[mode];
+ agendaRecords.set(x.key,{state,due:when,history:[...previous.history,{action,at:new Date().toISOString(),due:mode==='followup'?due:'',note}],snapshot:{k:x.k,title:x.title,note:x.note,rank:x.rank}});
+ const saved=saveAgenda();editing=null;priorities();$('dc-agenda-live').textContent=action+(saved?'. Guardado.':'. No se guardó de forma persistente.');document.querySelector('[data-agenda-view][aria-pressed="true"]')?.focus();
+});
 if(!document.getElementById('sw-priorities-panel')){
 const accountToggle=$('sw-account-toggle');
 accountToggle.hidden=false;

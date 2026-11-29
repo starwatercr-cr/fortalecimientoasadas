@@ -22,7 +22,7 @@ function returnTarget(){
  if(params.get('from')==='centro'){
    const q=new URLSearchParams({vista:'prioridades'});
    for(const key of ['asada','year','month'])if(params.has(key))q.set(key,params.get(key));
-   return {href:'/herramientas.html?'+q.toString(),text:'Volver a prioridades',label:'Volver a Prioridades de la administración'};
+   return {href:'/herramientas.html?'+q.toString(),text:'Volver a prioridades',label:'Volver a Prioridades de la Administración'};
  }
  let area=Object.hasOwn(labels,params.get('volverArea'))?params.get('volverArea'):params.get('volverArea')==='all'?'':toolAreas[page];
  if(!params.has('volverArea')&&page==='panel-gestion.html')area=params.get('module')==='workplan'&&params.get('planArea')==='administracion'?'consulta':panelAreas[params.get('module')]||'finanzas';
@@ -83,7 +83,7 @@ function mount(){
    let u;try{u=new URL(a.href,location.href);}catch{return false;}
    if(u.origin!==location.origin||!['/herramientas.html','/herramientas'].includes(u.pathname))return false;
    const t=a.textContent.trim().replace(/\s+/g,' ');
-   return /^(?:←\s*)?(?:Volver a (?:mis |las )?herramientas\b|Volver a (?:Finanzas|Agua y operación|Abonados y cobros|Organización y consultas|Junta Directiva y planificación|Prioridades de la administración|mi espacio de trabajo)|Mi espacio de trabajo)$/i.test(t)||/^(?:←\s*)(?:Abonados y cobros|Finanzas|Agua y operación)$/i.test(t)||(a.closest('.portal-session')&&t==='Todas las herramientas');
+   return /^(?:←\s*)?(?:Volver a (?:mis |las )?herramientas\b|Volver a (?:Finanzas|Agua y operación|Abonados y cobros|Organización y consultas|Junta Directiva y planificación|Prioridades de la Administración|mi espacio de trabajo)|Mi espacio de trabajo)$/i.test(t)||/^(?:←\s*)(?:Abonados y cobros|Finanzas|Agua y operación)$/i.test(t)||(a.closest('.portal-session')&&t==='Todas las herramientas');
  });
  duplicates.forEach(suppress);
  // Retain parent-tool links, but identify them as contextual shortcuts rather than directory back buttons.
