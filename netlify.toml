@@ -1,4 +1,28 @@
 [[redirects]]
+  from = "/proyecto-ejecucion.html"
+  to = "/.netlify/functions/gateway?file=proyecto-ejecucion.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/project-execution.js"
+  to = "/.netlify/functions/gateway?file=project-execution.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/project-execution-export.js"
+  to = "/.netlify/functions/gateway?file=project-execution-export.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/project-execution-model.js"
+  to = "/.netlify/functions/gateway?file=project-execution-model.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/reporte-calidad.html"
   to = "/.netlify/functions/gateway?file=reporte-calidad.html"
   status = 200
