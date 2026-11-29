@@ -71,7 +71,7 @@ let tdrRecord=null,tdrDirty=false,tdrCanSave=false,tdrListToken=0;
 const tdrOffer=tdrForm.elements.offer.defaultValue;
 function tdrLine(item={}){
  const list=$('tdr-items');if(list.children.length>=30)return;
- const row=document.createElement('fieldset');row.innerHTML='<legend>Producto o material</legend><div class="fields"><label>¿Qué necesita?<input data-field="item" required maxlength="180" placeholder="Ej.: Tubería PVC de 2 pulgadas"></label><label>¿Cuánto necesita?<input data-field="quantity" type="number" min="0.001" step="any" required placeholder="Ej.: 100"></label><label>Unidad de medida<input data-field="unit" required maxlength="50" placeholder="Ej.: metros, unidades o rollos"></label><label>Ver ejemplos de características<select data-field="guide">'+Object.keys(tdrGuides).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></label><label>¿Qué características son indispensables?<textarea data-field="specs" required maxlength="3500" rows="3" placeholder="Indique material, tamaño, capacidad, compatibilidad u otras condiciones necesarias."></textarea></label></div><p class="small" data-guide-text></p><button class="button outline" type="button" data-tdr-remove>Quitar producto</button>';
+ const row=document.createElement('fieldset');row.className='tdr-product';row.innerHTML='<legend>Producto o material</legend><div class="fields tdr-product-fields"><label>Descripción del bien<input data-field="item" required maxlength="180" placeholder="Ej.: Tubería PVC de 2 pulgadas"></label><label>Cantidad<input data-field="quantity" type="number" min="0.001" step="any" required placeholder="Ej.: 100"></label><label>Unidad de medida<input data-field="unit" required maxlength="50" placeholder="m, unid."></label><label class="tdr-wide">Especificaciones técnicas mínimas<textarea data-field="specs" required maxlength="3500" rows="3" placeholder="Material, tamaño, capacidad, compatibilidad u otras condiciones necesarias."></textarea></label></div><div class="tdr-product-tools"><details class="tdr-optional"><summary>Consultar guía de características</summary><label>Tipo de bien<select data-field="guide">'+Object.keys(tdrGuides).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></label><p class="small" data-guide-text></p></details><button class="button outline" type="button" data-tdr-remove>Quitar producto</button></div>';
  list.append(row);for(const el of row.querySelectorAll('[data-field]'))if(item[el.dataset.field]!==undefined)el.value=item[el.dataset.field];
  if(item.guide===undefined)row.querySelector('[data-field="guide"]').value='Otro bien';
  const guide=row.querySelector('[data-field="guide"]');const hint=()=>row.querySelector('[data-guide-text]').textContent=tdrGuides[guide.value]||tdrGuides['Otro bien'];guide.addEventListener('change',hint);hint();syncTdr();
@@ -79,7 +79,7 @@ function tdrLine(item={}){
 function tdrValues(){return {fields:Object.fromEntries([...tdrForm.elements].filter(e=>e.name).map(e=>[e.name,e.value])),items:[...$('tdr-items').children].map(row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(e=>[e.dataset.field,e.value])))};}
 function fillTdr(d,record=null,dirty=false){
  tdrRecord=record;tdrDirty=dirty;tdrForm.reset();for(const [k,v] of Object.entries(d?.fields||{offer:tdrOffer})){const field=tdrForm.elements.namedItem(k);if(field)field.value=v;}
- $('tdr-items').replaceChildren();for(const i of d?.items||[{}])tdrLine(i);clearTdr();syncTdr();
+ $('tdr-items').replaceChildren();for(const i of d?.items||[{}])tdrLine(i);clearTdr();openTdrStep(1,false);syncTdr();
 }
 function switchTdr(id){
  if(asada)tdrDrafts.set(asada,{draft:tdrValues(),record:tdrRecord,dirty:tdrDirty});
@@ -96,6 +96,21 @@ async function listTdr(selected=tdrRecord?.id){
  }catch(e){if(asada===id&&token===tdrListToken)status.textContent='No se pudo cargar la lista de borradores. Vuelva a abrir esta pestaña para reintentar.';}
  finally{syncTdr();}
 }
+function tdrRequired(step){const goods=tdrForm.elements.kind.value==='goods';return [...step.querySelectorAll('[required]')].filter(e=>goods?!e.closest('#tdr-services'):!e.closest('#tdr-goods'));}
+function updateTdrProgress(){
+ if(busy)return;
+ let complete=0;for(const step of tdrForm.querySelectorAll('[data-tdr-step]')){
+  const required=tdrRequired(step),ready=required.length>0&&required.every(e=>String(e.value).trim()&&e.validity.valid);
+  if(ready)complete++;
+  const tag=step.querySelector('[data-step-state]');tag.textContent=ready?'Completa':'Por completar';tag.classList.toggle('complete',ready);
+ }
+ $('tdr-progress-label').textContent=complete+' de 4 secciones';$('tdr-progress-bar').style.width=(complete*25)+'%';$('tdr-progress-bar').parentElement.setAttribute('aria-valuenow',String(complete));
+}
+function openTdrStep(n,scroll=true){
+ const step=tdrForm.querySelector('[data-tdr-step="'+n+'"]');if(!step)return;
+ tdrForm.querySelectorAll('[data-tdr-step]').forEach(x=>x.open=x===step);
+ if(scroll){step.scrollIntoView({behavior:'smooth',block:'nearest'});step.querySelector('summary').focus({preventScroll:true});}
+}
 function syncTdr(){
  const goods=tdrForm.elements.kind.value==='goods',service=tdrForm.elements.serviceType.selectedIndex;
  $('tdr-service-guide').textContent=[
@@ -103,19 +118,20 @@ function syncTdr(){
   'Para servicios profesionales en una obra, indique qué obra es, qué tareas asume el profesional, frecuencia de visitas si aplica, informes o actas esperadas y cómo se aprueba cada producto.',
   'Describa qué debe hacer el proveedor, qué queda fuera y cómo verificará cada producto.'
  ][service]||'';
- $('tdr-goods').hidden=!goods;$('tdr-services').hidden=goods;
+ $('tdr-goods').hidden=!goods;$('tdr-services').hidden=goods;$('tdr-scope-title').textContent=goods?'Bienes y especificaciones':'Alcance y entregables';
  for(const [id,disabled] of [['tdr-goods',!goods],['tdr-services',goods]])$(id).querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=busy||disabled);
  $('tdr-save').disabled=busy||!tdrCanSave;
  $('tdr-save').textContent=tdrRecord?'Guardar cambios en la nube':'Guardar en la nube';
  $('tdr-open').disabled=busy||!$('tdr-saved').value;
  $('tdr-current').textContent=tdrRecord?'Editando: '+tdrRecord.title+' · Versión '+tdrRecord.version:'Borrador nuevo.';
  $('tdr-add').disabled=busy||!goods||$('tdr-items').children.length>=30;
- $('tdr-items').querySelectorAll('[data-tdr-remove]').forEach(e=>e.disabled=busy||!goods||$('tdr-items').children.length<2);
+ $('tdr-items').querySelectorAll('[data-tdr-remove]').forEach(e=>e.disabled=busy||!goods||$('tdr-items').children.length<2);[...$('tdr-items').children].forEach((row,i)=>row.querySelector('legend').textContent='Producto '+(i+1));updateTdrProgress();
 }
 function clearTdr(){$('tdr-preview').hidden=true;$('tdr-status').textContent='';}
 function tdrDocument(){
  if(!asada||!name)throw Error('Seleccione una ASADA y espere a que carguen sus datos.');
  if(!tdrForm.reportValidity())return null;
+ const blank=[...tdrForm.querySelectorAll('[required]')].find(e=>!e.disabled&&!String(e.value).trim());if(blank){const step=blank.closest('[data-tdr-step]');if(step)step.open=true;blank.focus();throw Error('Complete los campos obligatorios con información verificable.');}
  const {fields,items}=tdrValues(),f=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.trim()]));
  for(const key of ['subject','purpose','location','term','acceptance','date','time','channel','offer','criteria'])if(!f[key])throw Error('Complete los campos obligatorios con información verificable.');
  const goods=f.kind==='goods';
@@ -129,22 +145,25 @@ function tdrDocument(){
  ];
  return {name,reference:f.reference,type:goods?'Compra de bienes o equipos':'Contratación de servicios',sections:sections.map(([h,rows])=>[h,rows.filter(([,v])=>v)])};
 }
-function tdrHtml(d){return '<p class="eyebrow">'+esc(d.type)+'</p><h1>Términos de referencia</h1><p><strong>'+esc(d.name)+'</strong>'+(d.reference?' · '+esc(d.reference):'')+'</p>'+d.sections.map(([title,rows],i)=>'<h2>'+(i+1)+'. '+esc(title)+'</h2>'+rows.map(([label,value])=>'<p>'+(label?'<strong>'+esc(label)+'</strong><br>':'')+esc(value)+'</p>').join('')).join('');}
+function tdrHtml(d){return '<div class="tdr-doc-heading"><p class="eyebrow">'+esc(d.type)+'</p><h1>Términos de referencia</h1><p class="tdr-doc-asada"><strong>'+esc(d.name)+'</strong>'+(d.reference?' · Referencia: '+esc(d.reference):'')+'</p></div>'+d.sections.map(([title,rows],i)=>'<section class="tdr-doc-section"><h2>'+String(i+1).padStart(2,'0')+'. '+esc(title)+'</h2>'+rows.map(([label,value])=>'<div class="tdr-doc-row">'+(label?'<strong>'+esc(label)+'</strong>':'')+'<p>'+esc(value)+'</p></div>').join('')+'</section>').join('');}
 async function tdrAction(fn){if(busy)return;try{const d=tdrDocument();if(d)await fn(d);}catch(e){$('tdr-status').textContent=e.message;}}
 tdrLine();
 tdrForm.elements.kind.addEventListener('change',syncTdr);
 tdrForm.elements.serviceType.addEventListener('change',syncTdr);
-tdrForm.addEventListener('input',()=>{tdrDirty=true;clearTdr();});
+tdrForm.addEventListener('input',()=>{tdrDirty=true;clearTdr();updateTdrProgress();});
+// Open the first field that needs attention even when its section is collapsed.
+tdrForm.addEventListener('invalid',e=>{const first=[...tdrForm.elements].find(x=>x.willValidate&&!x.validity.valid);if(e.target!==first)return;let node=e.target.parentElement;while(node&&node!==tdrForm){if(node.tagName==='DETAILS')node.open=true;node=node.parentElement;}},true);
+tdrForm.addEventListener('click',e=>{const b=e.target.closest('[data-tdr-next]');if(!b||busy)return;const step=b.closest('[data-tdr-step]'),bad=tdrRequired(step).find(x=>!String(x.value).trim()||!x.validity.valid);if(bad){bad.reportValidity();if(!String(bad.value).trim()){$('tdr-status').textContent='Complete los campos de esta sección antes de continuar.';bad.focus();}return;}openTdrStep(Number(b.dataset.tdrNext));});
 $('tdr-add').addEventListener('click',()=>{tdrLine({guide:'Otro bien'});tdrDirty=true;clearTdr();$('tdr-items').lastElementChild.querySelector('[data-field="item"]').focus();});
 $('tdr-items').addEventListener('click',e=>{const b=e.target.closest('[data-tdr-remove]');if(b&&$('tdr-items').children.length>1){b.closest('fieldset').remove();tdrDirty=true;syncTdr();clearTdr();$('tdr-add').focus();}});
 tdrForm.addEventListener('submit',e=>{e.preventDefault();tdrAction(d=>{const out=$('tdr-preview');out.innerHTML=tdrHtml(d);out.hidden=false;out.focus();});});
 $('tdr-word').addEventListener('click',()=>tdrAction(async d=>{
  lock(true);try{
  const lib=window.docx;if(!lib?.Packer)throw Error('No se pudo cargar la descarga de Word. Puede imprimir el borrador.');
- const {Document,Paragraph,HeadingLevel,Packer}=lib;
- const children=[...(await window.SWLetterhead?.word()||[]),new Paragraph({text:'Términos de referencia',heading:HeadingLevel.TITLE}),new Paragraph(d.name),new Paragraph(d.type+(d.reference?' · '+d.reference:''))];
- d.sections.forEach(([h,rows],i)=>{children.push(new Paragraph({text:(i+1)+'. '+h,heading:HeadingLevel.HEADING_1}));for(const [l,v] of rows){if(l)children.push(new Paragraph({text:l,heading:HeadingLevel.HEADING_2}));for(const line of v.split('\n'))children.push(new Paragraph({text:line,spacing:{after:100}}));}});
- const url=URL.createObjectURL(await Packer.toBlob(new Document({sections:[{children}]}))),a=document.createElement('a');a.href=url;a.download='Terminos-de-referencia.docx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('tdr-status').textContent='Word descargado. Revise el documento antes de enviarlo.';
+ const {Document,Paragraph,HeadingLevel,Packer,TextRun}=lib;
+ const children=[...(await window.SWLetterhead?.word()||[]),new Paragraph({text:'Términos de referencia',heading:HeadingLevel.TITLE}),new Paragraph({children:[new TextRun({text:d.name,bold:true,size:25,color:'173B49'})],spacing:{after:80}}),new Paragraph({text:d.type+(d.reference?' · Referencia: '+d.reference:''),spacing:{after:260}})];
+ d.sections.forEach(([h,rows],i)=>{children.push(new Paragraph({text:(i+1)+'. '+h,heading:HeadingLevel.HEADING_1}));for(const [l,v] of rows){if(l)children.push(new Paragraph({children:[new TextRun({text:l,bold:true,color:'42636D',size:22})],keepNext:true,spacing:{before:120,after:60}}));for(const line of v.split('\n'))children.push(new Paragraph({text:line,spacing:{after:100}}));}});
+ const url=URL.createObjectURL(await Packer.toBlob(new Document({creator:d.name,title:'Términos de referencia',styles:{default:{document:{run:{font:'Arial',size:22,color:'243A43'},paragraph:{spacing:{after:100,line:290}}}},paragraphStyles:[{id:'Title',name:'Title',basedOn:'Normal',run:{size:40,bold:true,color:'123D49'},paragraph:{spacing:{after:180},keepNext:true}},{id:'Heading1',name:'Heading 1',basedOn:'Normal',run:{size:28,bold:true,color:'13767D'},paragraph:{spacing:{before:220,after:120},keepNext:true}}]},sections:[{children}]}))),a=document.createElement('a');a.href=url;a.download='Terminos-de-referencia.docx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('tdr-status').textContent='Word descargado. Revise el documento antes de enviarlo.';
  }finally{lock(false);}
 }));
 $('tdr-print').addEventListener('click',()=>tdrAction(async d=>{
@@ -152,7 +171,7 @@ $('tdr-print').addEventListener('click',()=>tdrAction(async d=>{
  const h=await window.SWLetterhead?.html()||'',frame=document.createElement('iframe');
  $('tdr-print-frame')?.remove();frame.id='tdr-print-frame';frame.title='Términos de referencia para imprimir';frame.style.cssText='position:fixed;width:1px;height:1px;opacity:0;border:0;pointer-events:none';frame.tabIndex=-1;
  frame.onload=async()=>{await Promise.all([...frame.contentDocument.images].map(img=>img.decode().catch(()=>{})));frame.contentWindow.focus();frame.contentWindow.print();};
- frame.srcdoc='<!doctype html><html lang="es"><meta charset="utf-8"><title>Términos de referencia</title><style>@page{size:A4;margin:18mm}body{font:11pt/1.5 Arial;color:#183744}h1{font-size:22pt;margin:8px 0}h2{font-size:14pt;color:#076c7c;break-after:avoid;border-bottom:1px solid #d5e5e9}p{white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}.eyebrow{color:#076c7c;text-transform:uppercase;font-weight:bold;font-size:9pt}</style><body>'+h+tdrHtml(d)+'</body></html>';document.body.append(frame);$('tdr-status').textContent='Seleccione Guardar como PDF en la ventana de impresión.';
+ frame.srcdoc='<!doctype html><html lang="es"><meta charset="utf-8"><title>Términos de referencia</title><style>@page{size:A4;margin:18mm}body{font:11pt/1.5 Arial;color:#183744}h1{font-size:24pt;letter-spacing:-.4pt;margin:6px 0;color:#153d4b}h2{font-size:13pt;color:#13767d;break-after:avoid;border-bottom:1px solid #d5e5e9;padding-bottom:5px}.tdr-doc-section{margin-top:20px}.tdr-doc-row{margin:12px 0}.tdr-doc-row strong{display:block;font-size:10pt;color:#42636d;break-after:avoid}.tdr-doc-row p{margin:3px 0 8px}p{white-space:pre-wrap;overflow-wrap:anywhere;orphans:2;widows:2}.eyebrow{color:#13767d;text-transform:uppercase;font-weight:bold;font-size:9pt}.tdr-doc-asada{margin:7px 0 17px}</style><body>'+h+tdrHtml(d)+'</body></html>';document.body.append(frame);$('tdr-status').textContent='Seleccione Guardar como PDF en la ventana de impresión.';
  }finally{lock(false);}
 }));
 
@@ -165,7 +184,7 @@ $('tdr-open').addEventListener('click',async()=>{
 });
 $('tdr-save').addEventListener('click',async()=>{
  if(busy||!tdrCanSave||!asada)return;
- if(!tdrForm.elements.subject.value.trim()){$('tdr-status').textContent='Indique el objeto de la contratación para guardar el borrador.';tdrForm.elements.subject.focus();return;}
+ if(!tdrForm.elements.subject.value.trim()){$('tdr-status').textContent='Indique el objeto de la contratación para guardar el borrador.';openTdrStep(1,false);tdrForm.elements.subject.focus();return;}
  lock(true);try{
   const {record}=await api('warehouse-tdr-save',{asada,id:tdrRecord?.id,version:tdrRecord?.version,payload:tdrValues()});
   tdrRecord=record;tdrDirty=false;$('tdr-status').textContent='Borrador guardado en la nube.';await listTdr(record.id);
