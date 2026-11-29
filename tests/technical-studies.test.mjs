@@ -73,3 +73,17 @@ test('el cotizador y PDF se sirven por rutas privadas de Netlify y Preparar prop
  assert.match(page,/await ensureProposalUI\(\);ui\.fromInvitation/);
  assert.match(page,/No pudimos abrir el cotizador/);
 });
+
+test('cotización vinculada conserva la referencia original de la solicitud y un único firmante institucional',async()=>{
+ const {defaultProposal,normalizeProposal,proposalReference,SIGNER,SIGNER_ROLE}=await import('../public/study-proposal-model.js');
+ const p={...defaultProposal('2026-11-29'),asadaName:'ASADA de prueba',priceCents:100000000,signer:'Otro nombre',signerRole:'Otro cargo'};
+ assert.equal(normalizeProposal(p).signer,SIGNER);assert.equal(normalizeProposal(p).signerRole,SIGNER_ROLE);
+ assert.equal(proposalReference(P,p.date,D),D.slice(0,8).toUpperCase());
+ const pdf=Buffer.from('%PDF-1.7\n'+'a'.repeat(150)+'\n%%EOF').toString('base64'),saved=[];
+ const sb=async(route,opts)=>{if(route.includes('technical_study_quote_invitations'))return [{id:D}];if(opts?.method==='POST'){saved.push(opts.body);return [{id:opts.body.id}];}return saved.filter(r=>route.includes('id=eq.'+r.id));};
+ const admin=deps(auth('Star Water'),sb);
+ const run=async(id,previousId=null)=>technicalStudies('study-proposal-save',request('study-proposal-save',{id,sourceInvitationId:D,previousId,proposal:p,pdf}),admin);
+ assert.equal((await (await run(P)).json()).reference,D.slice(0,8).toUpperCase());
+ assert.equal((await (await run(B,P)).json()).reference,D.slice(0,8).toUpperCase());
+ assert.equal(saved[0].payload.signer,'MBA. Starlen Hidalgo Castro');
+});

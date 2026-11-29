@@ -54,7 +54,7 @@ export async function technicalStudies(api,request,{sb,authorized,sessionToken,b
    if(source){const invitation=(await sb(table+'?id=eq.'+source+'&submitted_at=not.is.null&select=id'))?.[0];if(!invitation)fail('La solicitud recibida no está disponible.',404);}
    const a=input.pdf;if(typeof a!=='string'||a.length>2796204||a.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(a))fail('No se pudo validar el documento PDF.');
    const b=Buffer.from(a,'base64');if(b.length>2097152||b.length<100||b.subarray(0,5).toString()!=='%PDF-')fail('El PDF debe ser válido y menor a 2 MB.');
-   const code=proposalReference(input.id,payload.date),rows=await sb(proposals+'?select=id,created_at',{method:'POST',body:{id:input.id,source_invitation_id:source,previous_id:input.previousId||null,payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),created_by:who.user.id},prefer:'return=representation'});
+   const code=proposalReference(input.id,payload.date,source),rows=await sb(proposals+'?select=id,created_at',{method:'POST',body:{id:input.id,source_invitation_id:source,previous_id:input.previousId||null,payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),created_by:who.user.id},prefer:'return=representation'});
    if(!rows?.length)fail('No se pudo guardar la propuesta.',500);
    return json({id:rows[0].id,reference:code},201);
   }

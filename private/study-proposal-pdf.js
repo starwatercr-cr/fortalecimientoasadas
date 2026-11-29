@@ -1,75 +1,92 @@
-import {STAGES,proposalTotals,money,percent,proposalReference,displayDate} from '/study-proposal-model.js?v=1';
+import {STAGES,proposalTotals,money,percent,proposalReference,displayDate,SIGNER,SIGNER_ROLE} from '/study-proposal-model.js?v=2';
 const scripts=new Map();
 function loadScript(url,ready){if(ready())return Promise.resolve();if(!scripts.has(url))scripts.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ready()?resolve():reject(Error('No se pudo iniciar el generador PDF.'));s.onerror=()=>reject(Error('No se pudo cargar el generador PDF.'));document.head.append(s);}).catch(e=>{scripts.delete(url);throw e;}));return scripts.get(url);}
 const scopes=[
- ['Diagnóstico del acueducto','Inventario y evaluación de fuentes, captaciones, pozos, conducción, tanques, redes, ramales e infraestructura existente.'],
- ['Levantamiento topográfico','Recorrido de la infraestructura relevante; coordenadas de elementos críticos, válvulas, hidrantes, cámaras, ventosas y estaciones de bombeo cuando existan. Perfil topográfico para modelación.'],
- ['Oferta y demanda','Evaluación con información y aforos disponibles; demanda actual, crecimiento poblacional y proyección a 20 años. Escenarios y déficits potenciales.'],
- ['Análisis hidráulico y pérdidas','Presiones, limitaciones, eficiencia, estimación de pérdidas con los datos disponibles y sectores que requieren atención.'],
- ['Priorización de mejoras','Recomendaciones inmediatas, de corto, mediano y largo plazo; sustituciones, sectorización y control, con justificación técnica.'],
- ['Criterios técnicos del AyA','Revisión de criterios de diseño, operación, seguridad e información requerida conforme a lineamientos aplicables al estudio.'],
- ['Presupuesto estimado de mejoras','Estimaciones de tuberías, almacenamiento, conducción, distribución, accesorios y obras complementarias; no equivalen a cotizaciones definitivas.'],
- ['Modelación hidráulica','Comportamiento del sistema existente y escenarios de crecimiento; evaluación de capacidad, fallas y golpe de ariete cuando resulte técnicamente necesario.'],
- ['Planos del acueducto','Trazado de redes y conducción, elementos identificados, notas, simbología y representación de propuestas de mejora.'],
- ['Memoria descriptiva','Antecedentes, infraestructura, condiciones operativas, características del entorno y desafíos identificados.'],
- ['Memoria de cálculo','Cálculos de caudales, presiones, pérdidas y escenarios, con supuestos documentados.'],
- ['Conceptualización de mejoras','Diseños preliminares y criterios de sostenibilidad. No incluye diseños constructivos especializados ni ejecución de obras.']
+ ['Diagnóstico integral del acueducto','Se revisarán las fuentes de abastecimiento, captaciones, pozos cuando existan, líneas de conducción, tanques, redes de distribución y ramales, así como las condiciones visibles de la infraestructura y su funcionamiento.','Una lectura documentada de las condiciones actuales y de los componentes que requieren atención.'],
+ ['Levantamiento topográfico y reconocimiento de campo','Se realizará el recorrido y levantamiento de los elementos relevantes del sistema: obras de toma, tanques, válvulas, hidrantes, cámaras, ventosas, puntos de medición y estaciones de bombeo cuando existan. Se integrarán coordenadas y perfiles necesarios para el análisis.','Base geográfica y topográfica para entender la configuración del acueducto y respaldar la modelación.'],
+ ['Evaluación de oferta y demanda de agua','Se analizará la disponibilidad con los aforos e información existente, la demanda actual y el crecimiento poblacional proyectado a 20 años. Se estudiarán escenarios de demanda y restricciones potenciales, considerando los datos que facilite la ASADA.','Identificación de la capacidad estimada del sistema, déficits y necesidades futuras de abastecimiento.'],
+ ['Análisis hidráulico y eficiencia del sistema','Se evaluarán las condiciones de presión, conducción y distribución, sectores con limitaciones y estimaciones de pérdidas a partir de la información disponible. Se distinguirán resultados medidos, supuestos de cálculo y aspectos que requieran verificación adicional.','Criterios para identificar problemas operativos y oportunidades de reducción de pérdidas.'],
+ ['Propuesta de mejoras y priorización','Con base en el diagnóstico se formularán recomendaciones de corto, mediano y largo plazo, incluyendo sustituciones, mejoras de almacenamiento, sectorización y elementos de regulación o control que resulten pertinentes.','Una ruta de acciones e inversiones conceptuales, justificadas según las necesidades del sistema.'],
+ ['Revisión de criterios técnicos del AyA','Se revisarán los lineamientos y parámetros aplicables para elaborar el estudio, con énfasis en capacidad, diseño conceptual, seguridad y operación. Los criterios y supuestos utilizados serán documentados.','Un expediente técnico estructurado para facilitar su revisión institucional, sin garantizar una aprobación automática.'],
+ ['Estimación presupuestaria de las mejoras','Se preparará una valoración preliminar de las intervenciones recomendadas: tuberías, almacenamiento, conducción, distribución, accesorios y obras complementarias. Los importes tendrán carácter estimativo y deberán verificarse antes de contratar.','Una base para planificar recursos, priorizar inversiones y preparar cotizaciones específicas.'],
+ ['Modelación hidráulica del sistema','Se representará el sistema utilizando la información topográfica y operativa disponible. Se analizará su comportamiento bajo escenarios actuales y proyectados, capacidad de conducción y posibles limitaciones; golpe de ariete cuando resulte técnicamente necesario.','Resultados de simulación que respalden el diagnóstico y la selección de mejoras.'],
+ ['Planos técnicos del acueducto','Se elaborarán planos del sistema identificado, con trazados de conducción y distribución, componentes relevantes, simbología y referencias. Se representarán las mejoras propuestas a nivel conceptual.','Planos que faciliten la lectura del sistema y sirvan de insumo para la planificación técnica.'],
+ ['Memoria descriptiva','Se organizarán antecedentes, características de la zona, descripción de infraestructura, condiciones de operación, información facilitada y principales hallazgos del estudio.','Documento de referencia para conservar el conocimiento del sistema y facilitar la continuidad administrativa.'],
+ ['Memoria de cálculos hidráulicos','Se documentarán metodología, supuestos, caudales, presiones, pérdidas, escenarios de crecimiento y resultados de la modelación. Se señalarán limitaciones derivadas de la disponibilidad y calidad de los datos.','Respaldo técnico de las conclusiones, con trazabilidad de los cálculos y criterios utilizados.'],
+ ['Conceptualización de mejoras del sistema','Se definirán alternativas y criterios preliminares para mejorar el acueducto, incluyendo obras de conducción, distribución o almacenamiento cuando corresponda, según una perspectiva de sostenibilidad a 20 años.','Propuestas conceptuales que orienten futuros proyectos; no sustituyen los diseños constructivos especializados.']
 ];
 const duties=[
- ['Información y respaldos','Facilitar planos, estudios previos, consumos, registros de usuarios, caudales, análisis de agua, proyectos e infraestructura. La calidad del estudio depende de la información disponible.'],
- ['Coordinación de campo','Designar un contacto y personal de apoyo para visitas, recorridos y acceso seguro a los componentes del acueducto.'],
- ['Validación y seguimiento','Participar en reuniones, confirmar información y revisar entregables u observaciones oportunamente.'],
- ['Gestión institucional','La ASADA realiza las presentaciones formales y trámites que le correspondan; STAR WATER prepara la documentación y acompaña técnicamente la revisión del estudio.']
+ ['Documentación e información','Facilitar planos existentes, estudios previos, aforos, análisis, registros de usuarios y consumos, información de infraestructura, proyectos y otros respaldos disponibles; designar quién verificará su exactitud.'],
+ ['Apoyo de campo','Coordinar un contacto principal y personal de apoyo para acompañar las visitas, facilitar accesos a infraestructura e informar condiciones de seguridad y restricciones.'],
+ ['Comunicación y validación','Brindar respuesta oportuna a consultas, participar en reuniones de seguimiento y revisar los entregables y observaciones para no afectar el cronograma.'],
+ ['Gestión institucional','La ASADA realizará las presentaciones formales y gestiones que le correspondan. STAR WATER preparará el expediente y aportará acompañamiento técnico dentro del alcance contratado.']
 ];
 const exclusions=[
- 'Perforación, pruebas de bombeo, estudios hidrogeológicos, aforos nuevos y análisis de laboratorio, salvo inclusión expresa.',
- 'Diseños geotécnicos, estructurales, eléctricos, arquitectónicos y planos constructivos especializados.',
- 'Visados, permisos, licencias, costos institucionales, pagos al CFIA o terceros y gestiones formales en representación de la ASADA.',
- 'Reparaciones, detección o atención de fugas, excavaciones, obras civiles, suministro o instalación de materiales.',
- 'Ampliaciones del alcance, visitas adicionales no previstas, seguros especiales y estudios ambientales no incluidos.'
+ ['Estudios especializados','Perforación, pruebas de bombeo, estudios hidrogeológicos, aforos nuevos y análisis de laboratorio, salvo inclusión expresa.'],
+ ['Diseños de ejecución','Diseños estructurales, geotécnicos, eléctricos, arquitectónicos y planos constructivos especializados.'],
+ ['Permisos y trámites','Visados, licencias, tasas, pagos institucionales o de terceros, y trámites formales en representación de la ASADA.'],
+ ['Construcción y operación','Reparaciones, detección o atención de fugas, excavaciones, suministro de materiales, obras civiles y actividades operativas ajenas al levantamiento.'],
+ ['Alcance adicional','Ampliaciones, visitas no previstas, seguros especiales y estudios ambientales no incluidos. Se cotizarán por separado cuando corresponda.']
 ];
-export async function makeProposalPDF(p,id){
+export async function makeProposalPDF(p,id,sourceInvitationId=null){
  await Promise.all([loadScript('/assets/jspdf.umd.min.js',()=>globalThis.jspdf?.jsPDF),loadScript('/assets/diagnostic-fonts.js',()=>globalThis.AsadaDiagnosticFonts)]);
  const doc=new globalThis.jspdf.jsPDF({format:'letter',unit:'mm',compress:true});
  for(const [style,key] of [['normal','regular'],['bold','bold']]){const f='Proposal-'+style+'.ttf';doc.addFileToVFS(f,globalThis.AsadaDiagnosticFonts[key]);doc.addFont(f,'Proposal',style);}
- const ref=proposalReference(id,p.date),W=216,H=279,M=17,AW=W-2*M,navy=[16,55,70],teal=[8,112,127],muted=[73,103,115];let logo=null;
+ const ref=proposalReference(id,p.date,sourceInvitationId),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=19,AW=W-2*M,navy=[16,55,70],teal=[8,112,127],muted=[72,100,111],ink=[27,53,65],line=[209,224,227],pale=[239,247,247],white=[255,255,255],bottom=H-24;let logo=null,y=0;
  try{const r=await fetch('/assets/logo.png');if(r.ok){const blob=await r.blob();logo=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(blob);});}}catch{}
- let y=0;const font=(size,bold=false,color=navy)=>{doc.setFont('Proposal',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
- function head(){doc.setFillColor(...navy);doc.rect(0,0,W,25,'F');if(logo){try{const props=doc.getImageProperties(logo),h=13,w=h*props.width/props.height;doc.addImage(logo,'PNG',M,6,w,h);}catch{logo=null;}}if(!logo){font(16,true,[255,255,255]);doc.text('STAR WATER',M,14);}font(8,false,[217,239,240]);doc.text('STAR WATER Ingeniería S.A.  |  '+ref,W-M,15,{align:'right'});y=35;}
+ const font=(size,bold=false,color=ink)=>{doc.setFont('Proposal',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
+ function head(){doc.setFillColor(...navy);doc.rect(0,0,W,20,'F');if(logo){try{const props=doc.getImageProperties(logo),h=11.5,w=h*props.width/props.height;doc.addImage(logo,'PNG',M,4.1,w,h);}catch{logo=null;}}if(!logo){font(13,true,white);doc.text('STAR WATER',M,12);}font(7.7,false,[218,239,239]);doc.text(sourceInvitationId?'REFERENCIA DE SOLICITUD':'REFERENCIA DE PROPUESTA',W-M,8.2,{align:'right'});font(10,true,white);doc.text(ref,W-M,13.9,{align:'right'});doc.setFillColor(...teal);doc.rect(0,20,W,1.1,'F');y=32;}
  function page(){doc.addPage();head();}
- function ensure(h){if(y+h>258)page();}
- function text(t,{size=10,bold=false,color=navy,space=3,indent=0}={}){font(size,bold,color);const lines=doc.splitTextToSize(String(t),AW-indent);const lh=size*.46;for(const l of lines){ensure(lh+2);font(size,bold,color);doc.text(l,M+indent,y);y+=lh;}y+=space;}
- function heading(n,t){ensure(19);font(9,true,teal);doc.text(n,M,y);y+=5;text(t,{size:16,bold:true,space:2});}
- function item(title,body,compact=false){font(compact?9.7:10.5,true);const titles=doc.splitTextToSize(title,AW);font(9.4,false,muted);const lines=doc.splitTextToSize(body,AW);ensure(titles.length*(compact?4.5:4.9)+lines.length*4.4+(compact?5:8));text(title,{size:compact?9.7:10.5,bold:true,space:compact?.5:1});text(body,{size:9.4,color:muted,space:compact?1.8:4});}
- function band(label,value,sub){ensure(23);doc.setFillColor(235,247,247);doc.roundedRect(M,y-4,AW,23,2,2,'F');font(9,true,teal);doc.text(label,M+5,y+2);font(19,true);doc.text(value,M+5,y+11);if(sub){font(8,false,muted);doc.text(sub,M+5,y+16);}y+=27;}
- head();font(9,true,teal);doc.text('PROPUESTA TÉCNICA Y ECONÓMICA',M,y);y+=8;text('Estudio técnico integral del acueducto',{size:24,bold:true,space:5});
- text(p.asadaName,{size:17,bold:true,space:2});text('Fecha: '+displayDate(p.date)+'  |  Vigencia: '+p.validDays+' días calendario',{size:9,color:muted});
- if(p.taxId)text('Cédula jurídica: '+p.taxId,{size:9,color:muted,space:1});if(p.location)text('Ubicación: '+p.location,{size:9,color:muted,space:1});if(p.contact)text('Atención: '+p.contact,{size:9,color:muted,space:1});y+=6;
- heading('01','Una inversión para decidir con criterio');text('Detrás de cada acueducto hay una comunidad que confía en su ASADA. Nuestra propuesta busca que la Junta Directiva y la Administración conozcan el sistema, anticipen necesidades y prioricen inversiones respaldadas por información técnica.');
- item('Objetivo general','Elaborar un estudio integral que evalúe la situación técnica, hidráulica, operativa y administrativa del sistema para orientar la continuidad, eficiencia y sostenibilidad del servicio.');
- item('Propósito particular',p.purpose);
+ function ensure(h){if(y+h>bottom)page();}
+ function measured(t,size,bold,width=AW){font(size,bold);return doc.splitTextToSize(String(t),width);}
+ function text(t,{size=10.25,bold=false,color=ink,space=3,indent=0,width=AW-indent}={}){const lines=measured(t,size,bold,width),lh=size*.463;for(const l of lines){ensure(lh+1);font(size,bold,color);doc.text(l,M+indent,y);y+=lh;}y+=space;}
+ function section(num,title,intro=''){ensure(27);font(8.3,true,teal);doc.text('SECCIÓN '+num,M,y);y+=7;text(title,{size:19,bold:true,space:2,color:navy});if(intro)text(intro,{size:10,color:muted,space:5});doc.setDrawColor(...line);doc.line(M,y-1,W-M,y-1);y+=5;}
+ function nextSection(num,title,intro=''){if(y>88)page();else y+=10;section(num,title,intro);}
+ function block(title,body,{compact=false}={}){const a=measured(title,10.4,true),b=measured(body,9.8,false);ensure(a.length*4.8+b.length*4.6+(compact?4:7));text(title,{size:10.4,bold:true,color:navy,space:1});text(body,{size:9.8,color:muted,space:compact?3:5});}
+ function scopeRow(n,title,body,result){const width=AW-15,a=measured(title,10.5,true,width),b=measured(body,10,false,width),r=measured('Resultado: '+result,9.3,false,width),ht=a.length*4.86+b.length*4.63+r.length*4.31+7;ensure(ht+3);doc.setFillColor(...pale);doc.roundedRect(M,y-4,10.5,10.5,2,2,'F');font(9.4,true,teal);doc.text(String(n).padStart(2,'0'),M+5.25,y+2.8,{align:'center'});text(title,{size:10.5,bold:true,color:navy,indent:15,width,space:1});text(body,{size:10,color:ink,indent:15,width,space:1});text('Resultado: '+result,{size:9.3,color:teal,indent:15,width,space:1});doc.setDrawColor(...line);doc.line(M+15,y,W-M,y);y+=5;}
+ function summaryCard(label,value,sub=''){const counts=measured(value,19,true,AW-12),subLines=sub?measured(sub,9,false,AW-12):[];const ht=9+counts.length*8.8+(sub?subLines.length*4.3+3:0)+6;ensure(ht+5);doc.setFillColor(...pale);doc.roundedRect(M,y-4,AW,ht,2,2,'F');font(8.5,true,teal);doc.text(label,M+6,y+2);font(19,true,navy);doc.text(counts,M+6,y+11,{lineHeightFactor:1.25});if(sub){font(9,false,muted);doc.text(subLines,M+6,y+11+counts.length*8.8,{lineHeightFactor:1.2});}y+=ht+2;}
+ head();font(8.8,true,teal);doc.text('PROPUESTA TÉCNICA Y ECONÓMICA  /  SERVICIOS DE INGENIERÍA',M,y);y+=10;
+ text('Estudio técnico integral',{size:25,bold:true,color:navy,space:0});text('del sistema de abastecimiento de agua potable',{size:15.5,color:muted,space:7});
+ // Recipient and case details, formatted as a separate editorial card.
+ const recipient=[['DESTINATARIA',p.asadaName],['Cédula jurídica',p.taxId],['Ubicación',p.location],['Atención',p.contact],['Fecha de emisión',displayDate(p.date)],['Vigencia',p.validDays+' días calendario']].filter(([,v])=>v);
+ const first=measured(recipient[0][1],15,true,AW-12);let cardH=first.length*7+12;
+ for(const [k,v] of recipient.slice(1))cardH+=Math.max(1,measured(k+': '+v,9,false,AW-12).length)*4.3+1;
+ ensure(cardH+8);doc.setFillColor(...pale);doc.roundedRect(M,y-5,AW,cardH+5,2,2,'F');font(8,true,teal);doc.text('DESTINATARIA',M+6,y);y+=7;text(p.asadaName,{size:15,bold:true,color:navy,indent:6,width:AW-12,space:1});
+ for(const [k,v] of recipient.slice(1))text(k+': '+v,{size:9,color:muted,indent:6,width:AW-12,space:1});y+=7;
+ text('Estimadas personas integrantes de la Junta Directiva y Administración:',{size:10.2,bold:true,color:navy,space:3});
+ text('STAR WATER Ingeniería S.A. presenta esta propuesta para elaborar un estudio técnico integral que permita conocer la condición actual del acueducto, anticipar necesidades y establecer una ruta de inversiones sustentada. El propósito es brindar una herramienta útil para la gestión, no únicamente un documento para cumplir un requerimiento institucional.',{size:10.25,space:4});
+ block('Objetivo general','Evaluar las condiciones técnicas, operativas e hidráulicas del sistema de abastecimiento, identificar sus limitaciones y formular recomendaciones orientadas a la continuidad, eficiencia y sostenibilidad del servicio de agua potable.',{compact:true});
+ block('Necesidad particular de la ASADA',p.purpose,{compact:true});
  const facts=[['Usuarios / pajas',p.users],['Conducción (km)',p.conductionKm],['Distribución (km)',p.distributionKm],['Tanques',p.tanks],['Fuentes',p.sources]].filter(([,v])=>v!=='');
- if(facts.length){text('Información de partida aportada por la ASADA',{size:10,bold:true,space:1});text(facts.map(([k,v])=>k+': '+v).join('  |  '),{size:9,color:muted});}
- const t=proposalTotals(p);band('INVERSIÓN PROPUESTA',money(t.total),p.taxMode==='excluded'?'Monto sin IVA · el impuesto que corresponda no está incluido':'Monto total con IVA calculado según tasa indicada');
- text('Plazo máximo previsto para la entrega del informe final: '+p.deliveryMonths+' meses, sujeto a las condiciones de ejecución descritas en esta propuesta.',{size:9,color:muted});
- page();heading('02','Alcances del servicio');text('El estudio comprende los siguientes componentes, conforme al acceso y los datos técnicos disponibles.',{size:9.5,color:muted});
- scopes.forEach(([title,body],i)=>item(String(i+1).padStart(2,'0')+'  '+title,body,true));
- if(p.scopeNotes){text('Condiciones particulares del alcance',{size:12,bold:true});text(p.scopeNotes);}
- if(y>110)page();else y+=10;heading('03','Entregables y cronograma');
- item('Primer entregable','Diagnóstico preliminar, información levantada, antecedentes y principales observaciones para revisión y coordinación con la ASADA.',true);
- item('Entrega a la Junta Directiva','Informe del estudio, memorias, resultados de modelación, planos, estimaciones de mejoras y recomendaciones. Presentación de resultados a la Junta Directiva.',true);
- item('Revisión ante AyA','Preparación del expediente técnico y acompañamiento para aclaraciones u observaciones relacionadas con el alcance contratado, hasta la resolución de la revisión. La aprobación depende del AyA y no se garantiza un plazo institucional.',true);
- text('Plazo de entrega: '+p.deliveryMonths+' meses contados desde la firma, '+(p.payments.some(x=>x.stage==='initial')?'pago inicial y ':'')+'disponibilidad de la información y accesos necesarios, según las condiciones acordadas. Eventos extraordinarios, clima, restricciones de acceso o demoras de información podrán requerir un ajuste coordinado. El tiempo que tome la revisión del AyA es adicional.',{size:9.5,color:muted,space:1});
- heading('04','Responsabilidades de la ASADA');duties.forEach(d=>item(...d,true));
- heading('05','Exclusiones');exclusions.forEach(x=>{font(9.2,false,muted);ensure(doc.splitTextToSize('• '+x,AW).length*4.3+2);text('• '+x,{size:9.2,color:muted,space:1});});
- if(y>100)page();else y+=12;heading('06','Propuesta económica');
- text('Estudio Técnico Integral · precio por el alcance indicado',{size:10,bold:true});
- item('Precio base',money(t.base));if(p.taxMode==='added')item('IVA ('+percent(p.taxRateBps)+')',money(t.tax));else text('El IVA que corresponda no está incluido en el monto indicado. Los pagos siguientes se calculan sobre el precio sin IVA.',{size:9,color:muted});
- band(p.taxMode==='added'?'TOTAL COTIZADO CON IVA':'TOTAL COTIZADO SIN IVA',money(t.total));
- text('Forma de pago · hasta cuatro hitos',{size:12,bold:true});
- t.payments.forEach((x,i)=>{const stage=STAGES.find(s=>s.id===x.stage);ensure(24);doc.setFillColor(240,247,248);doc.roundedRect(M,y-3,AW,11,2,2,'F');font(10,true);doc.text(String(i+1)+'. '+stage.label,M+4,y+3);doc.text(percent(x.percentBps)+'  ·  '+money(x.cents),W-M-4,y+3,{align:'right'});y+=13;text(stage.description,{size:9,color:muted,space:4});});
- if(p.bankDetails){text('Datos bancarios',{size:10,bold:true});text(p.bankDetails,{size:9,color:muted});}
- ensure(43);text('Aceptación y firma',{size:13,bold:true});text('Esta propuesta tiene vigencia de '+p.validDays+' días calendario desde la fecha de emisión. Las condiciones finales se formalizarán mediante el acuerdo o contrato que corresponda.',{size:9,color:muted});y+=17;doc.setDrawColor(...navy);doc.line(M,y,M+78,y);doc.line(M+96,y,W-M,y);y+=4;font(8,true);doc.text(doc.splitTextToSize(p.signer,78),M,y);doc.text('Representante autorizado de la ASADA',M+96,y,{maxWidth:84});y+=7;font(8,false,muted);doc.text(doc.splitTextToSize(p.signerRole,78),M,y);doc.text('Nombre, firma y fecha',M+96,y);
- const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(195,216,222);doc.line(M,H-14,W-M,H-14);font(8,false,muted);doc.text('STAR WATER Ingeniería S.A. · Cédula jurídica 3 101 797664 · info@starwater.cr · 7300-6172',M,H-9);doc.text(i+' / '+pages,W-M,H-9,{align:'right'});}
+ if(facts.length){text('Información inicial suministrada (sujeta a verificación)',{size:9.5,bold:true,color:teal,space:1});text(facts.map(([k,v])=>k+': '+v).join('  ·  '),{size:9.4,color:muted,space:4});}
+ const t=proposalTotals(p);
+ summaryCard('INVERSIÓN PROPUESTA',money(t.total),(p.taxMode==='excluded'?'Precio sin IVA. ':'Total con IVA calculado según tasa indicada. ')+'Plazo máximo previsto del informe final: '+p.deliveryMonths+' meses.');
+ nextSection('01','Diagnóstico técnico y situación actual','Conocer el sistema es el punto de partida para decidir qué necesita la ASADA y qué debe verificarse antes de invertir.');
+ scopes.slice(0,4).forEach(([a,b,r],i)=>scopeRow(i+1,a,b,r));
+ page();section('02','Optimización y planificación de mejoras','Los resultados del diagnóstico orientan las alternativas de intervención, el cumplimiento de los criterios técnicos aplicables y las inversiones prioritarias.');
+ scopes.slice(4,8).forEach(([a,b,r],i)=>scopeRow(i+5,a,b,r));
+ page();section('03','Documentación técnica y proyección','Los planos, memorias y propuestas conceptuales dejan un respaldo ordenado para la Junta Directiva, la Administración y la planificación de futuras obras.');
+ scopes.slice(8).forEach(([a,b,r],i)=>scopeRow(i+9,a,b,r));
+ if(p.scopeNotes){const noteHeight=measured(p.scopeNotes,10.25,false).length*4.75;ensure(noteHeight+17);text('Condiciones particulares del servicio',{size:12,bold:true,color:navy,space:2});text(p.scopeNotes);}
+ nextSection('04','Metodología, entregables y plazo','El trabajo se organiza por etapas. Se mantendrá coordinación con la Administración y la Junta Directiva para revisar avances e información de respaldo.');
+ scopeRow(1,'Inicio y coordinación','Reunión de arranque, recopilación de información existente, organización del recorrido, revisión de accesos y definición de la coordinación con personal de la ASADA.','Plan de trabajo inicial y organización de los insumos necesarios.');
+ scopeRow(2,'Primer entregable: diagnóstico preliminar','Levantamiento y ordenamiento de la información disponible, identificación de la infraestructura y presentación de hallazgos iniciales. La ASADA podrá revisar y aclarar los datos requeridos.','Diagnóstico preliminar y respaldo de la información levantada.');
+ scopeRow(3,'Entrega del estudio a la Junta Directiva','Integración de las memorias, cálculos, modelación, planos, estimaciones y recomendaciones. Presentación de los principales resultados a la Junta Directiva, incluyendo asuntos que requieran decisiones y seguimiento.','Informe final del estudio y recomendaciones para la planificación de la ASADA.');
+ scopeRow(4,'Revisión y acompañamiento ante el AyA','Preparación del expediente técnico y atención de aclaraciones u observaciones directamente relacionadas con el alcance contratado. La ASADA realizará los trámites formales que le correspondan.','Acompañamiento técnico durante la revisión. La aprobación es competencia del AyA y su plazo no depende de STAR WATER.');
+ block('Plazo máximo previsto del informe final',p.deliveryMonths+' meses contados desde la firma del contrato, '+(p.payments.some(x=>x.stage==='initial')?'el pago inicial y ':'')+'la disponibilidad de información y accesos necesarios. Clima extraordinario, restricciones de acceso o demoras en insumos podrán requerir un ajuste coordinado. La revisión institucional del AyA tendrá su propio plazo.',{compact:true});
+ nextSection('05','Responsabilidades y condiciones del servicio','Un estudio confiable requiere coordinación, datos verificables y claridad sobre el alcance. Estas condiciones permiten organizar las expectativas de ambas partes.');
+ text('Responsabilidades de la ASADA',{size:12.3,bold:true,color:navy,space:2});duties.forEach(([a,b])=>block(a,b,{compact:true}));
+ text('Aspectos no incluidos en la propuesta',{size:12.3,bold:true,color:navy,space:2});exclusions.forEach(([a,b])=>block(a,b,{compact:true}));
+ nextSection('06','Propuesta económica','Precio por el estudio técnico integral y los entregables descritos. Los pagos se calculan sobre el monto cotizado indicado a continuación.');
+ const economicRows=[['Precio base del estudio integral',money(t.base)],...(p.taxMode==='added'?[['IVA ('+percent(p.taxRateBps)+')',money(t.tax)]]:[])];
+ for(const [k,v] of economicRows){ensure(9);font(10,false,ink);doc.text(k,M,y);font(10,true,navy);doc.text(v,W-M,y,{align:'right'});doc.setDrawColor(...line);doc.line(M,y+3,W-M,y+3);y+=10;}
+ if(p.taxMode==='excluded')text('No incluye el IVA que corresponda. Los montos de los pagos se calculan sobre el precio sin IVA.',{size:9.5,color:muted,space:3});
+ summaryCard(p.taxMode==='added'?'TOTAL COTIZADO CON IVA':'TOTAL COTIZADO SIN IVA',money(t.total));
+ text('Forma de pago',{size:12,bold:true,color:navy,space:2});
+ for(const [i,x] of t.payments.entries()){const stage=STAGES.find(s=>s.id===x.stage),lh=measured(stage.description,9.35,false,AW-8).length*4.33;ensure(16+lh);doc.setFillColor(...pale);doc.roundedRect(M,y-4,AW,10,1.6,1.6,'F');font(9.7,true,navy);doc.text(String(i+1)+'. '+stage.label,M+3,y+2);font(9.5,true,teal);doc.text(percent(x.percentBps)+'  ·  '+money(x.cents),W-M-3,y+2,{align:'right'});y+=10;text(stage.description,{size:9.35,color:muted,indent:3,width:AW-6,space:3});}
+ if(p.bankDetails){block('Datos bancarios para pago',p.bankDetails,{compact:true});}
+ ensure(42);text('Vigencia y formalización',{size:10.5,bold:true,color:navy,space:1});text('La presente cotización tiene vigencia de '+p.validDays+' días calendario desde su emisión. Constituye una propuesta inicial de servicios para valoración de la ASADA; no representa un contrato ni implica aceptación. El alcance y las condiciones finales se formalizarán en el contrato correspondiente.',{size:9.35,space:2,color:muted});
+ ensure(30);y+=5;font(10,false,ink);doc.text('Atentamente,',M,y);y+=15;doc.setDrawColor(...navy);doc.setLineWidth(.45);doc.line(M,y,M+100,y);y+=6;font(11,true,navy);doc.text(SIGNER,M,y);y+=5;font(9.6,false,muted);doc.text(SIGNER_ROLE,M,y);
+ const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(...line);doc.setLineWidth(.3);doc.line(M,H-15,W-M,H-15);font(7.8,false,muted);doc.text('STAR WATER Ingeniería S.A. · Cédula jurídica 3 101 797664 · info@starwater.cr · Tel. 7300-6172',M,H-10);font(8,true,teal);doc.text(String(i).padStart(2,'0')+' / '+String(pages).padStart(2,'0'),W-M,H-10,{align:'right'});}
  return doc.output('blob');
 }
