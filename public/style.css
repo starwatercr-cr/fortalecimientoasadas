@@ -114,3 +114,31 @@ main.catalog:not(:has(.shop-layout)) .product,main :is(.filter-layout,.feeder-la
 main.catalog:not(:has(.shop-layout)) .product-photo img,main :is(.filter-photo,.feeder-photo,.tank-photo,.level-photo,.pipe-photo) img{height:clamp(180px,52vw,260px)}
 main :is(.level-photo,.pipe-photo){margin:12px 0}
 }
+
+/* Star Water · shared foundations for legacy authenticated workspaces.
+   Public marketing pages and the individually designed workspace shells are unchanged. */
+@font-face{font-family:"DM Sans";src:url("/assets/fonts/dm-sans-latin.woff2") format("woff2");font-weight:100 1000;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"DM Sans";src:url("/assets/fonts/dm-sans-latin-ext.woff2") format("woff2");font-weight:100 1000;font-style:normal;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@media screen{
+ body:has(.portal-session):not(.sw-app):not(.advisory-page){
+  --sw-workspace-ink:#153645;--sw-workspace-muted:#526b75;--sw-workspace-line:#d6e2e5;
+  font-family:"DM Sans",Arial,Helvetica,sans-serif;
+ }
+ body:has(.portal-session):not(.sw-app) .portal-session{
+  font-size:.88rem;line-height:1.45;background:#fff;border-color:#d6e2e5;border-radius:12px;
+  margin-block:12px;padding:12px 16px;gap:8px 14px;
+ }
+ body:has(.portal-session):not(.sw-app) .portal-session>div{gap:7px;flex-wrap:wrap}
+ body:has(.portal-session):not(.sw-app) .portal-session>p{font-size:.88rem;color:#153645;min-width:0;overflow-wrap:anywhere}
+ body:has(.portal-session):not(.sw-app) .portal-session .button{min-height:40px;font-size:.82rem;font-weight:650;padding:8px 11px;border-radius:8px}
+ body:has(.portal-session):not(.sw-app) .portal-session details{color:#526b75}
+ body:has(.portal-session):not(.sw-app) .portal-session summary{font-size:.86rem;color:#526b75}
+ body:has(.portal-session):not(.sw-app) :is(input,select,textarea,button){font-family:inherit}
+ body:has(.portal-session):not(.sw-app) :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid #08767e;outline-offset:3px}
+ body:has(.portal-session):not(.sw-app) .sw-diagnostic-title{font-size:clamp(1.85rem,3.3vw,3rem);line-height:1.15;margin:0 0 18px;letter-spacing:-.035em}
+ @media(max-width:620px){
+  body:has(.portal-session):not(.sw-app) .portal-session{padding:11px 12px;margin-block:10px;gap:8px;align-items:stretch}
+  body:has(.portal-session):not(.sw-app) .portal-session>div{gap:6px}
+  body:has(.portal-session):not(.sw-app) .portal-session .button{min-height:44px}
+ }
+}
