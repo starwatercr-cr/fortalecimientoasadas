@@ -274,8 +274,14 @@ function validate(kind,p,y,fail){
   const days=numeric(p,'days',366,true,false);if(days<1)fail('El período debe tener al menos un día.');
   const d={days,flows:sources.map(source=>source[p.season]),connections:numeric(p,'connections',1e6,true),average:numeric(p,'average',1e5),loss:numeric(p,'loss',95),input:numeric(p,'input',1e9),recorded:numeric(p,'recorded',1e9),reduction:numeric(p,'reduction',100,false,false),added:numeric(p,'added',1e6,true,false),improvement:numeric(p,'improvement',50,false,false)};
   if(d.connections===0||d.average===0)fail('Conexiones y consumo promedio deben ser positivos o quedar pendientes.');
+  // Optional planning assumptions; legacy scenarios retain their previous calculation.
+  const opt=(key,max,defaultValue=null)=>p[key]===undefined?defaultValue:numeric(p,key,max);
+  const demandBasis=p.demandBasis??'connections';if(!['connections','population'].includes(demandBasis))fail('Seleccione el método de demanda.');
+  const occupancy=opt('occupancy',20,3.5),perCapita=opt('perCapita',10000),climate=opt('climate',10,0),reserveHours=opt('reserveHours',168,24),peakFactor=opt('peakFactor',5,1),tankCapacity=opt('tankCapacity',1e8),tankStored=opt('tankStored',1e8);
+  if(occupancy!==null&&occupancy<1||perCapita!==null&&perCapita<=0||climate===null||reserveHours!==null&&reserveHours<=0||peakFactor===null||peakFactor<1||tankStored!==null&&(tankCapacity===null||tankStored>tankCapacity))fail('Revise ocupación, dotación, clima, autonomía y volumen útil de los tanques.');
+  Object.assign(d,{demandBasis,occupancy,perCapita,climate,reserveHours,peakFactor,tankCapacity,tankStored});
   const results=computeWater(d);
-  return {name:str('name',120),date:date('date'),note:str('note',1000,false),season:p.season,sources,...Object.fromEntries(Object.entries(d).filter(([key])=>key!=='flows')),results,modelVersion:1};
+  return {name:str('name',120),date:date('date'),note:str('note',1000,false),season:p.season,sources,...Object.fromEntries(Object.entries(d).filter(([key])=>key!=='flows')),results,modelVersion:2};
  }
  if(kind==='settings'){
  const out={opening:num('opening',true),fund:num('fund'),note:str('note',1000,false)};

@@ -47,3 +47,8 @@ test('agenda admite tipos y horas opcionales y conserva los registros anteriores
  const completed=await h.call('panel-save',{kind:'workplan',id:r.id,version:r.version,payload:{...r.payload,state:'Cumplido',progress:100}});
  assert.equal(completed.data.record.payload.time,'09:30');
 });
+test('water scenario saves planning assumptions and server computes tank figures, validates climate and measured storage',async()=>{
+ const h=harness(),payload={...water,demandBasis:'population',occupancy:3.8,perCapita:170,climate:8,reserveHours:24,peakFactor:1.2,tankCapacity:100,tankStored:50};
+ const {data:{record}}=await h.call('panel-save',{kind:'water',payload});assert.equal(record.payload.modelVersion,2);assert.equal(record.payload.occupancy,3.8);assert.equal(record.payload.results.tankPercent,50);assert.equal(record.payload.results.projectedReserve,record.payload.results.projectedDaily*1.2);
+ for(const c of [{climate:11},{tankStored:101},{occupancy:0},{peakFactor:.5}])await assert.rejects(h.call('panel-save',{kind:'water',payload:{...payload,...c}}),rejectStatus(400));
+});
