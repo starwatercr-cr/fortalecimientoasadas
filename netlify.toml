@@ -1,4 +1,22 @@
 [[redirects]]
+  from = "/reporte-calidad.html"
+  to = "/.netlify/functions/gateway?file=reporte-calidad.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/water-semester.js"
+  to = "/.netlify/functions/gateway?file=water-semester.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/water-semester-doc.js"
+  to = "/.netlify/functions/gateway?file=water-semester-doc.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "https://fortalecimientoasadas.netlify.app/*"
   to = "https://solucionesstarwater.com/:splat"
   status = 301

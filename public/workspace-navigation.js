@@ -6,7 +6,7 @@ const toolAreas={
  'contabilidad.html':'finanzas','decision-center.html':'','diagnostico.html':'junta',
  'disponibilidades.html':'cobros','equipo.html':'consulta','facturacion.html':'cobros',
  'facturacion-en-construccion.html':'cobros','guia-operativa.html':'agua','herramientas.html':'',
- 'morosidad.html':'cobros','nuestra-agua.html':'agua','nuestra-asada.html':'consulta',
+ 'reporte-calidad.html':'agua','morosidad.html':'cobros','nuestra-agua.html':'agua','nuestra-asada.html':'consulta',
  'nuestras-finanzas.html':'finanzas','operacion.html':'agua','panel-gestion.html':'finanzas',
  'planes.html':'junta','presentacion-plataforma.html':'','solicitudes-clientes.html':'',
  'solicitudes-acceso-restringido.html':'','uso-plataforma.html':'','minutas.html':'consulta',
