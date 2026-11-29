@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildRate,previewBills,previewCsv,billingHistoryRows,summarizeBillingHistory,billingHistoryCsv} from '../private/facturacion-model.js';
-import {allowedTools,canOpenTool} from '../public/tools-catalog.js';
+import {allowedTools} from '../public/tools-catalog.js';
 
 const period='2026-11';
 const rate=buildRate({fixed:'2',tiers:[{limit:'10',price:'100'},{limit:'20',price:'150'}],overflow:'200'});
@@ -36,16 +36,11 @@ test('señala duplicados y lecturas descendentes y bloquea salidas parciales',()
  assert.throws(()=>buildRate({fixed:'0',overflow:'1',tiers:[{limit:10,price:1},{limit:9,price:1}]}),/límites deben aumentar/);
 });
 
-test('la tarjeta es visible internamente y solo se abre con el permiso de facturación',()=>{
- const find=who=>allowedTools(who).find(t=>t.id==='facturacion');
- for(const who of [{role:'Administración'},{role:'Junta Directiva'},{role:'Operación'},{admin:true}]){
-  const tool=find(who);
-  assert.equal(tool.status,'En construcción');
-  assert.equal(canOpenTool(tool,who),false);
- }
- const owner={admin:true,billingAccess:true};
- assert.equal(canOpenTool(find(owner),owner),true);
- assert.equal(find({external:true,modules:['abonados']}),undefined);
+test('facturación se conserva como módulo interno sin tarjeta en el catálogo',async()=>{
+ const {canManageBilling,billingOwnerId}=await import('../netlify/lib/billing.mjs');
+ for(const who of [{role:'Administración'},{role:'Junta Directiva'},{role:'Operación'},{admin:true},{admin:true,billingAccess:true},{external:true,modules:['abonados']}])assert(!allowedTools(who).some(t=>t.id==='facturacion'));
+ assert.equal(canManageBilling({admin:true,user:{id:billingOwnerId}}),true);
+ assert.equal(canManageBilling({admin:false,user:{id:billingOwnerId}}),false);
 });
 
 test('el servidor recalcula el lote, respeta su versión y conserva el límite de cada ASADA',async()=>{
