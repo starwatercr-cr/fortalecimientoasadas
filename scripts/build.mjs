@@ -31,7 +31,7 @@ await updateProgramMenu('build');
 // login, or the personal-data intake form. The consent UI loads Google only after acceptance.
 const commercialPages=new Set(['/', '/programa', '/deteccion-de-fugas', '/plataforma',
   '/servicios-generales', '/tienda', '/tienda/filtros-de-agua',
-  '/como-detectar-fuga-de-agua', '/como-elegir-equipos-de-agua', '/gestion-de-asadas']);
+  '/como-detectar-fuga-de-agua', '/como-elegir-equipos-de-agua', '/gestion-de-asadas', '/estudios-tecnicos-asadas', '/capacitacion-asadas']);
 const publicSitemap=await readFile('build/sitemap.xml','utf8');
 for (const match of publicSitemap.matchAll(/<loc>(https:\/\/solucionesstarwater\.com[^<]*)<\/loc>/g)) {
   const page=new URL(match[1]).pathname;
