@@ -1,28 +1,32 @@
 <!doctype html>
 <html lang="es-CR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contabilidad regulatoria | Fortalecimiento ASADAS</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/contabilidad.css?v=reportes2">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/contabilidad.css?v=workspace4">
 <script defer src="/assets/jspdf.umd.min.js"></script>
-<script type="module" src="/contabilidad.js?v=reportes3"></script></head>
-<body>
+<script type="module" src="/contabilidad.js?v=workspace4"></script></head>
+<body class="cras-page">
 <header class="site-header"><div class="wrap nav"><a class="brand" href="/herramientas.html" aria-label="Ir a Mi espacio de trabajo"><img src="assets/logo.png" alt="Star Water Soluciones Innovadoras" width="452" height="128"></a><nav class="workspace-header-nav" aria-label="Navegación de la plataforma"><a class="platform-entry" href="/herramientas.html">Mi espacio de trabajo</a></nav></div></header>
 <main class="cras">
-<a href="/herramientas.html?area=finanzas">← Volver a las herramientas</a>
-<h1>Contabilidad regulatoria</h1>
-<p>Registro contable en colones por ASADA, cuenta, servicio, etapa y sistema.</p>
-<p class="cras-notice">Implementación inicial. Consulte y valide el catálogo base antes de registrar saldos de apertura. Los informes sirven como papeles de trabajo para la revisión del contador.</p>
+<a class="cras-back" href="/herramientas.html?area=finanzas">← Volver a Finanzas</a>
+<div class="cras-heading"><div><p class="cras-eyebrow">FINANZAS · ESPACIO DEL CONTADOR</p><h1>Contabilidad regulatoria</h1><p>Registre, consulte y revise la información contable de la ASADA.</p></div><div class="cras-asada" id="asada-control" hidden><label>ASADA <select id="asada"></select></label></div></div>
 <p id="message" role="status" aria-live="polite"></p>
 <section id="workspace" hidden>
-<label>ASADA <select id="asada"></select></label>
+<div class="cras-workspace">
 <nav class="cras-tabs" aria-label="Contabilidad">
-<button type="button" data-view="entry">Nuevo asiento</button><button type="button" data-view="diary">Libro diario</button>
-<button type="button" data-view="balance">Balanza y mayor</button>
-<button type="button" data-view="catalog">Catálogo de cuentas</button><button type="button" data-view="periods">Cierres mensuales</button>
-<button class="button primary" type="button" data-view="example">Explorar ejemplo</button>
-<button type="button" data-view="regulation">Ingresadores ARESEP</button>
+ <button type="button" data-view="overview"><span>Inicio contable</span></button>
+ <div class="cras-nav-group" id="entry-nav-group"><p>REGISTRO</p><button type="button" data-view="entry"><span>Nuevo asiento</span><span aria-hidden="true">+</span></button></div>
+ <div class="cras-nav-group"><p>CONSULTAS</p><button type="button" data-view="diary">Libro diario</button><button type="button" data-view="balance">Balanza y mayor</button><button type="button" data-view="catalog">Catálogo de cuentas</button></div>
+ <div class="cras-nav-group"><p>CONTROL Y REFERENCIAS</p><button type="button" data-view="periods">Cierres mensuales</button><button type="button" data-view="example">Explorar ejemplo</button><button type="button" data-view="regulation">Ingresadores ARESEP</button></div>
 </nav>
+<div class="cras-content">
+<section id="overview" class="cras-panel cras-overview" hidden>
+ <p class="cras-eyebrow">SU CONTABILIDAD, EN UN SOLO LUGAR</p>
+ <h2>¿Qué necesita hacer?</h2><p>Seleccione una opción del menú para abrir únicamente la herramienta que requiere.</p>
+ <dl class="cras-overview-list"><div><dt>Registrar</dt><dd>Prepare un asiento contable y revise el Debe y el Haber antes de contabilizar.</dd></div><div><dt>Consultar</dt><dd>Revise el libro diario, la balanza y los movimientos por cuenta.</dd></div><div><dt>Controlar</dt><dd>Consulte cierres mensuales, el catálogo de cuentas y los formatos regulatorios.</dd></div></dl>
+ <details class="cras-reference-note"><summary>Consideraciones sobre la implementación contable</summary><p>Consulte y valide el catálogo base antes de registrar saldos de apertura. Los informes sirven como papeles de trabajo para la revisión del contador.</p></details>
+</section>
 <section id="entry" class="cras-panel" hidden>
-<h2>Registrar asiento</h2>
+<h2>Registrar asiento</h2><p class="cras-muted">Complete los datos generales y agregue las líneas contables que necesite.</p>
 <form id="entry-form">
 <div class="cras-fields">
 <label>Fecha <input id="entry-date" type="date" required></label>
@@ -30,11 +34,11 @@
 <label>Comprobante o referencia <input id="reference" maxlength="120" required></label>
 <label>Concepto <input id="memo" maxlength="500" required></label>
 </div>
-<p>Los importes admiten hasta dos decimales, sin separador de miles. Complete el Debe o el Haber en cada línea.</p>
+<div class="cras-line-heading"><h3>Detalle del asiento</h3><p class="cras-muted">Ingrese el Debe o el Haber. Use hasta dos decimales, sin separador de miles. Abra los detalles de cada línea si necesita indicar etapa, sistema o justificación.</p></div>
 <div id="entry-lines"></div>
-<button type="button" id="add-line">Agregar línea</button>
-<p id="entry-totals" aria-live="polite"></p>
-<button class="button primary" type="submit">Contabilizar asiento</button>
+<button type="button" id="add-line" class="cras-add">+ Agregar línea</button>
+<div class="cras-entry-footer"><p id="entry-totals" aria-live="polite"></p><button class="button primary" type="submit">Contabilizar asiento</button></div>
+<p id="entry-feedback" role="status" aria-live="polite"></p>
 </form>
 </section>
 <form id="range" class="cras-fields" hidden>
@@ -157,4 +161,4 @@
 <p><a href="https://aresep.go.cr/agua-potable-informacion-regulatoria/ingresadores-financieros-asadas/">Formatos oficiales de ARESEP</a></p>
 <p><a href="https://www.pgrweb.go.cr/DOCS/NORMAS/1/VIGENTE/S/2020-2029/2020-2024/2023/18661/161801.HTML">Resolución RE-0005-IA-2023, versión vigente en SINALEVI</a></p>
 </section>
-</section></main></body></html>
+</div></div></section></main></body></html>

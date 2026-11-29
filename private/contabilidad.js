@@ -12,7 +12,7 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'})
 let balancePeriod;
 let catalog=[],canWrite=false,view='',offset=0,version=0,balance=[],asada='',draftId=crypto.randomUUID(),reversalId,original;
 
-function notice(message){$('message').textContent=message;}
+function notice(message){$('message').textContent=message;if(view==='entry')$('entry-feedback').textContent=message;}
 async function api(action,{data,query={}}={}){
   const options=data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asada,...data})}:{};
   const resp=await fetch('/api/cras-'+action+'?'+new URLSearchParams({asada,...query}),options);
@@ -38,31 +38,48 @@ function lines(){
 function totals(){
   try{
     const sums=lines().reduce(([d,c],l)=>[d+BigInt(l.debit),c+BigInt(l.credit)],[0n,0n]);
+    $('entry-totals').dataset.state=sums[0]===sums[1]&&sums[0]>0n?'balanced':'pending';
     $('entry-totals').textContent='Debe ₡'+money(sums[0])+' · Haber ₡'+money(sums[1])+' · Diferencia ₡'+money(sums[0]-sums[1]);
-  }catch(error){$('entry-totals').textContent=error.message;}
+  }catch(error){$('entry-totals').dataset.state='pending';$('entry-totals').textContent=error.message;}
 }
 function accountOptions(kind){
   return options(catalog.filter(a=>!a.review&&(kind==='orden'?a.code.startsWith('6'):kind==='apertura'?/^[123]/.test(a.code):!a.code.startsWith('6')))
     .map(a=>[a.code,a.code+' · '+a.name]),'<option value="">Seleccione</option>');
 }
-function line(){
+function updateLineControls(){
+  const groups=[...$('entry-lines').querySelectorAll('fieldset')];
+  groups.forEach((group,index)=>{
+    group.querySelector('legend').textContent='Línea '+(index+1);
+    const remove=group.querySelector('[data-remove-line]');
+    remove.disabled=groups.length<=2;
+    remove.setAttribute('aria-label','Quitar línea '+(index+1));
+  });
+}
+function line(focus=false){
   if($('entry-lines').children.length>=100) return;
   const group=document.createElement('fieldset');
-  group.innerHTML='<legend>Línea contable</legend><label>Cuenta <select data-field="account" required>'+accountOptions($('kind').value)+'</select></label>'
+  group.className='cras-line';
+  group.innerHTML='<legend>Línea contable</legend><div class="cras-line-row"><label>Cuenta <select data-field="account" required>'+accountOptions($('kind').value)+'</select></label>'
     +'<label>Servicio <select data-field="service" required><option value="">Seleccione cuenta</option></select></label>'
+    +'<label>Debe ₡ <input data-field="debit" inputmode="decimal" placeholder="0,00"></label><label>Haber ₡ <input data-field="credit" inputmode="decimal" placeholder="0,00"></label>'
+    +'<button type="button" class="cras-remove" data-remove-line>Quitar</button></div>'
+    +'<details class="cras-line-details"><summary>Detalles de la línea <span>Etapa, sistema y justificación</span></summary><div class="cras-detail-grid">'
     +'<label>Etapa <input data-field="stage" maxlength="80"></label><label>Sistema <input data-field="system" maxlength="80"></label>'
-    +'<label>Debe ₡ <input data-field="debit" inputmode="decimal"></label><label>Haber ₡ <input data-field="credit" inputmode="decimal"></label>'
-    +'<label>Justificación <input data-field="justification" maxlength="250"></label><button type="button">Quitar línea</button>';
+    +'<label>Justificación <input data-field="justification" maxlength="250"></label></div></details>';
   const select=group.querySelector('[data-field="account"]');
   select.addEventListener('change',()=>{
     const allowed=catalog.find(a=>a.code===select.value)?.services||[];
     group.querySelector('[data-field="service"]').innerHTML=options(allowed.map(key=>[key,services[key]]),'<option value="">Seleccione</option>');
   });
-  group.querySelector('button').addEventListener('click',()=>{
-    if($('entry-lines').children.length>2){group.remove();totals();}
+  group.querySelector('[data-remove-line]').addEventListener('click',()=>{
+    if($('entry-lines').children.length>2){group.remove();updateLineControls();totals();}
   });
   group.addEventListener('input',totals);
+  const details=group.querySelector('details');
+  details.addEventListener('toggle',()=>{details.querySelector('summary span').textContent=details.open?'Ocultar detalles':'Etapa, sistema y justificación';});
   $('entry-lines').append(group);
+  updateLineControls();
+  if(focus)select.focus();
 }
 function clearEntry(){
   $('entry-form').reset();
@@ -265,7 +282,7 @@ submit('close-form',async()=>{
   await refresh();notice('Mes '+month+' cerrado.');
 });
 $('cancel-reverse').addEventListener('click',()=>$('reversal').close());
-$('add-line').addEventListener('click',line);
+$('add-line').addEventListener('click',()=>line(true));
 $('kind').addEventListener('change',()=>{
   for(const select of $('entry-lines').querySelectorAll('[data-field="account"]')){
     select.innerHTML=accountOptions($('kind').value);
@@ -305,7 +322,8 @@ try{
   $('month').value=today().slice(0,7);
   document.querySelector('[data-view="entry"]').hidden=!canWrite;
   $('close-form').hidden=!config.canClose;
-  clearEntry();$('workspace').hidden=false;show(canWrite?'entry':'diary');
+  $('entry-nav-group').hidden=!canWrite;
+  clearEntry();$('asada-control').hidden=false;$('workspace').hidden=false;show('overview');
 }catch(error){notice(error.message);}
 
 async function downloadReports({name,period,detail,reports,filename,cover=false}) {

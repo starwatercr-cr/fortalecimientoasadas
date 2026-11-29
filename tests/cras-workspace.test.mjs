@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const html=readFileSync('private/contabilidad.html','utf8');
+const js=readFileSync('private/contabilidad.js','utf8');
+test('inicio de contabilidad no abre un asiento automáticamente y permite elegir todos los módulos',()=>{
+ const views=[...html.matchAll(/data-view="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(views,['overview','entry','diary','balance','catalog','periods','example','regulation']);
+ for(const view of views) assert.match(html,new RegExp('<section id="'+view+'"[^>]*hidden'));
+ assert.match(js,/\$\('workspace'\)\.hidden=false;show\('overview'\)/);
+ const elements=Object.fromEntries([...views,'range'].map(id=>[id,{hidden:false}]));
+ const buttons=views.map(view=>({dataset:{view},setAttribute(name,value){this[name]=value;}}));
+ let refreshed=0;
+ const ctx={view:'',offset:10,$:id=>elements[id],document:{querySelectorAll:()=>buttons},renderExample(){},refresh:()=>refreshed++};
+ vm.runInNewContext(js.slice(js.indexOf('function show(name)'),js.indexOf('function renderCatalog()')),ctx);
+ ctx.show('overview');
+ assert.equal(elements.overview.hidden,false);assert.equal(elements.entry.hidden,true);assert.equal(elements.range.hidden,true);
+ ctx.show('entry');assert.equal(elements.entry.hidden,false);assert.equal(elements.overview.hidden,true);assert.equal(elements.diary.hidden,true);
+ ctx.show('diary');assert.equal(elements.diary.hidden,false);assert.equal(elements.entry.hidden,true);assert.equal(elements.range.hidden,false);assert.equal(refreshed,3);
+});
+test('los detalles opcionales se despliegan sin quitar sus datos del asiento',()=>{
+ const line=js.slice(js.indexOf('function line('),js.indexOf('function clearEntry()'));
+ assert.match(line,/<details class="cras-line-details">/);
+ const [before,after]=line.split('<details class="cras-line-details">');
+ for(const field of ['account','service','debit','credit'])assert.ok(before.includes('data-field="'+field+'"'));
+ for(const field of ['stage','system','justification'])assert.ok(after.includes('data-field="'+field+'"'));
+ const values={account:'101',service:'AC',debit:'10',credit:'',stage:'Captación',system:'Principal',justification:'Prueba'};
+ const ctx={$:()=>({querySelectorAll:()=>[{querySelector:selector=>({value:values[selector.match(/"([^"]+)"/)[1]]})}]}),cents:v=>v||'0'};
+ vm.runInNewContext(js.slice(js.indexOf('function lines()'),js.indexOf('function totals()')),ctx);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.lines())),[{...values,credit:'0'}]);
+});
