@@ -62,6 +62,86 @@
 .sw-plan-detail dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .sw-plan-optional{border:1px solid var(--sw-line);border-radius:8px;padding:12px}
 .sw-plan-optional .sw-form{margin-top:12px}
+/* Executive financial overview; only the home view uses these styles. */
+#sw-asadas-demo .sw-fin-dashboard{--home-deep:#103944;--home-teal:#087680;--home-income:#0d8d94;--home-expense:#7694a7;--home-surface:#fff;display:grid;gap:18px}
+#sw-asadas-demo .sw-fin-dashboard .sw-panel{margin:0;min-width:0;padding:22px;border-color:#d7e5e8;border-radius:13px;box-shadow:0 3px 10px #15374706}
+#sw-asadas-demo .sw-home-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:32px;padding:clamp(24px,3.1vw,38px);border-radius:14px;background:#113b48;color:#fff}
+#sw-asadas-demo .sw-home-hero h2{color:#fff;font-size:clamp(22px,2.4vw,30px);font-weight:650;line-height:1.2;letter-spacing:-.025em;margin:5px 0 10px}
+#sw-asadas-demo .sw-home-hero p{color:#d5eced}
+#sw-asadas-demo .sw-home-eyebrow{font-size:11px;font-weight:750;letter-spacing:.1em;margin:0 0 9px;color:#087680}
+#sw-asadas-demo .sw-home-hero .sw-home-eyebrow{color:#9be3db!important}
+#sw-asadas-demo .sw-home-hero-result{display:grid;gap:9px;border-left:1px solid #76c4c449;padding-left:30px}
+#sw-asadas-demo .sw-home-hero-result>span:first-child{font-size:14px;color:#c1e9e8;font-weight:600}
+#sw-asadas-demo .sw-home-hero-result>strong{font-size:clamp(25px,3.2vw,42px);font-weight:700;line-height:1.12;letter-spacing:-.045em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#sw-asadas-demo .sw-home-hero-result>strong.sw-home-deficit{color:#ffccba}
+#sw-asadas-demo .sw-home-hero-result>strong.sw-home-pending{color:#c3d8db;font-size:clamp(21px,2.2vw,28px)}
+#sw-asadas-demo .sw-home-hero-result small{font-size:13px;color:#e0f2f2}
+#sw-asadas-demo .sw-home-hero-note{color:#accdd1;font-size:12px;margin-top:4px}
+#sw-asadas-demo .sw-home-hero-actions{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:15px}
+#sw-asadas-demo .sw-home-link{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:0;background:transparent;font-weight:650;font-size:12px;line-height:1.5;color:#08717a;padding:6px 0;text-align:left;cursor:pointer}
+#sw-asadas-demo .sw-home-link:hover{text-decoration:underline;text-underline-offset:3px}
+#sw-asadas-demo .sw-home-hero .sw-home-link{color:#a5ece3}
+#sw-asadas-demo .sw-home-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1px solid #d7e5e8;border-radius:12px;padding:4px 0}
+#sw-asadas-demo .sw-home-kpi{display:flex;flex-direction:column;gap:8px;min-width:0;padding:20px 22px;border-right:1px solid #e1e9ec}
+#sw-asadas-demo .sw-home-kpi:last-child{border:0}
+#sw-asadas-demo .sw-home-kpi>span{font-size:13px;font-weight:650;color:#526b75}
+#sw-asadas-demo .sw-home-kpi>strong{font-size:clamp(20px,2.1vw,28px);font-weight:700;line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-pending:not(.sw-home-hero-result>strong){font-size:16px;color:#647b84;font-weight:600;letter-spacing:normal}
+#sw-asadas-demo .sw-home-kpi small{color:#607984;font-size:12px;line-height:1.5;flex:1}
+#sw-asadas-demo .sw-home-kpi-actions{display:flex;gap:4px 13px;flex-wrap:wrap}
+#sw-asadas-demo .sw-home-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:stretch}
+#sw-asadas-demo .sw-home-lower{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sw-asadas-demo .sw-home-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#sw-asadas-demo .sw-fin-dashboard .sw-panel h2{font-size:18px;font-weight:650;letter-spacing:-.015em;margin:0 0 9px}
+#sw-asadas-demo .sw-home-series{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:#edf4f5;border:1px solid #dce8eb;border-radius:8px}
+#sw-asadas-demo .sw-home-series button{background:transparent;border:0;color:#526b75;font-size:11px;font-weight:650;padding:6px 9px;border-radius:5px}
+#sw-asadas-demo .sw-home-series [aria-pressed=true]{color:#075e67;background:#fff;box-shadow:0 1px 3px #152d361a}
+#sw-asadas-demo .sw-home-flow .sw-dot{background:var(--home-income)}
+#sw-asadas-demo .sw-home-flow .sw-dot.expense{background:var(--home-expense)}
+#sw-asadas-demo .sw-home-chart-layout{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;margin-top:20px}
+#sw-asadas-demo .sw-home-axis{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:10px;color:#6b818a;height:176px;padding:0 0 4px;line-height:1}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-months{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin:0;background:linear-gradient(to bottom,#e4ecef 1px,transparent 1px) 0 0/100% 88px repeat-y}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-month{position:relative;padding:0 2px 4px;color:#526b75;font-size:11px;font-weight:600}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-month[aria-pressed=true]{background:#e3f1f0;color:#086a70;box-shadow:inset 0 0 0 1px #a9d5d1}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-columns{height:176px;gap:3px;margin-bottom:8px}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-columns i{width:39%;max-width:22px;background:var(--home-income);border-radius:4px 4px 0 0;transition:opacity .18s ease}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-columns i.expense,#sw-asadas-demo .sw-fin-dashboard .sw-home-track i.expense{background:var(--home-expense)}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-track i.income{background:var(--home-income)}
+#sw-asadas-demo .sw-home-months[data-series=income] i.expense,#sw-asadas-demo .sw-home-months[data-series=expense] i.income{opacity:0}
+#sw-asadas-demo .sw-home-month-detail{display:grid;gap:8px;background:#eff6f6;border:1px solid #dbe8e8;border-radius:8px;padding:12px 14px;margin:14px 0;color:#46616d;font-size:12px;min-height:64px}
+#sw-asadas-demo .sw-home-month-detail>strong{color:#153747;font-size:13px}
+#sw-asadas-demo .sw-home-month-values{display:flex;gap:8px 16px;flex-wrap:wrap}
+#sw-asadas-demo .sw-home-month-values span{display:grid;gap:3px;font-size:11px;color:#526b75}
+#sw-asadas-demo .sw-home-month-values b{color:#163e49;font-size:13px;font-variant-numeric:tabular-nums}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-bar{padding:12px 0}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-bar>span:first-child{font-size:13px;gap:5px}
+#sw-asadas-demo .sw-fin-dashboard .sw-home-track{height:13px;border-radius:4px}
+#sw-asadas-demo .sw-home-annual-detail{font-size:12px;color:#526b75;min-height:48px;padding:12px 0;border-top:1px solid #e1e9ec;margin-top:15px}
+#sw-asadas-demo .sw-home-empty{color:#526b75;font-size:13px;padding:16px 0}
+#sw-asadas-demo .sw-home-budget-progress{margin:14px 0 18px}
+#sw-asadas-demo .sw-home-budget-progress>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#536d77;margin-bottom:7px}
+#sw-asadas-demo .sw-home-budget-progress strong{color:#087680;font-size:18px}
+#sw-asadas-demo .sw-home-budget-track{height:12px;overflow:hidden;background:#e5eef0;border-radius:6px}
+#sw-asadas-demo .sw-home-budget-track span{display:block;height:100%;background:#0d8d94;border-radius:6px}
+#sw-asadas-demo .sw-home-budget-track span.over{background:#a47039}
+#sw-asadas-demo .sw-home-budget-progress small{color:#925d2c}
+#sw-asadas-demo .sw-home-budget-rows>div,#sw-asadas-demo .sw-home-fund{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:12px 0;border-bottom:1px solid #e3ecee;font-size:13px}
+#sw-asadas-demo .sw-home-budget-rows strong,#sw-asadas-demo .sw-home-fund strong{font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;font-size:14px}
+#sw-asadas-demo .sw-home-lower .sw-note{margin:12px 0 0}
+#sw-asadas-demo .sw-home-reading>p:not(.sw-home-eyebrow){margin:0 0 16px}
+#sw-asadas-demo .sw-home-warning{padding:11px 13px;background:#fff1e4;color:#845a2d;border-radius:7px}
+#sw-asadas-demo .sw-home-position{border-top:1px solid #dce6e9;padding-top:14px}
+#sw-asadas-demo .sw-home-position summary{cursor:pointer;font-weight:650;color:#086a70;font-size:14px}
+#sw-asadas-demo .sw-home-position summary span{font-size:12px;font-weight:400;color:#647983;margin-left:10px}
+#sw-asadas-demo .sw-home-position-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+#sw-asadas-demo .sw-home-position-metrics>div{display:grid;gap:5px;padding:10px 0}
+#sw-asadas-demo .sw-home-position-metrics>div strong{font-size:18px;color:#153747;overflow-wrap:anywhere}
+#sw-asadas-demo .sw-home-position-metrics>div small{color:#647b84}
+#sw-asadas-demo .sw-fin-dashboard :is(button,summary):focus-visible{outline:2px solid #087680;outline-offset:3px}
+@media(max-width:1050px){#sw-asadas-demo .sw-home-grid{grid-template-columns:1fr}#sw-asadas-demo .sw-home-lower{grid-template-columns:repeat(2,minmax(0,1fr))}#sw-asadas-demo .sw-home-kpi{padding:15px} }
+@media(max-width:700px){#sw-asadas-demo .sw-home-hero{grid-template-columns:1fr;gap:20px}#sw-asadas-demo .sw-home-hero-result{border-left:0;border-top:1px solid #76c4c449;padding:18px 0 0}#sw-asadas-demo .sw-home-kpis,#sw-asadas-demo .sw-home-lower{grid-template-columns:1fr}#sw-asadas-demo .sw-home-kpi{border-right:0;border-bottom:1px solid #e1e9ec}#sw-asadas-demo .sw-fin-dashboard .sw-panel{padding:17px}#sw-asadas-demo .sw-home-chart-layout{grid-template-columns:34px minmax(0,1fr);gap:5px}#sw-asadas-demo .sw-fin-dashboard .sw-home-months{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:12px;background:none}#sw-asadas-demo .sw-home-axis{display:none}#sw-asadas-demo .sw-home-chart-layout{grid-template-columns:minmax(0,1fr)}#sw-asadas-demo .sw-fin-dashboard .sw-home-columns{height:110px;background:linear-gradient(to top,#e4ecef 1px,transparent 1px) 0 0/100% 55px repeat-y}#sw-asadas-demo .sw-home-position-metrics{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#sw-asadas-demo .sw-fin-dashboard *{transition:none!important}}
+
 </style>
 <header class="sw-top"><a id="sw-return-assembly" class="sw-btn" href="asamblea.html" hidden>Volver al informe de Asamblea</a><div class="sw-logo"><span class="sw-emblem">SW</span><div><b>Gestión ASADAS</b><small>Star Water · Consultoría</small></div></div><span class="sw-tag">Datos de su ASADA · Guardado en la nube</span></header>
 
@@ -72,5 +152,5 @@
 // Show the selected tool as soon as the page arrives, before any deferred scripts or account requests.
 (()=>{const names={home:'Resumen financiero',statements:'Estados financieros',budget:'Presupuesto de la ASADA',cash:'Flujo de efectivo',petty:'Caja chica',assets:'Auxiliar de activos',board:'Acuerdos de Junta Directiva',workplan:'Plan de trabajo',payments:'Acuerdos de pago para Junta Directiva',properties:'Consulta de propiedades','finance-summary':'Resumen financiero',orders:'Órdenes de trabajo',calendar:'Calendario de obligaciones',outages:'Interrupciones del servicio',network:'Mapa del acueducto',monthly:'Informe mensual para la Junta',projects:'Portafolio de proyectos'};const key=new URLSearchParams(location.search).get('module');document.getElementById('sw-title').textContent=names[key]||'Panel de gestión';document.getElementById('sw-year').value=new Date().getFullYear();})();
 </script>
-<!--billing-access--><script defer src="assets/docx.js"></script><script defer src="finance-word.js"></script><script defer src="finanzas.js"></script><script defer src="financial-home-model.js?v=52"></script><script defer src="panel-gestion.js?v=90"></script>
+<!--billing-access--><script defer src="assets/docx.js"></script><script defer src="finance-word.js"></script><script defer src="finanzas.js"></script><script defer src="financial-home-model.js?v=52"></script><script defer src="panel-gestion.js?v=91"></script>
 </div></div></main></body></html>
