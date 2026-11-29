@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es-CR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contabilidad regulatoria | Fortalecimiento ASADAS</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/contabilidad.css?v=workspace4">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/contabilidad.css?v=workspace4"><link rel="stylesheet" href="/finance-workspace.css?v=1">
 <script defer src="/assets/jspdf.umd.min.js"></script>
 <script type="module" src="/contabilidad.js?v=workspace5"></script></head>
 <body class="cras-page">
@@ -12,12 +12,15 @@
 <p id="message" role="status" aria-live="polite"></p>
 <section id="workspace" hidden>
 <div class="cras-workspace">
-<nav class="cras-tabs" aria-label="Contabilidad">
+<button type="button" id="sw-finance-cras-menu" class="sw-finance-cras-menu" aria-expanded="false" aria-controls="sw-finance-cras-tabs" hidden>Menú de contabilidad <span aria-hidden="true">▾</span></button><nav class="cras-tabs" id="sw-finance-cras-tabs" aria-label="Contabilidad">
  <button type="button" data-view="overview"><span>Inicio contable</span></button>
  <div class="cras-nav-group" id="entry-nav-group"><p>REGISTRO</p><button type="button" data-view="entry"><span>Nuevo asiento</span><span aria-hidden="true">+</span></button></div>
  <div class="cras-nav-group"><p>CONSULTAS</p><button type="button" data-view="diary">Libro diario</button><button type="button" data-view="balance">Balanza y mayor</button><button type="button" data-view="catalog">Catálogo de cuentas</button></div>
  <div class="cras-nav-group"><p>CONTROL Y REFERENCIAS</p><button type="button" data-view="periods">Cierres mensuales</button><button type="button" data-view="example">Explorar ejemplo</button><button type="button" data-view="regulation">Ingresadores ARESEP</button></div>
 </nav>
+<script>
+(()=>{const toggle=document.getElementById('sw-finance-cras-menu'),nav=document.getElementById('sw-finance-cras-tabs');nav.dataset.financeMenuOpen='false';toggle.hidden=false;const change=expanded=>{nav.dataset.financeMenuOpen=String(expanded);toggle.setAttribute('aria-expanded',String(expanded));};toggle.addEventListener('click',()=>change(nav.dataset.financeMenuOpen!=='true'));nav.addEventListener('click',event=>{if(event.target.closest('button[data-view]')&&matchMedia('(max-width:760px)').matches){change(false);toggle.focus();}});})();
+</script>
 <div class="cras-content">
 <section id="overview" class="cras-panel cras-overview" hidden>
  <p class="cras-eyebrow">SU CONTABILIDAD, EN UN SOLO LUGAR</p>
