@@ -1,5 +1,5 @@
 import {TEMPLATE_VERSION,SIGNER,SIGNER_ROLE,STAGES,defaultProposal,normalizeProposal,proposalTotals,money,percent,displayDate,proposalReference} from '/study-proposal-model.js?v=2';
-import {makeProposalPDF} from './study-proposal-pdf.js?v=3';
+import {makeProposalPDF} from './study-proposal-pdf.js?v=4';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'});
 const downloadLink=id=>'/api/study-proposal-file?id='+encodeURIComponent(id);
