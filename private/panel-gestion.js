@@ -249,116 +249,68 @@ function paymentReportHTML(rows,name){const total=rows.reduce((n,r)=>n+Math.roun
 async function printPayments(){const membrete=await window.SWLetterhead.html();const rows=paymentRows().filter(r=>paymentSelection.has(r.id));if(!rows.length)throw Error('Seleccione al menos un pago para el documento.');document.getElementById('sw-payment-frame')?.remove();const frame=document.createElement('iframe');frame.id='sw-payment-frame';frame.title='Relación de pagos para guardar en PDF';frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0';frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();status('Seleccione Guardar como PDF en la ventana de impresión.');}catch{status('No se pudo abrir la impresión. Intente desde Chrome o Edge.');}};frame.srcdoc='<!doctype html><html lang="es"><head><meta charset="UTF-8"><title>Acuerdos de pago para Junta Directiva</title><style>@page{size:A4 landscape;margin:14mm}body{font:11px Arial;color:#173441;line-height:1.5}header{border-bottom:3px solid #0b7186;padding-bottom:12px}h1{font-size:23px}h2{font-size:15px}table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:18px}th,td{padding:9px;border-bottom:1px solid #d3e2e8;text-align:left;overflow-wrap:anywhere}th{background:#edf5f7}thead{display:table-header-group}tr{break-inside:avoid}section{margin-top:22px;border-top:1px solid #ccd9df;padding-top:10px}.signatures{display:flex;justify-content:space-between;margin-top:30px;break-inside:avoid}footer{margin-top:22px;border-top:1px solid #ccd9df;padding-top:8px;font-size:9px}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'+membrete+''+paymentReportHTML(rows,asadas.find(a=>a.id===asada)?.name||'ASADA')+'</body></html>';document.body.appendChild(frame);}
 
 
-let planArea=assemblyLink.get('planArea')==='administracion'?'Administración':'Todas',planState='Abiertas',planPeriod='year',planReference='',planSearch='';
+let planArea=assemblyLink.get('planArea')==='administracion'?'Administración':'Todas',planReference='',planDisplay='day';
+const planTypes=['Reunión','Sello Regulatorio','Gestión administrativa','Trabajo operativo','Otra actividad'];
+const planISO=d=>d.toISOString().slice(0,10);
+const planToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date());
 function workplanReference(){
- const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date());
+ const today=planToday();
  return planReference.startsWith(year+'-')?planReference:today.startsWith(year+'-')?today:year+'-01-01';
 }
 function workplanRange(period,reference){
- if(period==='year')return null;
- const date=new Date(reference+'T00:00:00Z'), y=date.getUTCFullYear(),m=date.getUTCMonth(),d=date.getUTCDate();
- const iso=x=>x.toISOString().slice(0,10);
- if(period==='week'){
-  const monday=new Date(Date.UTC(y,m,d-(date.getUTCDay()+6)%7));
-  const sunday=new Date(monday.getTime()+6*86400000);
-  return [iso(monday),iso(sunday)];
- }
- const second=period==='half'&&d>15;
- return [iso(new Date(Date.UTC(y,m,second?16:1))),iso(new Date(Date.UTC(y,m+(period==='month'||second?1:0),period==='half'&&!second?15:0)))];
+ const date=new Date(reference+'T00:00:00Z'),y=date.getUTCFullYear(),m=date.getUTCMonth();
+ return [planISO(new Date(Date.UTC(y,m,1))),planISO(new Date(Date.UTC(y,m+1,0)))];
 }
 function workplanScope(){
- const reference=workplanReference(),range=workplanRange(planPeriod,reference);
- const rows=items('workplan').filter(({payload:p})=>(planArea==='Todas'||p.area===planArea)&&
-  (!range||p.date<=range[1]&&p.due>=range[0])).map(r=>({record:r,state:state(r.payload)}));
+ const reference=workplanReference(),range=workplanRange('month',reference);
+ const rows=items('workplan').filter(({payload:p})=>(planArea==='Todas'||p.area===planArea)&&p.date<=range[1]&&p.due>=range[0]).map(r=>({record:r,state:state(r.payload)}));
  return {reference,range,rows};
 }
-
+const planDayRows=(rows,day)=>rows.filter(({record:{payload:p}})=>p.date<=day&&p.due>=day);
+function planAreaTone(area){return area==='Administración'?'admin':area==='Operación'?'operation':'board';}
+function planDateLabel(iso,options={day:'numeric',month:'long'}){return new Intl.DateTimeFormat('es-CR',{timeZone:'UTC',...options}).format(new Date(iso+'T12:00:00Z'));}
+function planTimeLabel(time){if(!time)return 'Sin hora definida';const [h,m]=time.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'a. m.':'p. m.');}
 function workplanResults(rows=workplanScope().rows){
- const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
- const query=normalize(planSearch.trim());
- const lane={'Vencido':0,'En proceso':1,'Pendiente':2,'Cumplido':3,'Cancelado':4};
- const visible=rows.filter(({record:{payload:p},state:label})=>{
-  const matchesState=planState==='Todos'||label===planState||
-   planState==='Abiertas'&&!['Cumplido','Cancelado'].includes(label);
-  return matchesState&&(!query||normalize([p.title,p.responsible,p.objective].join(' ')).includes(query));
- }).sort((a,b)=>lane[a.state]-lane[b.state]||a.record.payload.due.localeCompare(b.record.payload.due));
- if(!visible.length)return '<p class="sw-plan-empty">'+(rows.length?'No hay actividades que coincidan con los filtros.':'Todavía no hay actividades para esta área y período.')+'</p>';
- return '<p class="sw-plan-count">'+visible.length+(visible.length===1?' actividad':' actividades')+'</p>'+
-  visible.map(workplanCard).join('');
+ const selected=workplanReference(),visible=(planDisplay==='month'?rows:planDayRows(rows,selected)).slice().sort((a,b)=>a.record.payload.date.localeCompare(b.record.payload.date)||(a.record.payload.time||'99:99').localeCompare(b.record.payload.time||'99:99')||a.record.payload.title.localeCompare(b.record.payload.title,'es'));
+ if(!visible.length)return '<div class="sw-agenda-empty"><span aria-hidden="true">○</span><h3>'+(planDisplay==='month'?'Sin actividades este mes':'Día sin actividades')+'</h3><p>'+(canEdit?'Puede programar una reunión o una tarea nueva.':'No hay actividades programadas para esta selección.')+'</p>'+(canEdit?btn('Programar actividad','workplan'):'')+'</div>';
+ return visible.map(({record,state:label})=>workplanCard({record,state:label},planDisplay==='day'?selected:null)).join('');
 }
-
-function workplanCard({record:r,state:label}){
- const p=r.payload,progress=Number(p.progress)||0;
- const tone=label==='Vencido'?'late':label==='Cumplido'?'done':'';
- const open=!['Cumplido','Cancelado'].includes(label);
- const statusLabel=label==='Vencido'&&p.state==='En proceso'?'Vencido · En proceso':label;
- const deadline=new Date(p.due+'T12:00:00Z').toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica',day:'numeric',month:'short',year:'numeric'});
- const details=[
-  ['Objetivo',p.objective],['Indicador',p.indicator],['Meta',p.target],['Fecha de inicio',p.date],
-  ['Presupuesto estimado',p.budget?money(p.budget):''],['Partida',p.part],['Aprobación',p.approval],
-  ['Acuerdo de aprobación',p.agreement],['Fecha de aprobación',p.approvalDate],['Seguimiento',p.note],
- ].filter(([,value])=>value);
- return '<article class="sw-plan-task"><div class="sw-plan-task-top"><div><h3>'+esc(p.title)+'</h3>'+
-  '<p class="sw-note">'+esc(p.responsible)+' · '+esc(p.area)+' · Fecha límite: <strong>'+esc(deadline)+'</strong></p></div>'+
-  '<span class="sw-board-state '+tone+'">'+esc(statusLabel)+'</span></div>'+
-  '<div class="sw-plan-progress"><progress max="100" value="'+progress+'" aria-label="Avance de '+esc(p.title)+'"></progress><span>'+progress+' %</span></div>'+
-  (canEdit?'<div class="sw-plan-actions"><button class="sw-btn" type="button" data-edit="'+esc(r.id)+'">Editar</button>'+
-   (p.state==='Pendiente'?'<button class="sw-btn" type="button" data-plan-start="'+esc(r.id)+'">Iniciar</button>':'')+
-   (open?'<button class="sw-btn primary" type="button" data-calendar-complete="'+esc(r.id)+'">Marcar cumplida</button>':'')+'</div>':'')+
-  '<details class="sw-plan-detail"><summary>Ver detalles</summary><dl>'+
-  details.map(([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'+
-  (canEdit?'<button class="sw-btn" type="button" data-archive="'+esc(r.id)+'">Archivar</button>':'')+'</details>'+
-  '<div class="sw-calendar-slot" data-calendar-slot="'+esc(r.id)+'"></div></article>';
+function workplanCard({record:r,state:label},day=null){
+ const p=r.payload,progress=Number(p.progress)||0,tone=label==='Vencido'?'late':label==='Cumplido'?'done':'',open=!['Cumplido','Cancelado'].includes(label);
+ const timing=day&&day!==p.date?'En curso · vence '+planDateLabel(p.due):planTimeLabel(p.time);
+ const dates=p.date===p.due?planDateLabel(p.date):planDateLabel(p.date)+' – '+planDateLabel(p.due);
+ const details=[['Objetivo',p.objective],['Indicador',p.indicator],['Meta',p.target],['Presupuesto estimado',p.budget?money(p.budget):''],['Partida',p.part],['Aprobación',p.approval],['Acuerdo de aprobación',p.agreement],['Fecha de aprobación',p.approvalDate],['Seguimiento',p.note]].filter(([,value])=>value);
+ return '<article class="sw-agenda-event"><div class="sw-agenda-event-time"><strong>'+esc(day?timing:dates)+'</strong>'+(day?'<small>'+esc(dates)+'</small>':'<small>'+esc(planTimeLabel(p.time))+'</small>')+'</div><div class="sw-agenda-event-main"><div class="sw-agenda-badges"><span class="sw-agenda-tag '+planAreaTone(p.area)+'">'+esc(p.area)+'</span>'+(p.activityType?'<span class="sw-agenda-type">'+esc(p.activityType)+'</span>':'')+'</div><h3>'+esc(p.title)+'</h3><p class="sw-note">'+esc(p.responsible)+' · '+esc(label)+(progress?' · '+progress+' %':'')+'</p><details class="sw-plan-detail"><summary>Ver detalles</summary><dl>'+details.map(([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'+(canEdit?'<button type="button" class="sw-btn" data-archive="'+esc(r.id)+'">Archivar</button>':'')+'</details><div class="sw-calendar-slot" data-calendar-slot="'+esc(r.id)+'"></div></div><div class="sw-agenda-event-actions"><span class="sw-board-state '+tone+'">'+esc(label)+'</span>'+(canEdit?'<button type="button" class="sw-agenda-action" data-edit="'+esc(r.id)+'">Editar</button>'+(p.state==='Pendiente'?'<button type="button" class="sw-agenda-action" data-plan-start="'+esc(r.id)+'">Iniciar</button>':'')+(open?'<button type="button" class="sw-agenda-action" data-calendar-complete="'+esc(r.id)+'">✓ Cumplida</button>':''):'')+'</div></article>';
 }
-
 function workplanView(){
- const {reference,range,rows}=workplanScope();
- const select=(id,label,options,value)=>'<label>'+label+'<select id="'+id+'">'+options.map(([key,name])=>
-  '<option value="'+esc(key)+'" '+(value===key?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
- const count=match=>rows.filter(match).length;
- const open=count(r=>!['Cumplido','Cancelado'].includes(r.state));
- const late=count(r=>r.state==='Vencido'),done=count(r=>r.state==='Cumplido');
- const budget=sum(rows.filter(r=>r.state!=='Cancelado').map(r=>r.record.payload.budget));
- const states=[['Abiertas','Por hacer'],['Vencido','Vencidas'],['En proceso','En proceso sin vencer'],['Pendiente','Pendientes sin vencer'],
-  ['Cumplido','Cumplidas'],['Cancelado','Canceladas'],['Todos','Todas']];
- return '<section class="sw-panel sw-plan"><div class="sw-plan-task-top"><div><h2>Actividades'+(planArea==='Todas'?'':' de '+esc(planArea))+'</h2>'+
-  '<p class="sw-note">'+esc(range?range.join(' al '):'Año '+year)+'</p></div>'+btn('Nueva actividad','workplan')+'</div>'+
-  '<div class="sw-stats sw-plan-stats">'+stat('Por hacer',open)+stat('Vencidas',late)+stat('Cumplidas',done)+'</div>'+
-  (budget?'<p class="sw-note">Presupuesto estimado del área y período: <strong>'+esc(money(budget))+'</strong></p>':'')+
-  '<div class="sw-toolbar sw-plan-filters"><label>Buscar<input id="sw-plan-search" type="search" placeholder="Actividad o responsable" value="'+esc(planSearch)+'"></label>'+
-  select('sw-plan-state','Mostrar',states,planState)+
-  select('sw-plan-area','Área',['Todas','Junta Directiva','Administración','Operación'].map(x=>[x,x]),planArea)+
-  select('sw-plan-period','Período',[['year','Anual'],['week','Semanal'],['half','Quincenal'],['month','Mensual']],planPeriod)+
-  (range?'<label>Fecha de referencia<input id="sw-plan-reference" type="date" min="'+year+'-01-01" max="'+year+'-12-31" value="'+esc(reference)+'"></label>':'')+
-  '</div><div id="sw-plan-results">'+workplanResults(rows)+'</div></section>';
+ const {reference,range,rows}=workplanScope(),first=new Date(range[0]+'T12:00:00Z'),offset=(first.getUTCDay()+6)%7,days=Number(range[1].slice(8)),today=planToday();
+ const monthLabel=planDateLabel(range[0],{month:'long',year:'numeric'});
+ const count=planDayRows(rows,reference).length,done=rows.filter(r=>r.state==='Cumplido').length;
+ const calendar='<div class="sw-agenda-weekdays">'+['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="sw-agenda-days">'+Array.from({length:offset},()=>'<span aria-hidden="true"></span>').join('')+Array.from({length:days},(_,i)=>{const day=range[0].slice(0,8)+String(i+1).padStart(2,'0'),dayRows=planDayRows(rows,day),areas=[...new Set(dayRows.map(x=>x.record.payload.area))];return '<button type="button" class="sw-agenda-day'+(day===today?' today':'')+'" data-plan-day="'+day+'" aria-pressed="'+(day===reference)+'" aria-label="'+esc(planDateLabel(day,{weekday:'long',day:'numeric',month:'long'})+' · '+dayRows.length+' actividades')+'"><span>'+(i+1)+'</span><span class="sw-agenda-dots" aria-hidden="true">'+areas.map(a=>'<i class="'+planAreaTone(a)+'"></i>').join('')+'</span></button>';}).join('')+'</div>';
+ return '<section class="sw-panel sw-agenda"><div class="sw-agenda-top"><div><p class="sw-agenda-kicker">PLANIFICACIÓN DEL TRABAJO</p><h2>Agenda de actividades</h2><p class="sw-note">Seleccione un área y un día para organizar el trabajo de su ASADA.</p></div>'+btn('＋ Nueva actividad','workplan')+'</div><div class="sw-agenda-areas" role="group" aria-label="Área de trabajo">'+['Todas','Administración','Operación','Junta Directiva'].map(a=>'<button type="button" data-plan-area="'+esc(a)+'" aria-pressed="'+(planArea===a)+'"><i class="'+(a==='Todas'?'all':planAreaTone(a))+'" aria-hidden="true"></i>'+esc(a)+'</button>').join('')+'</div><div class="sw-agenda-layout"><div class="sw-agenda-calendar"><div class="sw-agenda-month"><button type="button" data-plan-nav="-1" aria-label="Mes anterior">‹</button><strong>'+esc(monthLabel)+'</strong><button type="button" data-plan-nav="1" aria-label="Mes siguiente">›</button></div><button type="button" data-plan-today class="sw-agenda-today">Hoy</button>'+calendar+'<p class="sw-agenda-month-caption">'+rows.length+' actividades en el mes · '+done+' cumplidas</p></div><div class="sw-agenda-list"><div class="sw-agenda-list-head"><div><p class="sw-agenda-kicker">'+(planDisplay==='month'?'ACTIVIDADES DEL MES':'DÍA SELECCIONADO')+'</p><h3>'+esc(planDisplay==='month'?monthLabel:planDateLabel(reference,{weekday:'long',day:'numeric',month:'long'}))+'</h3><p class="sw-note">'+(planDisplay==='month'?rows.length:count)+' actividad(es) · '+esc(planArea==='Todas'?'Todas las áreas':planArea)+'</p></div><button type="button" class="sw-btn" data-plan-display="'+(planDisplay==='day'?'month':'day')+'">'+(planDisplay==='day'?'Ver mes completo':'Ver día')+'</button></div><div id="sw-plan-results">'+workplanResults(rows)+'</div></div></div></section>';
 }
-
+function workplanPrint(){
+ const {range,rows}=workplanScope();
+ return '<section class="sw-panel"><h2>Agenda de actividades · '+esc(planDateLabel(range[0],{month:'long',year:'numeric'}))+'</h2><p>Área: '+esc(planArea)+'</p>'+table(['Fecha y hora','Actividad','Área / responsable','Estado','Presupuesto','Seguimiento y detalles'],rows.slice().sort((a,b)=>a.record.payload.date.localeCompare(b.record.payload.date)).map(({record:{payload:p},state:label})=>[esc(p.date+(p.due!==p.date?' al '+p.due:'')+' · '+(p.time?planTimeLabel(p.time):'Sin hora')),esc((p.activityType?p.activityType+' · ':'')+p.title),esc(p.area+' · '+p.responsible),esc(label+' · '+String(p.progress||0)+' %'),money(p.budget||0),esc([p.objective&&'Objetivo: '+p.objective,p.indicator&&'Indicador: '+p.indicator,p.target&&'Meta: '+p.target,p.part&&'Partida: '+p.part,p.approval&&'Aprobación: '+p.approval,p.agreement&&'Acuerdo: '+p.agreement,p.approvalDate&&'Fecha de aprobación: '+p.approvalDate,p.note].filter(Boolean).join(' · '))]))+'</section>';
+}
 function workplanFields(record){
- const p=record?.payload||{},range=workplanRange(planPeriod,workplanReference());
- const due=p.due||(range?[range[1],year+'-12-31'].sort()[0]:'');
- const dateLimits=' min="'+year+'-01-01" max="'+year+'-12-31"';
+ const p=record?.payload||{},reference=workplanReference(),dateLimits=' min="'+year+'-01-01" max="'+year+'-12-31"';
  const note='<label class="wide">Seguimiento o referencia de evidencia<textarea name="note" maxlength="1500" rows="3">'+esc(p.note||'')+'</textarea></label>';
- const details=field('objective','Objetivo',p.objective||'','text',false)+
-  field('indicator','Indicador',p.indicator||'','text',false).replace('maxlength="500"','maxlength="300"')+
-  field('target','Meta',p.target||'','text',false).replace('maxlength="500"','maxlength="300"')+
-  field('date','Fecha de inicio',p.date||'','date',false).replace('type="date"','type="date"'+dateLimits)+
-  amount('budget','Presupuesto estimado ₡',p.budget||'').replace(' required','')+
-  field('part','Partida presupuestaria',p.part||'','text',false).replace('maxlength="500"','maxlength="160"')+
-  selectField('approval','Aprobación',['Borrador','Aprobado'],p.approval||'Borrador')+
-  field('agreement','Referencia del acuerdo de aprobación',p.agreement||'','text',false).replace('maxlength="500"','maxlength="160"')+
-  field('approvalDate','Fecha de aprobación',p.approvalDate||'','date',false)+note;
- return field('title','¿Qué hay que hacer?',p.title||'')+
-  field('responsible','¿Quién se encarga?',p.responsible||'').replace('maxlength="500"','maxlength="160"')+
-  field('due','Fecha límite',due,'date').replace('type="date"','type="date"'+dateLimits)+
-  selectField('area','Área',['Junta Directiva','Administración','Operación'],p.area||(planArea==='Todas'?'Administración':planArea))+
-  (record?selectField('state','Estado',['Pendiente','En proceso','Cumplido','Cancelado'],p.state)+
-   amount('progress','Avance %',p.progress??0).replace('max="1000000000000"','max="100"'):
-   '<input type="hidden" name="state" value="Pendiente">')+
-  '<details class="wide sw-plan-optional"><summary>Objetivo, presupuesto y otros detalles</summary><div class="sw-form">'+details+'</div></details>';
+ const details=field('due','Fecha límite (si dura varios días)',p.due||'','date',false).replace('type="date"','type="date"'+dateLimits)+
+  field('objective','Objetivo',p.objective||'','text',false)+field('indicator','Indicador',p.indicator||'','text',false).replace('maxlength="500"','maxlength="300"')+field('target','Meta',p.target||'','text',false).replace('maxlength="500"','maxlength="300"')+
+  amount('budget','Presupuesto estimado ₡',p.budget||'').replace(' required','')+field('part','Partida presupuestaria',p.part||'','text',false).replace('maxlength="500"','maxlength="160"')+
+  selectField('approval','Aprobación',['Borrador','Aprobado'],p.approval||'Borrador')+field('agreement','Referencia del acuerdo de aprobación',p.agreement||'','text',false).replace('maxlength="500"','maxlength="160"')+field('approvalDate','Fecha de aprobación',p.approvalDate||'','date',false)+note+
+  (record?amount('progress','Avance %',p.progress??0).replace('max="1000000000000"','max="100"'):'');
+ return field('title','Qué vamos a hacer',p.title||'')+selectField('activityType','Tipo de actividad',planTypes,p.activityType||'Otra actividad')+
+  field('date','Día programado',p.date||reference,'date').replace('type="date"','type="date"'+dateLimits)+field('time','Hora (opcional)',p.time||'','time',false)+
+  selectField('area','Área',['Junta Directiva','Administración','Operación'],p.area||(planArea==='Todas'?'Administración':planArea))+field('responsible','Responsable',p.responsible||'').replace('maxlength="500"','maxlength="160"')+
+  (record?selectField('state','Estado',['Pendiente','En proceso','Cumplido','Cancelado'],p.state):'<input type="hidden" name="state" value="Pendiente">')+
+  '<details class="wide sw-plan-optional"><summary>Más detalles (plazo, presupuesto y seguimiento)</summary><div class="sw-form">'+details+'</div></details>';
 }
 
 function wireWorkplanForm(form){
- const {state,progress,approval,agreement,approvalDate}=form.elements;
+ const {state,progress,approval,agreement,approvalDate,date,due}=form.elements;
+ let priorDate=date.value;date.addEventListener('change',()=>{if(due.value===priorDate)due.value=date.value;priorDate=date.value;});
  const details=approval.closest('details');
  const syncApproval=()=>{
   const approved=approval.value==='Aprobado';
@@ -703,7 +655,7 @@ if(kind==='agreement'){title='Acuerdo de Junta Directiva';f=field('code','Númer
 e.hidden=false;e.className='sw-editor';e.innerHTML='<h2>'+title+'</h2><form id="sw-form"><div class="sw-form">'+f+'</div><p id="sw-error" role="alert"></p><div class="sw-actions"><button type="submit" class="sw-btn primary">Guardar en la nube</button><button type="button" class="sw-btn" data-cancel>Cancelar</button></div></form>';
 const verifyImport=kind==='statement'?wireStatementImport($('#sw-form')):null;
 wireBudgetForm(kind);if(kind==='workplan')wireWorkplanForm($('#sw-form'));if(kind==='service_outage')wireOutageForm();if(kind==='payment')wirePaymentForm();if(kind==='agreement'){const f=$('#sw-form'),update=()=>{$('#sw-agreement-progress').textContent=agreementProgress(f.elements.state.value)+' %';};f.elements.state.addEventListener('change',update);update();}
-$('#sw-form').onsubmit=async ev=>{ev.preventDefault();if(busy)return;if(verifyImport&&!verifyImport())return;const p=Object.fromEntries(new FormData(ev.target));for(const i of ev.target.querySelectorAll('input[type=number]'))p[i.name]=['bankCash','hydrants','protection'].includes(i.name)&&p[i.name]===''?null:Number(p[i.name]);if(kind==='workplan'){p.date ||= [p.due,workplanReference()].sort()[0];p.progress ??= 0;}if(kind==='project'){const file=ev.target.elements.projectFile.files[0],removed=new Set(new FormData(ev.target).getAll('removeDocument'));p.documents=(r?.payload.documents||[]).filter(d=>!removed.has(d.id));delete p.projectFile;delete p.fileCategory;delete p.removeDocument;if(file){busy=true;lock(true);try{await attachProjectFile(file,p,ev.target.elements.fileCategory.value);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}}if(kind==='service_order'){const file=ev.target.elements.orderFile.files[0];delete p.orderFile;busy=true;lock(true);try{await attachOrderFile(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='payment'){p.confirmApproval=ev.target.elements.confirmApproval.checked;const file=ev.target.elements.invoiceFile.files[0];delete p.invoiceFile;busy=true;lock(true);try{await attachPaymentInvoice(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='agreement'){const file=ev.target.elements.agreementFile.files[0];delete p.agreementFile;busy=true;lock(true);try{await attachAgreement(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='settings')p.bankVerified=p.bankVerified==='true';if(kind==='petty')p.reimbursed=p.reimbursed==='true';if(kind==='movement'&&((p.type==='in')!==(p.budgetType==='income'))){$('#sw-error').textContent='Las entradas corresponden a ingresos; las salidas a gastos o inversiones.';return;}await save(kind,p,r);};e.scrollIntoView({behavior:'smooth',block:'start'});
+$('#sw-form').onsubmit=async ev=>{ev.preventDefault();if(busy)return;if(verifyImport&&!verifyImport())return;const p=Object.fromEntries(new FormData(ev.target));for(const i of ev.target.querySelectorAll('input[type=number]'))p[i.name]=['bankCash','hydrants','protection'].includes(i.name)&&p[i.name]===''?null:Number(p[i.name]);if(kind==='workplan'){p.date ||= workplanReference();p.due ||= p.date;p.progress ??= 0;planReference=p.date;planDisplay='day';if(planArea!=='Todas')planArea=p.area;}if(kind==='project'){const file=ev.target.elements.projectFile.files[0],removed=new Set(new FormData(ev.target).getAll('removeDocument'));p.documents=(r?.payload.documents||[]).filter(d=>!removed.has(d.id));delete p.projectFile;delete p.fileCategory;delete p.removeDocument;if(file){busy=true;lock(true);try{await attachProjectFile(file,p,ev.target.elements.fileCategory.value);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}}if(kind==='service_order'){const file=ev.target.elements.orderFile.files[0];delete p.orderFile;busy=true;lock(true);try{await attachOrderFile(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='payment'){p.confirmApproval=ev.target.elements.confirmApproval.checked;const file=ev.target.elements.invoiceFile.files[0];delete p.invoiceFile;busy=true;lock(true);try{await attachPaymentInvoice(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='agreement'){const file=ev.target.elements.agreementFile.files[0];delete p.agreementFile;busy=true;lock(true);try{await attachAgreement(file,p);}catch(e){$('#sw-error').textContent=e.message;return;}finally{busy=false;lock(false);}}if(kind==='settings')p.bankVerified=p.bankVerified==='true';if(kind==='petty')p.reimbursed=p.reimbursed==='true';if(kind==='movement'&&((p.type==='in')!==(p.budgetType==='income'))){$('#sw-error').textContent='Las entradas corresponden a ingresos; las salidas a gastos o inversiones.';return;}await save(kind,p,r);};e.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function wireOutageForm(){const f=$('#sw-form'),wrap=f.querySelector('.sw-outage-end');if(!wrap)return;const update=()=>{const restored=f.elements.state.value==='Restablecido';wrap.hidden=!restored;f.elements.endDate.required=restored;f.elements.endTime.required=restored;if(!restored){f.elements.endDate.value='';f.elements.endTime.value='';}};f.elements.state.addEventListener('change',update);update();}
 function wireStatementImport(form){
@@ -763,11 +715,7 @@ async function printReport(agreement=null,petty=null,project=null){const membret
  if(!asada)throw Error('Seleccione una ASADA antes de generar el informe.');
  const content=$('#sw-content').cloneNode(true);if(petty)content.innerHTML=pettyReceipt(petty);else if(agreement)content.innerHTML=agreementDetail(agreement,false);else if(project)content.innerHTML=projectProfile(project,true);content.querySelector('.sw-summary-views')?.remove();if(module==='home'&&!petty&&!agreement&&!project)content.innerHTML=homePrint();if(module==='home')content.querySelectorAll('details').forEach(d=>d.open=true);if(module==='home')content.querySelectorAll('.sw-home-bar,.sw-home-month').forEach(b=>{const v=document.createElement('div');v.className=b.className;v.innerHTML=b.innerHTML;b.replaceWith(v);});if(module==='board'){content.querySelector('#sw-agreement-search')?.remove();content.querySelector('.sw-board-top')?.remove();content.querySelector('.sw-board-pagination')?.remove();content.querySelectorAll('.sw-board-toggle').forEach(e=>e.remove());content.querySelectorAll('details').forEach(d=>d.open=true);content.querySelectorAll('[data-agreement-document]').forEach(a=>{const p=document.createElement('p');p.textContent='Respaldo del acta adjunto: disponible en la plataforma.';a.replaceWith(p);});}
  if(module==='calendar')content.querySelectorAll('.sw-calendar-slot').forEach(e=>e.remove());
- if(module==='workplan'){
-  content.querySelector('.sw-plan-filters')?.remove();
-  content.querySelectorAll('.sw-calendar-slot').forEach(e=>e.remove());
-  content.querySelectorAll('.sw-plan-detail').forEach(d=>d.open=true);
- }
+ if(module==='workplan'){content.innerHTML=workplanPrint();}
  if(module==='budget')content.querySelectorAll('.sw-budget-chart button').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.innerHTML=b.innerHTML;b.replaceWith(d);});
  content.querySelectorAll('table').forEach(t=>{const headers=[...t.querySelectorAll('thead th')];const i=headers.findIndex(h=>h.textContent.trim()==='Acciones');if(i>=0)t.querySelectorAll('tr').forEach(r=>r.children[i]?.remove());});
  content.querySelectorAll('button,input,select,label').forEach(e=>e.remove());
@@ -779,27 +727,25 @@ async function printReport(agreement=null,petty=null,project=null){const membret
  document.body.appendChild(frame);
 }
 function download(data,name){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);}
-root.addEventListener('input',ev=>{
- if(ev.target.id!=='sw-plan-search'||busy||loading)return;
- planSearch=ev.target.value;
- $('#sw-plan-results').innerHTML=workplanResults();
-});
-root.addEventListener('change',ev=>{
- if(busy||loading)return;
- const {id,value}=ev.target;
- if(id==='sw-plan-area')planArea=value;
- else if(id==='sw-plan-state')planState=value;
- else if(id==='sw-plan-period')planPeriod=value;
- else if(id==='sw-plan-reference'&&value&&ev.target.validity.valid)planReference=value;
- else return;
- draw();
-});
 root.addEventListener('submit',async e=>{if(!e.target.matches('[data-calendar-id]'))return;e.preventDefault();if(busy||loading)return;try{await completeCalendar(e.target);}catch(error){e.target.querySelector('.sw-op-complete-error').textContent=error.message;}});
 root.addEventListener('submit',async e=>{if(!e.target.matches('[data-outage-id]'))return;e.preventDefault();if(!busy&&!loading)await submitOutageRestoration(e.target);});
 root.addEventListener('submit',async e=>{if(!e.target.matches('[data-order-id]'))return;e.preventDefault();if(!busy&&!loading)await submitOrderCompletion(e.target);});
 root.addEventListener('submit',async e=>{if(e.target.id!=='sw-agreement-search')return;e.preventDefault();if(busy||loading)return;const d=new FormData(e.target);boardQuery=String(d.get('q')||'').trim();boardScope=String(d.get('scope')||'all');await searchAgreements();});
 root.addEventListener('pointerover',e=>{const b=e.target.closest('[data-home-month]');if(b)homeMonthDetail(Number(b.dataset.homeMonth));});root.addEventListener('focusin',e=>{const b=e.target.closest('[data-home-month]');if(b)homeMonthDetail(Number(b.dataset.homeMonth));});
-root.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||busy||loading)return;try{if(b.dataset.cashView&&module==='cash'){cashView=b.dataset.cashView;close();draw();$('[data-cash-view="'+cashView+'"]').focus();return;}if(b.dataset.new==='cash_projection'){projectionEditor();return;}if(b.id==='sw-month-load'){reportingMonth=Number($('#sw-month-select').value);await loadMonthly();return;}if(b.dataset.planStart&&module==='workplan'){
+root.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||busy||loading)return;try{if(module==='workplan'&&(b.dataset.planDay||b.dataset.planArea||b.dataset.planNav||b.dataset.planDisplay||b.hasAttribute('data-plan-today'))){
+ if(!$('#sw-editor').hidden){status('Guarde o cancele la actividad antes de cambiar la vista.');return;}
+ if(b.dataset.planDay){planReference=b.dataset.planDay;planDisplay='day';}
+ if(b.dataset.planArea)planArea=b.dataset.planArea;
+ if(b.dataset.planDisplay)planDisplay=b.dataset.planDisplay;
+ if(b.dataset.planNav||b.hasAttribute('data-plan-today')){
+  const day=b.hasAttribute('data-plan-today')?planToday():(()=>{const d=new Date(workplanReference()+'T12:00:00Z');return planISO(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+Number(b.dataset.planNav),1)));})();
+  const nextYear=Number(day.slice(0,4));if(nextYear<1900||nextYear>2200)return;
+  planReference=day;planDisplay='day';if(nextYear!==year){year=nextYear;base=year>1900?year-1:year+1;$('#sw-year').value=year;await load();return;}
+ }
+ draw();
+ if(b.dataset.planDay) $('[data-plan-day="'+planReference+'"]')?.focus({preventScroll:true});
+ return;
+}if(b.dataset.cashView&&module==='cash'){cashView=b.dataset.cashView;close();draw();$('[data-cash-view="'+cashView+'"]').focus();return;}if(b.dataset.new==='cash_projection'){projectionEditor();return;}if(b.id==='sw-month-load'){reportingMonth=Number($('#sw-month-select').value);await loadMonthly();return;}if(b.dataset.planStart&&module==='workplan'){
  const r=items('workplan').find(x=>x.id===b.dataset.planStart);
  if(canEdit&&r?.payload.state==='Pendiente'){
   if(!$('#sw-editor').hidden){status('Guarde o cancele la edición antes de iniciar otra actividad.');return;}

@@ -36,3 +36,14 @@ test('el plan admite tareas rápidas y conserva el seguimiento y la aprobación 
  assert.equal(completed.payload.approval,'Aprobado');
  assert.equal(completed.payload.agreement,'Acta 01-2026');
 });
+
+test('agenda admite tipos y horas opcionales y conserva los registros anteriores',async()=>{
+ const h=harness();
+ const response=await h.call('panel-save',{kind:'workplan',payload:{...plan,activityType:'Sello Regulatorio',time:'09:30'}});
+ assert.equal(response.data.record.payload.activityType,'Sello Regulatorio');
+ assert.equal(response.data.record.payload.time,'09:30');
+ for(const changes of [{activityType:'No permitido'},{time:'24:00'},{time:'09:60'},{time:'9:00'}])await assert.rejects(h.call('panel-save',{kind:'workplan',payload:{...plan,...changes}}),rejectStatus(400));
+ const r=response.data.record;
+ const completed=await h.call('panel-save',{kind:'workplan',id:r.id,version:r.version,payload:{...r.payload,state:'Cumplido',progress:100}});
+ assert.equal(completed.data.record.payload.time,'09:30');
+});

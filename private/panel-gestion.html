@@ -142,6 +142,65 @@
 @media(max-width:700px){#sw-asadas-demo .sw-home-hero{grid-template-columns:1fr;gap:20px}#sw-asadas-demo .sw-home-hero-result{border-left:0;border-top:1px solid #76c4c449;padding:18px 0 0}#sw-asadas-demo .sw-home-kpis,#sw-asadas-demo .sw-home-lower{grid-template-columns:1fr}#sw-asadas-demo .sw-home-kpi{border-right:0;border-bottom:1px solid #e1e9ec}#sw-asadas-demo .sw-fin-dashboard .sw-panel{padding:17px}#sw-asadas-demo .sw-home-chart-layout{grid-template-columns:34px minmax(0,1fr);gap:5px}#sw-asadas-demo .sw-fin-dashboard .sw-home-months{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:12px;background:none}#sw-asadas-demo .sw-home-axis{display:none}#sw-asadas-demo .sw-home-chart-layout{grid-template-columns:minmax(0,1fr)}#sw-asadas-demo .sw-fin-dashboard .sw-home-columns{height:110px;background:linear-gradient(to top,#e4ecef 1px,transparent 1px) 0 0/100% 55px repeat-y}#sw-asadas-demo .sw-home-position-metrics{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){#sw-asadas-demo .sw-fin-dashboard *{transition:none!important}}
 
+/* Plan de trabajo: calendario mensual y agenda del día. */
+#sw-asadas-demo .sw-agenda{padding:clamp(18px,3vw,30px)}
+#sw-asadas-demo .sw-agenda-kicker{font-size:11px;font-weight:750;letter-spacing:.1em;color:#087680;margin:0 0 6px}
+#sw-asadas-demo .sw-agenda-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:19px}
+#sw-asadas-demo .sw-agenda-top h2{font-size:23px;font-weight:650;margin:0 0 6px;letter-spacing:-.02em}
+#sw-asadas-demo .sw-agenda-top .sw-note{margin:0;color:var(--sw-muted)}
+#sw-asadas-demo .sw-agenda-areas{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid #dce6e9;margin-bottom:22px}
+#sw-asadas-demo .sw-agenda-areas button{display:inline-flex;align-items:center;gap:7px;border:1px solid #d5e3e7;background:#fff;border-radius:7px;padding:8px 12px;font-weight:600;font-size:13px;color:#496574}
+#sw-asadas-demo .sw-agenda-areas button[aria-pressed=true]{background:#e0f1ef;border-color:#abd3cf;color:#086a70}
+#sw-asadas-demo .sw-agenda-areas i,#sw-asadas-demo .sw-agenda-dots i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9ab1bc;flex:none}
+#sw-asadas-demo .sw-agenda-areas i.admin,#sw-asadas-demo .sw-agenda-dots i.admin{background:#087b87}
+#sw-asadas-demo .sw-agenda-areas i.operation,#sw-asadas-demo .sw-agenda-dots i.operation{background:#22986c}
+#sw-asadas-demo .sw-agenda-areas i.board,#sw-asadas-demo .sw-agenda-dots i.board{background:#6c7eaf}
+#sw-asadas-demo .sw-agenda-layout{display:grid;grid-template-columns:minmax(260px,335px) minmax(0,1fr);gap:clamp(20px,3vw,34px);align-items:start}
+#sw-asadas-demo .sw-agenda-calendar{border:1px solid #d9e5e8;border-radius:12px;padding:17px;min-width:0}
+#sw-asadas-demo .sw-agenda-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#sw-asadas-demo .sw-agenda-month strong{font-size:15px;text-transform:capitalize;text-align:center}
+#sw-asadas-demo .sw-agenda-month button{background:#f1f6f7;border:1px solid #dae7e9;border-radius:8px;width:36px;height:36px;font-size:23px;line-height:1;display:grid;place-items:center}
+#sw-asadas-demo .sw-agenda-today{border:0;background:transparent;color:#087680;font-size:12px;font-weight:650;padding:3px 0;margin-bottom:12px}
+#sw-asadas-demo .sw-agenda-weekdays,#sw-asadas-demo .sw-agenda-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center;text-align:center}
+#sw-asadas-demo .sw-agenda-weekdays{color:#6b8089;font-size:11px;font-weight:650;margin-bottom:4px}
+#sw-asadas-demo .sw-agenda-day{min-width:0;display:grid;grid-template-rows:22px 8px;align-content:center;justify-items:center;gap:2px;min-height:43px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:13px;font-weight:500}
+#sw-asadas-demo .sw-agenda-day:hover{background:#edf7f6}
+#sw-asadas-demo .sw-agenda-day.today{border-color:#a4cfcb;color:#087680;font-weight:700}
+#sw-asadas-demo .sw-agenda-day[aria-pressed=true]{background:#0c7780;color:#fff;font-weight:700}
+#sw-asadas-demo .sw-agenda-day[aria-pressed=true] .sw-agenda-dots i{background:#d5f0ef}
+#sw-asadas-demo .sw-agenda-dots{display:flex;gap:3px;align-items:center}
+#sw-asadas-demo .sw-agenda-dots i{width:5px;height:5px}
+#sw-asadas-demo .sw-agenda-month-caption{border-top:1px solid #dce6e9;padding-top:12px;margin:10px 0 0;text-align:center;font-size:12px;color:#5c7580}
+#sw-asadas-demo .sw-agenda-list{min-width:0}
+#sw-asadas-demo .sw-agenda-list-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dce6e9;padding-bottom:12px}
+#sw-asadas-demo .sw-agenda-list-head h3{font-size:19px;text-transform:capitalize;line-height:1.3;margin:0 0 4px;font-weight:650}
+#sw-asadas-demo .sw-agenda-list-head .sw-note{margin:0}
+#sw-asadas-demo .sw-agenda-event{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:12px;border-bottom:1px solid #e3ecee;padding:17px 0;align-items:start}
+#sw-asadas-demo .sw-agenda-event-time{display:grid;gap:4px;font-size:12px;color:#496574}
+#sw-asadas-demo .sw-agenda-event-time strong{font-weight:650;color:#163d4c;overflow-wrap:anywhere}
+#sw-asadas-demo .sw-agenda-event-time small{font-size:11px;color:#647983}
+#sw-asadas-demo .sw-agenda-event-main{min-width:0}
+#sw-asadas-demo .sw-agenda-event-main h3{margin:6px 0 5px;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+#sw-asadas-demo .sw-agenda-badges{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#sw-asadas-demo .sw-agenda-tag{display:inline-block;font-size:11px;font-weight:650;padding:3px 7px;border-radius:5px;background:#eef3f5;color:#4d6975}
+#sw-asadas-demo .sw-agenda-tag.admin{background:#e3f2f2;color:#086a70}
+#sw-asadas-demo .sw-agenda-tag.operation{background:#e5f4eb;color:#256744}
+#sw-asadas-demo .sw-agenda-tag.board{background:#edf0f7;color:#52618d}
+#sw-asadas-demo .sw-agenda-type{font-size:11px;color:#526b75}
+#sw-asadas-demo .sw-agenda-event-actions{display:grid;justify-items:end;gap:6px}
+#sw-asadas-demo .sw-agenda-action{border:0;background:transparent;color:#087680;padding:4px 0;font-size:12px;font-weight:650;white-space:nowrap}
+#sw-asadas-demo .sw-agenda-action:hover{text-decoration:underline;text-underline-offset:3px}
+#sw-asadas-demo .sw-agenda-event .sw-plan-detail{margin:7px 0 0;padding:0;border:0;font-size:12px}
+#sw-asadas-demo .sw-agenda-event .sw-plan-detail summary{color:#087680;font-weight:650;cursor:pointer;margin:0}
+#sw-asadas-demo .sw-agenda-event .sw-plan-detail dl{overflow-wrap:anywhere}
+#sw-asadas-demo .sw-agenda-empty{text-align:center;padding:38px 18px;color:#526b75}
+#sw-asadas-demo .sw-agenda-empty>span{display:grid;place-items:center;border-radius:50%;width:46px;height:46px;margin:0 auto 12px;background:#e8f4f4;color:#087680;font-size:26px}
+#sw-asadas-demo .sw-agenda-empty h3{font-size:17px;font-weight:650;color:#153747;margin:0 0 6px}
+#sw-asadas-demo .sw-agenda-empty p{font-size:13px;margin:0 0 14px}
+#sw-asadas-demo .sw-agenda :is(button,summary):focus-visible{outline:2px solid #087680;outline-offset:3px}
+@media(max-width:900px){#sw-asadas-demo .sw-agenda-layout{grid-template-columns:minmax(0,1fr)}#sw-asadas-demo .sw-agenda-calendar{max-width:430px;width:100%;margin:0 auto}}
+@media(max-width:560px){#sw-asadas-demo .sw-agenda-event{grid-template-columns:minmax(0,1fr)}#sw-asadas-demo .sw-agenda-event-time{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#sw-asadas-demo .sw-agenda-event-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:9px}#sw-asadas-demo .sw-agenda-calendar{padding:12px}#sw-asadas-demo .sw-agenda-day{min-height:39px}}
+
 </style>
 <header class="sw-top"><a id="sw-return-assembly" class="sw-btn" href="asamblea.html" hidden>Volver al informe de Asamblea</a><div class="sw-logo"><span class="sw-emblem">SW</span><div><b>Gestión ASADAS</b><small>Star Water · Consultoría</small></div></div><span class="sw-tag">Datos de su ASADA · Guardado en la nube</span></header>
 
@@ -152,5 +211,5 @@
 // Show the selected tool as soon as the page arrives, before any deferred scripts or account requests.
 (()=>{const names={home:'Resumen financiero',statements:'Estados financieros',budget:'Presupuesto de la ASADA',cash:'Flujo de efectivo',petty:'Caja chica',assets:'Auxiliar de activos',board:'Acuerdos de Junta Directiva',workplan:'Plan de trabajo',payments:'Acuerdos de pago para Junta Directiva',properties:'Consulta de propiedades','finance-summary':'Resumen financiero',orders:'Órdenes de trabajo',calendar:'Calendario de obligaciones',outages:'Interrupciones del servicio',network:'Mapa del acueducto',monthly:'Informe mensual para la Junta',projects:'Portafolio de proyectos'};const key=new URLSearchParams(location.search).get('module');document.getElementById('sw-title').textContent=names[key]||'Panel de gestión';document.getElementById('sw-year').value=new Date().getFullYear();})();
 </script>
-<!--billing-access--><script defer src="assets/docx.js"></script><script defer src="finance-word.js"></script><script defer src="finanzas.js"></script><script defer src="financial-home-model.js?v=52"></script><script defer src="panel-gestion.js?v=91"></script>
+<!--billing-access--><script defer src="assets/docx.js"></script><script defer src="finance-word.js"></script><script defer src="finanzas.js"></script><script defer src="financial-home-model.js?v=52"></script><script defer src="panel-gestion.js?v=92"></script>
 </div></div></main></body></html>
