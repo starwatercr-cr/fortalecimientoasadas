@@ -1,9 +1,9 @@
-import {makeAdvisoryPDF,normalizeAdvisory,formatFee} from './advisory-proposal-pdf.js?v=1';
+import {makeAdvisoryPDF,normalizeAdvisory,formatFee} from './advisory-proposal-pdf.js?v=2';
 const $=id=>document.getElementById(id),form=$('advisory-form'),status=$('advisory-status'),download=$('advisory-download');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'});
 function update(){
  const name=form.elements.asadaName.value.trim(),amount=Number(form.elements.fee.value);
- $('advisory-recipient').textContent=name?'Para consideración de la Junta Directiva · '+name:'Personalizá el nombre de la ASADA para empezar.';
+ $('advisory-recipient').textContent=name||'Nombre de la ASADA';
  $('advisory-fee').textContent=Number.isFinite(amount)&&amount>0?formatFee(amount):'—';
 }
 function reset(){form.reset();form.elements.date.value=today();status.textContent='';update();form.elements.asadaName.focus();}
