@@ -1,4 +1,4 @@
-import {buildSubscriberPDF} from './abonados-export.js?v=66';
+import {buildSubscriberPDF} from './abonados-export.js?v=67';
 import {normalizeTable,detectColumns,mergeRows,analyze,validateDataset,linkAdjustments} from './abonados-model.js?v=66';
 import {readSubscriberFile,csvRows} from './abonados-files.js';
 const $=s=>document.getElementById('ab-'+s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:2}),money=n=>'₡'+num(n),status=s=>$('status').textContent=s;

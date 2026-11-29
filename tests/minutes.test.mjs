@@ -57,7 +57,7 @@ test('download generates a real PDF with embedded fonts, signatures, letterhead 
  const src=fs.readFileSync('private/minutas.js','utf8');
  vm.runInContext(src.slice(src.indexOf('const dateLabel='),src.indexOf('let asada=')) + src.slice(src.indexOf('async function pdf('),src.indexOf("$('new-minute').addEventListener")),c);
  await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert.match(filename,/Minuta_2026-11-28/);assert.match(generated.toString('latin1'),/\/FontFile2/);
- assert(lines.includes('05  ·  FIRMAS DE LAS PERSONAS PARTICIPANTES'));assert(lines.includes('Persona de prueba'));assert(lines.includes('Representante ASADA'));assert(lines.includes('ASADA de prueba'));assert(lines.includes('Minuta de visita y reunión'));
+ assert(lines.includes('05  ·  FIRMAS DE LAS PERSONAS PARTICIPANTES'));assert(lines.includes('Persona de prueba'));assert(lines.includes('Representante ASADA'));assert(lines.includes('ASADA de prueba'));assert(lines.includes('Minuta de visita y reunión'));assert(!lines.some(line=>/star water/i.test(line)));
  assert.equal(pages,1);fs.mkdirSync('/tmp/minutes-pdf-check',{recursive:true});fs.writeFileSync('/tmp/minutes-pdf-check/Minuta.pdf',generated);
  c.r={id:ID,revision:2,payload:{...sample,notes:'Anotaciones y observaciones. '.repeat(200)}};
  await vm.runInContext('pdf(r)',c);assert(pages>1);fs.writeFileSync('/tmp/minutes-pdf-check/Minuta-larga.pdf',generated);

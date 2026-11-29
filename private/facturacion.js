@@ -1,4 +1,4 @@
-import {setupRegistry} from './billing-registry.js';
+import {setupRegistry} from './billing-registry.js?v=2';
 import {csv} from './morosidad-model.js';
 import {buildRate, categories, normalizeTariff, previewBills, previewCsv, readingHeaders, validMonth, summarizeBillingHistory, billingHistoryCsv} from './facturacion-model.js?v=4';
 

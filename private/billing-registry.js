@@ -99,7 +99,7 @@ export function setupRegistry({asadaSelect,api,run,download}){
  };
  $('sheet').onchange=$('header').onchange=mapColumns;
  $('mapping').onchange=$('block').onchange=invalidateReview;
- $('template').onclick=()=>download(registryTemplate(),'plantilla-padron-star-water.csv');
+ $('template').onclick=()=>download(registryTemplate(),'plantilla-padron-abonados.csv');
  $('review').onclick=()=>run(async()=>{
   await load();invalidateReview();
   const header=Number($('header').value);

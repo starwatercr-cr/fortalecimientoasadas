@@ -1,5 +1,5 @@
 import {contractPlans,findContractPlan,contractPrice,contractFields,contractPrefill,contractEnd,contractVersion} from './contract-model.js';
-import {buildContractPDF} from './contract-pdf.js';
+import {buildContractPDF} from './contract-pdf.js?v=2';
 export function initContractUI(ctx){
  const $=id=>document.getElementById(id),form=$('contract-form'),esc=ctx.esc;
  $('contract-plan').innerHTML='<option value="">Seleccione una modalidad</option>'+contractPlans.map(p=>'<option value="'+p.id+'">'+esc(p.name)+(p.quote?'':' · $'+p.price+' al mes, IVA incluido')+'</option>').join('');

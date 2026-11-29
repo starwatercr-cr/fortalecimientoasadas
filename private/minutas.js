@@ -98,7 +98,7 @@ async function pdf(r){
   }y+=rowH;
  }
  const count=doc.internal.getNumberOfPages();for(let i=1;i<=count;i++){
-  doc.setPage(i);line(margin,282);style(8,false,muted);doc.text('STAR WATER  ·  Registro de minuta',margin,287);doc.text('Página '+i+' de '+count,edge,287,{align:'right'});
+  doc.setPage(i);line(margin,282);style(8,false,muted);doc.text('Página '+i+' de '+count,edge,287,{align:'right'});
  }
  doc.save('Minuta_'+p.date+'_'+r.id.slice(0,8)+'_v'+r.revision+'.pdf');
 }

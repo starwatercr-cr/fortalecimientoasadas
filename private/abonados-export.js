@@ -5,7 +5,7 @@ export function buildSubscriberPDF({name,scope,filenames,threshold,increase,cate
  const ink=[16,62,85],teal=[8,127,140],grey=[75,99,111],width=175;
  let y=Math.max(22,window.SWLetterhead?.pdf(doc)||0);
  const font=(size,bold=false,color=ink)=>{doc.setFont('Abonados',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
- function next(){doc.addPage();font(9,true,teal);doc.text('STAR WATER  /  ANÁLISIS DE ABONADOS',20,15);y=25;}
+ function next(){doc.addPage();font(9,true,teal);doc.text('ANÁLISIS DE ABONADOS',20,15);y=25;}
  const room=h=>{if(y+h>252)next();};
  function text(s,size=10,bold=false,color=ink){font(size,bold,color);for(const line of doc.splitTextToSize(String(s),width)){room(5);font(size,bold,color);doc.text(line,20,y);y+=5;}y+=2;}
  function heading(s){room(16);y+=3;text(s,13,true,teal);}
@@ -40,6 +40,6 @@ export function buildSubscriberPDF({name,scope,filenames,threshold,increase,cate
  heading('Fuentes y alcance');text('Archivos: '+filenames.join(', '),9);
  text('Facturación y pagos son medidas distintas. Un aumento de consumo orienta la revisión de la lectura y no confirma una fuga.',9,false,grey);
  const pages=doc.getNumberOfPages();
- for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(208,225,230);doc.line(20,263,195,263);font(8,false,grey);doc.text('Star Water · Informe de abonados',20,269);doc.text(i+' / '+pages,195,269,{align:'right'});}
+ for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(208,225,230);doc.line(20,263,195,263);font(8,false,grey);doc.text('Informe de abonados',20,269);doc.text(i+' / '+pages,195,269,{align:'right'});}
  return doc;
 }

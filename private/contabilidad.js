@@ -367,7 +367,7 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
   doc.setProperties({
     title:cover?'Estados financieros - '+clean(name):reports[0].heading,
     subject:clean(period),
-    author:'Star Water',
+    author:clean(name)||'ASADA',
   });
 
   if(cover){
@@ -376,7 +376,7 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
     doc.setFillColor(...teal);
     doc.rect(0,99,pageWidth(),2,'F');
     font(11,'bold',[255,255,255]);
-    doc.text('STAR WATER  /  CONTABILIDAD REGULATORIA',margin,24);
+    doc.text('CONTABILIDAD REGULATORIA',margin,24);
     font(31,'bold',[255,255,255]);
     doc.text('Estados financieros',margin,55);
     font(17,'normal',[229,241,247]);
@@ -524,7 +524,7 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
     const y=pageHeight()-13;
     line(margin,y,pageWidth()-margin);
     font(8.5,'normal',muted);
-    doc.text('Star Water · Contabilidad Regulatoria',margin,y+5);
+    doc.text('Contabilidad regulatoria',margin,y+5);
     doc.text(n+' / '+pages,pageWidth()-margin,y+5,{align:'right'});
   }
   doc.save(filename);
