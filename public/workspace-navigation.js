@@ -63,7 +63,7 @@ function mount(){
    const observer=new MutationObserver(()=>{if(!protectedAdmin.hidden){observer.disconnect();mount();}});
    observer.observe(protectedAdmin,{attributes:true,attributeFilter:['hidden']});return;
  }
- const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=3';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=4';document.head.append(style);
  document.body.classList.add('sw-nav-unified');
  const host=makeHost();host.classList.add('sw-navigation-host');
  const home=page==='herramientas.html',target=returnTarget();
@@ -112,7 +112,12 @@ function mount(){
  for(const legacy of host.querySelectorAll('#nav-links,.workspace-header-nav')){suppress(legacy);const button=host.querySelector('.menu-toggle');if(button)suppress(button);}
  if(host.matches('.sw-top')){const person=host.querySelector('.sw-person');if(person&&person.children.length===1&&person.firstElementChild?.dataset.swNavReplaced==='true')suppress(person);}
  host.append(controls);
- mountSupport();
+ if(home){
+   const priorities=document.getElementById('sw-priorities-panel');
+   const syncSupport=()=>{if(priorities&&!priorities.hidden){if(!document.querySelector('.sw-support-float'))mountSupport();}else document.querySelectorAll('a.whatsapp-float').forEach(a=>a.remove());};
+   syncSupport();
+   if(priorities)new MutationObserver(syncSupport).observe(priorities,{attributes:true,attributeFilter:['hidden']});
+ }else mountSupport();
 }
 if(Object.hasOwn(toolAreas,page)){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
