@@ -83,15 +83,19 @@ export async function makeProposalPDF(p,id,sourceInvitationId=null){
  // forcing a new page regardless of remaining content.
  // Reserve the complete commercial section whenever it fits on one page.
  // This prevents a signature-only continuation after the last instalment.
- const paymentHeight=t.payments.reduce((n,x)=>n+13+height(STAGES.find(s=>s.id===x.stage).description,9.35,false,AW-6),0);
+ const paymentHeight=t.payments.reduce((n,x)=>n+11+height(STAGES.find(s=>s.id===x.stage).description,9.35,false,AW-6),0);
  const bankHeight=p.bankDetails?height(p.bankDetails,9.8)+height('Datos bancarios para pago',10.1,true)+4:0;
  const exempt=p.taxMode==='excluded';
  const standard=proposalTotals({...p,taxMode:'added',taxRateBps:1300});
  const exemptionText='El monto se cotiza exonerado del IVA, sujeto a que la ASADA entregue el formulario y la autorización de exoneración vigente del Ministerio de Hacienda, aplicable a este servicio antes de la facturación. Si no presenta el respaldo necesario, se adicionará el 13 % de IVA correspondiente.';
- const paymentBasis='Los montos de cada pago corresponden al escenario cotizado exonerado; si no aplica la exoneración, se recalcularán sobre el total con IVA.';
- const economicReserve=18+(exempt?height(exemptionText,9.5)+height(paymentBasis,9.3)+21:10)+27+9+paymentHeight+bankHeight+49;
+ const paymentBasis='Los pagos se calculan sobre el monto exonerado; si no aplica la exoneración, se recalcularán con IVA.';
+ const contractTitle='Contrato de cumplimiento del estudio técnico';
+ const contractText='Una vez aprobada la propuesta por la Junta Directiva, STAR WATER elaborará un contrato de prestación de servicios para revisión y firma de ambas partes antes de iniciar los trabajos. El contrato establecerá el alcance acordado, los entregables, el cronograma, la forma de pago, las responsabilidades y el procedimiento para coordinar ajustes y atender observaciones. Así, la ASADA tendrá respaldo escrito para dar seguimiento a los compromisos y verificar el cumplimiento del estudio.';
+ const validityText='Vigencia de la cotización: '+p.validDays+' días calendario desde la emisión. Esta propuesta no constituye un contrato.';
+ const contractHeight=height(contractTitle,10.5,true)+height(contractText,9.35)+height(validityText,9.35)+5;
+ const economicReserve=(exempt?8:18)+(exempt?height(exemptionText,9.5)+height(paymentBasis,9.3)+21:10)+27+9+paymentHeight+bankHeight+contractHeight+28;
  section('05','Propuesta económica',Math.min(economicReserve+6,bottom-32-22));
- const economicRows=[['Precio del estudio técnico integral',money(t.base)],...(p.taxMode==='added'?[['IVA ('+percent(p.taxRateBps)+')',money(t.tax)]]:[])];
+ const economicRows=exempt?[]:[['Precio del estudio técnico integral',money(t.base)],['IVA ('+percent(p.taxRateBps)+')',money(t.tax)]];
  for(const [k,v] of economicRows){ensure(9);font(10,false,ink);doc.text(k,M,y);font(10,true,navy);doc.text(v,W-M,y,{align:'right'});doc.setDrawColor(...line);doc.line(M,y+3,W-M,y+3);y+=10;}
  if(exempt){
   text(exemptionText,{size:9.5,color:muted,space:3});
@@ -101,10 +105,10 @@ export async function makeProposalPDF(p,id,sourceInvitationId=null){
   text(paymentBasis,{size:9.3,color:muted,space:3});
  }else summaryCard('TOTAL COTIZADO CON IVA',money(t.total));
  ensure(32);text('Forma de pago',{size:12,bold:true,color:navy,space:2});
- for(const [i,x] of t.payments.entries()){const stage=STAGES.find(s=>s.id===x.stage),lh=measured(stage.description,9.35,false,AW-8).length*4.33;ensure(16+lh);doc.setFillColor(...pale);doc.roundedRect(M,y-4,AW,10,1.6,1.6,'F');font(9.7,true,navy);doc.text(String(i+1)+'. '+stage.label,M+3,y+2);font(9.5,true,teal);doc.text(percent(x.percentBps)+'  ·  '+money(x.cents),W-M-3,y+2,{align:'right'});y+=10;text(stage.description,{size:9.35,color:muted,indent:3,width:AW-6,space:3});}
+ for(const [i,x] of t.payments.entries()){const stage=STAGES.find(s=>s.id===x.stage),lh=measured(stage.description,9.35,false,AW-8).length*4.33;ensure(13+lh);doc.setFillColor(...pale);doc.roundedRect(M,y-4,AW,9,1.6,1.6,'F');font(9.7,true,navy);doc.text(String(i+1)+'. '+stage.label,M+3,y+2);font(9.5,true,teal);doc.text(percent(x.percentBps)+'  ·  '+money(x.cents),W-M-3,y+2,{align:'right'});y+=9;text(stage.description,{size:9.35,color:muted,indent:3,width:AW-6,space:2});}
  if(p.bankDetails){block('Datos bancarios para pago',p.bankDetails,{compact:true});}
- ensure(51);text('Vigencia y formalización',{size:10.5,bold:true,color:navy,space:1});text('Vigencia: '+p.validDays+' días calendario desde la emisión. Esta cotización es una propuesta inicial, no un contrato. Las condiciones finales se formalizarán mediante el contrato correspondiente.',{size:9.35,space:2,color:muted});
- ensure(30);y+=3;font(10,false,ink);doc.text('Atentamente,',M,y);y+=15;doc.setDrawColor(...navy);doc.setLineWidth(.45);doc.line(M,y,M+100,y);y+=6;font(11,true,navy);doc.text(SIGNER,M,y);y+=5;font(9.6,false,muted);doc.text(SIGNER_ROLE,M,y);
+ ensure(contractHeight+28);text(contractTitle,{size:10.5,bold:true,color:navy,space:1});text(contractText,{size:9.35,space:2,color:ink});text(validityText,{size:9.35,space:1,color:muted});
+ ensure(27);y+=3;font(10,false,ink);doc.text('Atentamente,',M,y);y+=12;doc.setDrawColor(...navy);doc.setLineWidth(.45);doc.line(M,y,M+100,y);y+=6;font(11,true,navy);doc.text(SIGNER,M,y);y+=5;font(9.6,false,muted);doc.text(SIGNER_ROLE,M,y);
  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(...line);doc.setLineWidth(.3);doc.line(M,H-15,W-M,H-15);font(7.8,false,muted);doc.text('STAR WATER Ingeniería S.A. · Cédula jurídica 3 101 797664 · info@starwater.cr · Tel. 7300-6172',M,H-10);font(8,true,teal);doc.text(String(i).padStart(2,'0')+' / '+String(pages).padStart(2,'0'),W-M,H-10,{align:'right'});}
  return doc.output('blob');
 }

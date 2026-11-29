@@ -24,7 +24,7 @@
  async function ensureProposalUI(){
   if(!who?.admin)throw Error('Esta opción corresponde a Star Water.');
   if(proposalUI)return proposalUI;
-  if(!proposalLoading)proposalLoading=import('./study-proposal-ui.js?v=6').then(m=>proposalUI=m.initStudyProposals({api,getInvitations:()=>invitationRows,selectedAsada:()=>who.asadas.find(a=>a.id===asada)})).catch(e=>{proposalLoading=null;throw e;});
+  if(!proposalLoading)proposalLoading=import('./study-proposal-ui.js?v=7').then(m=>proposalUI=m.initStudyProposals({api,getInvitations:()=>invitationRows,selectedAsada:()=>who.asadas.find(a=>a.id===asada)})).catch(e=>{proposalLoading=null;throw e;});
   return proposalLoading;
  }
  $('invitations').addEventListener('click',async e=>{const b=e.target.closest('[data-sp-invitation]');if(!b||!who?.admin)return;e.preventDefault();const previous=b.textContent;b.disabled=true;b.textContent='Abriendo propuesta…';let message=b.parentElement.querySelector('.sp-invite-feedback');if(!message){message=document.createElement('span');message.className='sp-invite-feedback';message.setAttribute('role','status');b.parentElement.append(message);}message.textContent='Cargando el cotizador…';try{const ui=await ensureProposalUI();ui.fromInvitation(b.dataset.spInvitation);message.textContent='';}catch(e){message.textContent='No pudimos abrir el cotizador. Actualice la página e intente nuevamente.';status(message.textContent);}finally{b.disabled=false;b.textContent=previous;}});
