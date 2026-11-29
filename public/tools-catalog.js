@@ -14,6 +14,7 @@ export const TOOLS=[
 {id:'bodega',name:'Proveeduría',desc:'Controle materiales, existencias y proveedores.',href:'bodega.html',icon:'box',areas:['agua'],module:'bodega'},
 {id:'orders',name:'Órdenes de trabajo',desc:'Asigne reparaciones y dé seguimiento a cada labor.',href:'panel-gestion.html',view:'orders',icon:'check',areas:['agua'],module:'panel'},
 {id:'outages',name:'Interrupciones del servicio',desc:'Registre sectores afectados y restablecimiento.',href:'panel-gestion.html',view:'outages',icon:'clock',areas:['agua'],module:'panel'},
+{id:'diagnostico',name:'Diagnóstico de la ASADA',desc:'Punto de partida: evalúe la Junta Directiva o Administración y defina prioridades de mejora.',href:'diagnostico.html',icon:'target',areas:['junta'],module:'diagnostico'},
 {id:'proyectos',name:'Portafolio de proyectos',desc:'Prepare perfiles con estudios, presupuesto, avances y respaldos para la Junta o financiadores.',href:'panel-gestion.html',view:'projects',icon:'target',areas:['junta'],module:'panel'},
 {id:'monthly',name:'Informe mensual para la Junta',desc:'Reúna finanzas, trabajos, servicio y calidad en un PDF.',href:'panel-gestion.html',view:'monthly',icon:'file',areas:['junta'],module:'panel'},
 {id:'minae',name:'Mapa de fuentes · MINAE',desc:'Consulte información geográfica del agua.',href:'https://mapas.da.go.cr/mapnew.php',icon:'map',areas:['agua'],external:true,module:'agua'},
@@ -21,7 +22,7 @@ export const TOOLS=[
 {id:'disponibilidades',name:'Disponibilidades de agua',desc:'Registre solicitudes, prepare oficios y conserve los respaldos.',href:'disponibilidades.html',icon:'file',areas:['cobros'],module:'abonados'},
 {id:'morosidad',name:'Seguimiento de morosidad',desc:'Organice gestiones de cobro y compromisos.',href:'morosidad.html',icon:'clock',areas:['cobros'],module:'morosidad'},
 {id:'pagos',name:'Acuerdos de pago',desc:'Revise los compromisos de pago para la Junta Directiva.',href:'panel-gestion.html',view:'payments',icon:'wallet',areas:['junta'],module:'panel'},
-{id:'diagnostico',name:'Diagnóstico de la ASADA',desc:'Identifique fortalezas y prioridades de mejora.',href:'diagnostico.html',icon:'target',areas:['junta'],module:'diagnostico'},
+
 {id:'acuerdos',name:'Acuerdos de Junta Directiva',desc:'Busque acuerdos y dé seguimiento a sus plazos.',href:'panel-gestion.html',view:'board',icon:'check',areas:['junta'],module:'panel'},
 {id:'plan-junta',name:'Plan de trabajo de la Junta Directiva',desc:'Revise las acciones, responsables y fechas de la Junta.',href:'panel-gestion.html',view:'workplan',icon:'calendar',areas:['junta'],module:'panel'},
 {id:'planes',name:'Planes y seguimiento',desc:'Organice acciones, responsables y plazos.',href:'planes.html',icon:'calendar',areas:['junta'],module:'planes'},

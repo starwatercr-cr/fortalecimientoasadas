@@ -13,7 +13,8 @@ export const TOOLS=[
 {id:'minae',name:'Mapa de fuentes · MINAE',desc:'Consulte información geográfica del agua.',href:'https://mapas.da.go.cr/mapnew.php',icon:'map',areas:['agua'],external:true,module:'agua'},
 {id:'morosidad',name:'Seguimiento de morosidad',desc:'Organice gestiones de cobro y compromisos.',href:'morosidad.html',icon:'clock',areas:['cobros'],module:'morosidad'},
 {id:'pagos',name:'Acuerdos de pago',desc:'Revise los compromisos de pago para la Junta Directiva.',href:'panel-gestion.html',view:'payments',icon:'wallet',areas:['cobros'],module:'panel'},
-{id:'diagnostico',name:'Diagnóstico de la ASADA',desc:'Identifique fortalezas y prioridades de mejora.',href:'diagnostico.html',icon:'target',areas:['junta'],module:'diagnostico'},
+
+{id:'diagnostico',name:'Diagnóstico de la ASADA',desc:'Punto de partida: evalúe la Junta Directiva o Administración y defina prioridades de mejora.',href:'diagnostico.html',icon:'target',areas:['junta'],module:'diagnostico'},
 {id:'acuerdos',name:'Acuerdos de Junta Directiva',desc:'Busque acuerdos y dé seguimiento a sus plazos.',href:'panel-gestion.html',view:'board',icon:'check',areas:['junta'],module:'panel'},
 {id:'plan-junta',name:'Plan de trabajo de la Junta Directiva',desc:'Revise las acciones, responsables y fechas de la Junta.',href:'panel-gestion.html',view:'workplan',icon:'calendar',areas:['junta'],module:'panel'},
 {id:'planes',name:'Planes y seguimiento',desc:'Organice acciones, responsables y plazos.',href:'planes.html',icon:'calendar',areas:['junta'],module:'planes'},
