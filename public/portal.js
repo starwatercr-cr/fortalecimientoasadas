@@ -1,5 +1,7 @@
 (() => {
  const $=id=>document.getElementById(id),message=$('portal-message');
+ // All authenticated tools use the same header navigation; the module ignores public routes.
+ if(!document.getElementById('portal-login-form')&&!document.getElementById('trial-register-form'))import('/workspace-navigation.js?v=1').catch(()=>{});
  const returnAreas={finanzas:'Finanzas',agua:'Agua y operación',cobros:'Abonados y cobros',junta:'Junta Directiva y planificación',consulta:'Organización y consultas'};
  const returnArea=new URLSearchParams(location.search).get('volverArea');
  if(Object.hasOwn(returnAreas,returnArea)){
