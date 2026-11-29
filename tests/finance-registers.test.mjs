@@ -30,3 +30,19 @@ test('caja chica: intervalos inclusivos por comprobante o fecha efectiva de rein
  assert.equal(f.filterRows('petty',rows,{...f0,to:'',dateBasis:'reimbursement'}).length,2);
  assert.equal(f.filterRows('petty',rows,{...f0,from:'2026-03-01',to:'2026-02-01'}).length,0);
 });
+
+test('exportaciones de caja chica: solo registros filtrados, metadatos y valores numéricos',async()=>{
+ const {reportData,createPettyWorkbook}=await import('../public/petty-export.js');
+ const rows=[r({date:'2026-10-02',reference:'0009',concept:'=No ejecutar',amount:25000,reimbursed:false}),r({date:'2026-10-03',reference:'0010',concept:'Refrigerio',amount:1000.25,reimbursed:true,reimbursementDate:'2026-10-05'})];
+ const filters={from:'2026-10-01',to:'2026-10-31',month:'all',status:'pending',query:'',dateBasis:'voucher'};
+ const d=reportData({name:'ASADA de prueba',year:2026,rows:f.filterRows('petty',rows,filters),filters});
+ assert.equal(d.data.length,1);assert.equal(d.data[0][1],'0009');assert.equal(d.data[0][5],25000);assert.deepEqual(d.totals,{pending:25000,reimbursed:0,total:25000});
+ assert(d.criteria.some(([k,v])=>k==='Desde'&&v==='01/10/2026'));
+ const blob=createPettyWorkbook(d),bytes=new Uint8Array(await blob.arrayBuffer()),xml=new TextDecoder().decode(bytes);
+ assert.equal(blob.type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);
+ assert.match(xml,/<c r="F2" s="2"><v>25000<\/v><\/c>/);
+ assert.match(xml,/<t xml:space="preserve">=No ejecutar<\/t>/);
+ assert.doesNotMatch(xml,/<f>/);
+ assert.doesNotMatch(xml,/Refrigerio/);
+});
