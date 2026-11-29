@@ -19,7 +19,7 @@ export const TOOLS=[
 {id:'planes',name:'Planes y seguimiento',desc:'Organice acciones, responsables y plazos.',href:'planes.html',icon:'calendar',areas:['junta'],module:'planes'},
 {id:'asamblea',name:'Informes para la Asamblea',desc:'Prepare informes completos y transparentes.',href:'asamblea.html',icon:'file',areas:['junta'],module:'asamblea'},
 {id:'asada',name:'Nuestra ASADA',desc:'Datos generales, identidad y documentos.',href:'nuestra-asada.html',icon:'house',areas:['consulta']},
-{id:'equipo',name:'Nuestro equipo',desc:'Expedientes, puestos y evaluación del personal.',href:'equipo.html',icon:'users',areas:['consulta'],administration:true},
+{id:'equipo',name:'Recurso Humano',desc:'Expedientes, puestos y evaluación del personal.',href:'equipo.html',icon:'users',areas:['consulta'],administration:true},
  {id:'plan-administracion',name:'Plan de trabajo de Administración',desc:'Organice las actividades por semana, quincena o mes.',href:'panel-gestion.html',view:'workplan',planArea:'administracion',icon:'calendar',areas:['consulta'],module:'panel'},
 {id:'biblioteca',name:'Biblioteca para ASADAS',desc:'Busque normativa y referencias por tema.',href:'biblioteca.html',icon:'book',areas:['consulta'],module:'biblioteca'},
 {id:'registro',name:'Registro Nacional',desc:'Acceda a consultas de propiedades.',href:'https://www.rnpdigital.com/shopping/login.jspx',icon:'map',areas:['consulta'],external:true}
