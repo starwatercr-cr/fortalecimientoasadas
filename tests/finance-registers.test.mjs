@@ -19,3 +19,14 @@ test('activos: valor en libros usa la depreciación registrada y filtros no alte
  assert.match(f.print({module:'assets',rows:assets}),/Equipo/);
  assert.doesNotMatch(f.print({module:'assets',rows:[r({name:'<script>',cost:1,depreciation:0})]}),/<script>/);
 });
+
+test('caja chica: intervalos inclusivos por comprobante o fecha efectiva de reintegro',()=>{
+ const rows=[r({date:'2026-01-01',reimbursed:true,reimbursementDate:'2026-02-10',amount:500}),r({date:'2026-02-10',reimbursed:false,amount:200}),r({date:'2026-02-15',reimbursed:true,reimbursementDate:'2026-03-02',amount:300}),r({date:'2026-02-28',reimbursed:true,amount:100})];
+ const f0={query:'',month:'all',status:'all',from:'2026-02-10',to:'2026-02-15',dateBasis:'voucher'};
+ assert.equal(f.filterRows('petty',rows,f0).length,2);
+ assert.equal(f.filterRows('petty',rows,{...f0,status:'pending'}).length,1);
+ assert.equal(f.filterRows('petty',rows,{...f0,status:'reimbursed'}).length,1);
+ assert.equal(f.filterRows('petty',rows,{...f0,dateBasis:'reimbursement'}).length,1);
+ assert.equal(f.filterRows('petty',rows,{...f0,to:'',dateBasis:'reimbursement'}).length,2);
+ assert.equal(f.filterRows('petty',rows,{...f0,from:'2026-03-01',to:'2026-02-01'}).length,0);
+});

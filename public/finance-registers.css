@@ -75,3 +75,10 @@
 #sw-asadas-demo .fr-live-value strong{display:block;font-size:22px;overflow-wrap:anywhere}
 @media(max-width:1050px){#sw-asadas-demo .fr-cash-dashboard,#sw-asadas-demo .fr-asset-dashboard{grid-template-columns:1fr}#sw-asadas-demo .fr-filters{grid-template-columns:1fr 1fr}#sw-asadas-demo .fr-categories{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){#sw-asadas-demo .fr-metrics{grid-template-columns:1fr}#sw-asadas-demo .fr-assets-grid,#sw-asadas-demo .fr-categories{grid-template-columns:1fr}#sw-asadas-demo .fr-filters{grid-template-columns:1fr}#sw-asadas-demo .fr-register,#sw-asadas-demo .fr-category-panel{padding:14px}#sw-asadas-demo .fr-saldo{padding:18px}}
+
+/* Optional exact bounds for petty cash queries; the annual balance stays intact. */
+#sw-asadas-demo .fr-date-range{grid-column:1/-1;display:grid;grid-template-columns:minmax(180px,1.55fr) minmax(130px,1fr) minmax(130px,1fr);gap:12px;align-items:end}
+#sw-asadas-demo .fr-range-note{grid-column:1/-1;color:#526e7c;font-size:12px;margin:0;line-height:1.5}
+#sw-asadas-demo .fr-filter-totals{display:flex;flex-wrap:wrap;gap:10px 24px;padding:10px 12px;margin:0 0 12px;background:#edf5f5;border-radius:8px;color:#456674;font-size:12px}
+#sw-asadas-demo .fr-filter-totals strong{margin-left:6px;color:#135463}
+@media(max-width:650px){#sw-asadas-demo .fr-date-range{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#sw-asadas-demo .fr-date-range label:first-child{grid-column:1/-1}}
