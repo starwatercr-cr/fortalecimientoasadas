@@ -29,3 +29,15 @@
 @media(max-width:720px){.fugas-video-grid{grid-template-columns:1fr}.fugas-video-frame{max-width:320px}}
 
 @media print{.fugas-water-background{display:none}}
+
+/* Compact editorial guide, just before the FAQs. */
+.fugas-guide-strip{background:#eef6f7;border-block:1px solid #d7e6e8;padding:clamp(22px,3vw,38px) 0}
+.fugas-guide-inner{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.fugas-guide-inner>div{min-width:0;max-width:70ch}
+.fugas-guide-inner .eyebrow{font-size:.73rem;margin:0 0 6px}
+.fugas-guide-inner h2{font-size:clamp(1.4rem,2.5vw,2rem);line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+.fugas-guide-inner p:not(.eyebrow){font-size:1rem;color:#45636e;margin:0}
+.fugas-guide-inner .button{flex:none;white-space:normal;text-align:center}
+.fugas-page #preguntas-fugas{padding:clamp(36px,4.5vw,60px) 0}
+.fugas-page #preguntas-fugas .seo-faq{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+@media(max-width:760px){.fugas-guide-inner{align-items:flex-start;flex-direction:column;gap:16px}.fugas-guide-inner .button{width:100%}.fugas-page #preguntas-fugas .seo-faq{grid-template-columns:1fr}}
