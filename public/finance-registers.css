@@ -1,0 +1,77 @@
+#sw-asadas-demo .fr-page{display:grid;gap:18px}
+#sw-asadas-demo .fr-heading,.fr-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#sw-asadas-demo .fr-heading h2{font-size:clamp(22px,2.1vw,29px);font-weight:700;margin:4px 0;color:#143945;letter-spacing:-.025em}
+#sw-asadas-demo .fr-heading p,.fr-section-head p,.fr-category-panel p{color:#577480;font-size:14px;line-height:1.5}
+#sw-asadas-demo .fr-kicker{color:#0a7180;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#sw-asadas-demo .fr-actions .sw-btn{font-size:13px;padding:9px 12px}
+#sw-asadas-demo .fr-cash-dashboard,#sw-asadas-demo .fr-asset-dashboard{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr);gap:14px}
+#sw-asadas-demo .fr-saldo{background:#123b48;border-radius:14px;padding:24px;color:#fff;display:flex;flex-direction:column;gap:8px;justify-content:center;min-width:0}
+#sw-asadas-demo .fr-saldo>span{font-size:11px;font-weight:700;letter-spacing:.08em;color:#9ce1d9}
+#sw-asadas-demo .fr-saldo>strong{font-size:clamp(25px,3vw,36px);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-saldo p{color:#d9eeed;font-size:13px}
+#sw-asadas-demo .fr-fund-track{height:9px;background:#285660;overflow:hidden;border-radius:10px;margin-top:8px}
+#sw-asadas-demo .fr-fund-track span{display:block;height:100%;background:#67d2c8}
+#sw-asadas-demo .fr-saldo .fr-alert{color:#ffe0b5;font-weight:600}
+#sw-asadas-demo .fr-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#sw-asadas-demo .fr-metric{background:#fff;border:1px solid #d5e4e9;border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+#sw-asadas-demo .fr-metric span{color:#526e7b;font-size:13px}
+#sw-asadas-demo .fr-metric strong{color:#183c49;font-size:clamp(16px,1.65vw,23px);line-height:1.25;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-metric small{color:#617a86;font-size:12px;line-height:1.45}
+#sw-asadas-demo .fr-metric.warn{border-top:3px solid #bb8b49}
+#sw-asadas-demo .fr-note{font-size:12px;line-height:1.55;color:#587482;margin:0!important}
+#sw-asadas-demo .fr-register,#sw-asadas-demo .fr-category-panel{padding:22px;background:#fff;border:1px solid #d5e4e9;border-radius:14px;min-width:0}
+#sw-asadas-demo .fr-section-head h3,#sw-asadas-demo .fr-category-panel h3{font-size:19px;font-weight:700;color:#173c49;margin:0 0 5px}
+#sw-asadas-demo .fr-filters{display:grid;grid-template-columns:minmax(180px,1.55fr) minmax(110px,1fr) minmax(110px,1fr) auto;gap:12px;align-items:end;padding:14px 0 12px;border-bottom:1px solid #dce8eb;margin-bottom:12px}
+#sw-asadas-demo .fr-filters label{font-size:12px;color:#496a77;font-weight:600;margin:0;min-width:0}
+#sw-asadas-demo .fr-filters input,#sw-asadas-demo .fr-filters select{display:block;width:100%;padding:9px 11px;border:1px solid #cbdde3;border-radius:8px;background:#fff;color:#173c49;margin:5px 0 0;min-width:0}
+#sw-asadas-demo .fr-filters .sw-btn{white-space:nowrap;padding:9px 12px}
+#sw-asadas-demo .fr-count{color:#577480;font-size:12px;margin:0 0 10px!important}
+#sw-asadas-demo .fr-table{width:100%;font-size:13px}
+#sw-asadas-demo .fr-table th{font-size:12px;color:#50717d}
+#sw-asadas-demo .fr-table td{vertical-align:middle}
+#sw-asadas-demo .fr-table td small{display:block;color:#617a86;font-size:11px;margin-top:4px;line-height:1.35}
+#sw-asadas-demo .fr-table strong,#sw-asadas-demo .fr-amount{font-weight:650;color:#143b4a}
+#sw-asadas-demo .fr-amount{white-space:nowrap}
+#sw-asadas-demo .fr-chip{display:inline-flex;border-radius:999px;padding:5px 10px;font-weight:650;font-size:11px;color:#496b78;background:#edf3f6;line-height:1.4}
+#sw-asadas-demo .fr-chip.good{color:#12685c;background:#e4f5ef}
+#sw-asadas-demo .fr-chip.warn{color:#87591f;background:#fff2de}
+#sw-asadas-demo .fr-empty{padding:21px 12px;background:#f6f9fa;border-radius:8px;color:#587482}
+#sw-asadas-demo .fr-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px}
+#sw-asadas-demo .fr-category{background:#f7fafb;border:1px solid #d5e4e9;border-radius:9px;text-align:left;padding:12px;cursor:pointer;min-width:0}
+#sw-asadas-demo .fr-category:hover{border-color:#0b7180;background:#edf7f7}
+#sw-asadas-demo .fr-category>span,#sw-asadas-demo .fr-category>strong{display:block;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-category>span{font-size:13px;color:#173c49;font-weight:600}
+#sw-asadas-demo .fr-category small{font-size:11px;color:#617a86;font-weight:400}
+#sw-asadas-demo .fr-category strong{font-size:15px;margin:5px 0}
+#sw-asadas-demo .fr-category-track,#sw-asadas-demo .fr-asset-track{height:5px;border-radius:5px;background:#e0ecee;overflow:hidden;margin-top:6px}
+#sw-asadas-demo .fr-category-track span,#sw-asadas-demo .fr-asset-track span{height:100%;display:block;background:#0b8c8b}
+#sw-asadas-demo .fr-toggle{display:flex;gap:4px;border:1px solid #d3e3e7;border-radius:9px;padding:3px;background:#f2f7f8}
+#sw-asadas-demo .fr-toggle button{border:0;background:transparent;padding:7px 15px;border-radius:6px;font-size:13px;cursor:pointer}
+#sw-asadas-demo .fr-toggle button[aria-pressed=true]{background:#0b7182;color:#fff;font-weight:600}
+#sw-asadas-demo .fr-assets-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#sw-asadas-demo .fr-asset-card{border:1px solid #d5e4e9;border-radius:12px;padding:17px;min-width:0;display:flex;flex-direction:column;gap:12px;background:#fff}
+#sw-asadas-demo .fr-asset-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+#sw-asadas-demo .fr-asset-head>div{flex:1;min-width:120px}
+#sw-asadas-demo .fr-asset-head h3{margin:4px 0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-asset-icon{width:39px;height:39px;border-radius:9px;background:#e6f2f3;color:#0b7182;display:grid;place-items:center;flex:none}
+#sw-asadas-demo .fr-asset-value{background:#eef6f6;border-radius:9px;padding:13px}
+#sw-asadas-demo .fr-asset-value small,#sw-asadas-demo .fr-asset-value strong{display:block}
+#sw-asadas-demo .fr-asset-value small{color:#526f7d;font-size:11px}
+#sw-asadas-demo .fr-asset-value strong{font-size:23px;line-height:1.25;color:#0c5968;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-asset-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:11px;color:#617a86}
+#sw-asadas-demo .fr-asset-split strong{display:block;font-size:14px;color:#173c49;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-asset-percent,#sw-asadas-demo .fr-asset-location{font-size:12px;color:#5f7985}
+#sw-asadas-demo .fr-asset-details{border-top:1px solid #d9e5e8;padding-top:9px;font-size:13px;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-asset-details summary{font-weight:650;color:#0b7182;cursor:pointer}
+#sw-asadas-demo .fr-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#sw-asadas-demo .fr-detail-grid dt{font-size:11px;color:#617a86}
+#sw-asadas-demo .fr-detail-grid dd{margin:2px 0 0;color:#173c49;overflow-wrap:anywhere}
+#sw-asadas-demo .fr-asset-notes{white-space:pre-wrap;font-size:12px;color:#536f7b}
+#sw-asadas-demo .fr-form-section{border-top:1px solid #d7e5e8;padding-top:13px;margin-top:7px}
+#sw-asadas-demo .fr-form-section h3{font-size:16px;margin:0 0 3px;color:#0b7182;font-weight:700}
+#sw-asadas-demo .fr-form-section p{color:#607b88;font-size:13px}
+#sw-asadas-demo .fr-live-value{padding:13px;background:#e7f3f3;border-radius:8px;align-self:end;color:#0b7182}
+#sw-asadas-demo .fr-live-value strong{display:block;font-size:22px;overflow-wrap:anywhere}
+@media(max-width:1050px){#sw-asadas-demo .fr-cash-dashboard,#sw-asadas-demo .fr-asset-dashboard{grid-template-columns:1fr}#sw-asadas-demo .fr-filters{grid-template-columns:1fr 1fr}#sw-asadas-demo .fr-categories{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#sw-asadas-demo .fr-metrics{grid-template-columns:1fr}#sw-asadas-demo .fr-assets-grid,#sw-asadas-demo .fr-categories{grid-template-columns:1fr}#sw-asadas-demo .fr-filters{grid-template-columns:1fr}#sw-asadas-demo .fr-register,#sw-asadas-demo .fr-category-panel{padding:14px}#sw-asadas-demo .fr-saldo{padding:18px}}
