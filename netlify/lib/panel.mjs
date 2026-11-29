@@ -1,3 +1,4 @@
+import {preserveFieldReport} from './field-orders.mjs';
 import {agreementMatches,agreementProgress,agreementWithProgress} from './agreement-search.mjs';
 import {computeWater} from '../../private/water-model.js';
 import {QUALITY_PARAMS,parameterUnits} from '../../private/water-parameters.js';
@@ -105,7 +106,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
   const doc=(await sb('/rest/v1/asada_documents?asada_id=eq.'+asada.id+'&id=eq.'+input.documentId+'&category=eq.'+encodeURIComponent('Evidencia de trabajo')+'&select=id,type'))?.[0];
   if(!doc||!['image/jpeg','image/png'].includes(doc.type))fail('Adjunte una fotografía JPG o PNG de esta ASADA.',400);
   const now=new Date().toISOString();
-  const payload={...old.payload,state:'Terminada',resolution:note,documentId:doc.id,completedAt:now,completedBy:who.user.id};
+  const payload={...old.payload,state:'Terminada',resolution:note,documentId:doc.id,completedAt:now,completedBy:who.user.id,fieldTokenHash:'',fieldExpiresAt:'',fieldReviewedAt:'',fieldReviewedBy:''};
   const updated=await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+old.id+'&version=eq.'+old.version+'&deleted=eq.false',{method:'PATCH',body:{payload,version:old.version+1,updated_by:who.user.id,updated_at:now},prefer:'return=representation'});
   if(!updated.length)fail('Otra persona actualizó la orden. Pulse Actualizar y vuelva a intentarlo.',409);
   return json({record:updated[0]});
@@ -174,6 +175,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  let old=null;if(input.id){if(!uuid(input.id)||!Number.isInteger(input.version)||input.version<1)fail('El registro no es válido.');old=(await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+input.id+'&deleted=eq.false&select=id,kind,version,payload'))?.[0];if(!old||old.kind!==input.kind)fail('El registro no está disponible.',404);if(old.version!==input.version)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
  if(input.archive&&!old)fail('Seleccione el registro que desea archivar.');
  let payload=input.archive?old.payload:validate(input.kind,input.payload,year,fail);
+ if(!input.archive&&input.kind==='service_order'&&old)payload=preserveFieldReport(payload,old.payload);
  if(!input.archive&&input.kind==='service_outage'&&old)payload={...payload,documentId:old.payload.documentId||'',restoredAt:old.payload.restoredAt||'',restoredBy:old.payload.restoredBy||'',restorationNote:old.payload.restorationNote||''};
  if(!input.archive&&['service_order','service_outage'].includes(input.kind)&&payload.pointId){
   if(!uuid(payload.pointId))fail('Seleccione un punto válido.');

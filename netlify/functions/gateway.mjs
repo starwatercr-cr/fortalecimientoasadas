@@ -1,3 +1,4 @@
+import {fieldOrdersAPI} from '../lib/field-orders.mjs';
 import {casesAPI} from '../lib/subscriber-cases.mjs';
 import {minutesAPI} from '../lib/minutes.mjs';
 import {technicalStudies} from '../lib/technical-studies.mjs';
@@ -112,6 +113,7 @@ async function dispatch(request,authorized=authorizeToken){
   if(request.method!=='GET'&&request.method!=='POST')return json({error:'Método no permitido.'},405);
   if(request.method==='POST'&&request.headers.get('origin')!==url.origin)throw new PublicError(403,'Origen de la solicitud no autorizado.');
   if(api){
+   if(api.startsWith('field-order-'))return await fieldOrdersAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-field-orders-private')});
    if(api.startsWith('cases-'))return await casesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-subscriber-cases-private')});
    if(api.startsWith('minutes-'))return await minutesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-minutes-private')});
    if(api.startsWith('study-'))return await technicalStudies(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,profileStorage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-profile-private')});
