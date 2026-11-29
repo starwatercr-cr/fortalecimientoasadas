@@ -12,7 +12,7 @@ export function validateLetterhead(value,fail){
 import {validateContract} from '../../private/contract-model.js';
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
 const LARGE_MAX=40*1024*1024;
-const largeCategories=['Personería jurídica','Convenio de delegación','Cédula del representante legal','Estudio técnico'];
+const largeCategories=['Personería jurídica','Convenio de delegación','Cédula del representante legal','Estudio técnico','Estado financiero'];
 export function validateProfile(p,fail){
  if(!p||typeof p!=='object'||Array.isArray(p))fail('Revise la ficha de la ASADA.');
  const out={},str=(k,max=160)=>{const v=p[k]??'';if(typeof v!=='string'||v.length>max)fail('Revise el campo '+k+'.');return v.trim();};
@@ -66,6 +66,7 @@ export async function profileAPI(api,request,{sb,authorized,sessionToken,body,uu
   if(api==='profile-upload-init'){
    const {name,category,start=null,end=null,size,type}=input||{};
    if(typeof name!=='string'||!name.trim()||name.length>160||!largeCategories.includes(category)||start&&!validDate(start)||end&&!validDate(end)||start&&end&&end<start||!Number.isInteger(size)||size<1||size>LARGE_MAX||type!=='application/pdf'&&type!=='image/png'&&type!=='image/jpeg')fail('Revise el documento, el tipo y el tamaño máximo de 40 MB.');
+   if(category==='Estado financiero'&&(type!=='application/pdf'||!validDate(start)||Number(start.slice(0,4))<1900||Number(start.slice(0,4))>2200||end))fail('El estado financiero requiere un PDF y una fecha de corte válida.');
    const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[type],path=asada.id+'/'+randomUUID()+'.'+ext;
    const data={path,name:name.trim(),category,start,end,size,type,asada:asada.id,user:who.user.id,expires:Date.now()+15*60*1000};
    const payload=Buffer.from(JSON.stringify(data)).toString('base64url');

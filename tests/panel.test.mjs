@@ -20,3 +20,9 @@ test('Presupuesto: guarda clasificación, rechaza categorías incompatibles y co
  const income=await h.save('movement',{...samples.movement,type:'in',...c,budgetType:'income',group:'Ingresos'});assert.equal(income.status,201);
  const investment=await h.save('movement',{...samples.movement,...c,budgetType:'investment',group:'Inversiones'});assert.equal(investment.status,201);
 });
+test('estado financiero conserva detalle por cuenta y valida los totales del grupo',async()=>{
+ const h=harness();const lines=[{group:'cash',name:'Caja',amount:3},{group:'cash',name:'Bancos',amount:7}];
+ const saved=await (await h.save('statement',{...samples.statement,lines})).json();assert.deepEqual(saved.record.payload.lines,lines);
+ await assert.rejects(h.save('statement',{...samples.statement,lines:[{...lines[0],amount:12}]}),e=>e.status===400);
+ await assert.rejects(h.save('statement',{...samples.statement,lines:[{group:'unknown',name:'Caja',amount:10}]}),e=>e.status===400);
+});

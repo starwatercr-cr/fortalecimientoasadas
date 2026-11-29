@@ -11,6 +11,20 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  let asada=who.asada;
  if(who.admin){if(!uuid(requested))fail('Seleccione una ASADA.');asada=(await sb('/rest/v1/asadas?id=eq.'+encodeURIComponent(requested)+'&active=eq.true&select=id,name'))?.[0];if(!asada)fail('La ASADA no está activa.',403);}
  else if(requested&&requested!==asada.id)fail('No tiene acceso a esta ASADA.',403);
+ if(api==='panel-statement-overview'&&request.method==='GET'){
+  const y=Number(url.searchParams.get('year'));if(!Number.isInteger(y)||y<1900||y>2200)fail('Seleccione un año válido.');
+  const rows=await sb('/rest/v1/panel_records?asada_id=eq.'+asada.id+'&kind=eq.statement&deleted=eq.false&select=id,year,payload,version&order=year.desc&limit=301');
+  const docs=who.external?[]:await sb('/rest/v1/asada_documents?asada_id=eq.'+asada.id+'&category=eq.'+encodeURIComponent('Estado financiero')+'&type=eq.application%2Fpdf&start_date=gte.'+y+'-01-01&start_date=lte.'+y+'-12-31&select=id,name,filename,start_date,size,created_at&order=start_date.desc,created_at.desc&limit=100');
+  return json({statements:rows,documents:docs,canViewDocuments:!who.external,canUpload:!who.external&&(who.admin||['Administración','Junta Directiva'].includes(who.role))});
+ }
+ if(api==='panel-statement-file'&&request.method==='GET'){
+  if(who.external)fail('Los respaldos financieros son de uso interno de la ASADA.',403);
+  const id=url.searchParams.get('id');if(!uuid(id))fail('Documento inválido.');
+  const doc=(await sb('/rest/v1/asada_documents?asada_id=eq.'+asada.id+'&category=eq.'+encodeURIComponent('Estado financiero')+'&id=eq.'+id+'&select=id,path,type,filename'))?.[0];
+  if(!doc||doc.type!=='application/pdf'||typeof doc.path!=='string'||!doc.path.startsWith(asada.id+'/'))fail('Documento no disponible.',404);
+  const signed=await profileStorage('SIGN_DOWNLOAD',doc.path),link=new URL(signed.url);link.searchParams.set('download',doc.filename);
+  return new Response(null,{status:302,headers:{Location:link.toString(),'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer'}});
+ }
  if(api==='panel-quality-list'&&request.method==='GET'){
   const records=[];
   for(let offset=0;offset<5000;offset+=1000){
@@ -273,7 +287,15 @@ function validate(kind,p,y,fail){
  if(kind==='movement'){if(!['in','out'].includes(p.type))fail('Seleccione entrada o salida.');if(num('amount')<=0)fail('El monto debe ser mayor que cero.');return {date:date('date'),type:p.type,amount:num('amount'),part:str('part'),concept:str('concept',500),reference:str('reference',160,false),...classification()};}
  if(kind==='petty'){if(num('amount')<=0)fail('El monto debe ser mayor que cero.');if(typeof p.reimbursed!=='boolean')fail('Revise el reintegro.');return {date:date('date'),amount:num('amount'),concept:str('concept',500),reference:str('reference',160),responsible:str('responsible'),reimbursed:p.reimbursed,...(p.part!==undefined?{part:str('part')}:{}),...classification()};}
  if(kind==='budget')return {part:str('part'),amount:num('amount'),reference:str('reference',500,false),...classification()};
- if(kind==='statement'){const result={};for(const k of ['cash','receivables','fixed','other','liabilities','payables','equity','income','expenses'])result[k]=num(k,k==='equity');if(result.payables>result.liabilities)fail('Las cuentas por pagar no pueden superar el total de pasivos.');return {...result,date:date('date'),note:str('note',1000,false)};}
+ if(kind==='statement'){
+  const result={},groups=['cash','receivables','fixed','other','liabilities','payables','equity','income','expenses'];
+  for(const k of groups)result[k]=num(k,k==='equity');
+  if(result.payables>result.liabilities)fail('Las cuentas por pagar no pueden superar el total de pasivos.');
+  const raw=p.lines??[];if(!Array.isArray(raw)||raw.length>60)fail('Registre hasta 60 cuentas de detalle.');
+  const lines=raw.map(l=>{if(!groups.includes(l?.group)||typeof l.name!=='string'||!l.name.trim()||l.name.length>100||typeof l.amount!=='number'||!Number.isFinite(l.amount)||Math.abs(l.amount)>1e12||l.group!=='equity'&&l.amount<0)fail('Revise las cuentas de detalle del estado financiero.');return {group:l.group,name:l.name.trim(),amount:Math.round(l.amount*100)/100};});
+  for(const k of groups){const rows=lines.filter(l=>l.group===k);if(rows.length&&Math.abs(rows.reduce((a,l)=>a+l.amount,0)-result[k])>.011)fail('La suma de las cuentas de detalle no coincide con el monto de '+k+'.');}
+  return {...result,date:date('date'),note:str('note',1000,false),...(lines.length?{lines}:{})};
+ }
  if(kind==='quality_analysis'){
   if(typeof p.documentId!=='string'||!/^[-0-9a-f]{36}$/i.test(p.documentId))fail('Adjunte un análisis de agua válido.');
   const context=p.context;if(!context||typeof context!=='object'||Array.isArray(context))fail('Revise los datos de la muestra.');

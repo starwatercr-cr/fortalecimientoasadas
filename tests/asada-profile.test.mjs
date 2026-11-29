@@ -22,3 +22,10 @@ test('Estudios grandes usan carga privada firmada y solo se registran tras verif
  await assert.rejects(f.call('profile-upload-complete',{asada:B,receipt:init.receipt}),e=>e.status===403);
  await assert.rejects(f.call('profile-upload-init',{asada:A,name:'Grande',category:'Estudio técnico',size:41*1024*1024,type:'application/pdf'}),e=>e.status===400);
 });
+test('PDF contable puede archivarse independientemente de cifras y con fecha de corte válida',async()=>{
+ const f=fixture('Junta Directiva'),size=1024*1024,data={asada:A,name:'Estado financiero 2026',category:'Estado financiero',start:'2026-12-31',size,type:'application/pdf'};
+ await assert.rejects(f.call('profile-upload-init',{...data,start:null}),e=>e.status===400);
+ await assert.rejects(f.call('profile-upload-init',{...data,type:'image/png'}),e=>e.status===400);
+ const init=await f.call('profile-upload-init',data);f.uploaded(size);
+ const completed=await f.call('profile-upload-complete',{asada:A,receipt:init.receipt});assert.equal(completed.document.category,'Estado financiero');assert.equal(completed.document.start_date,'2026-12-31');
+});
