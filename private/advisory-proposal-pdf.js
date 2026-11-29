@@ -2,18 +2,18 @@ const scripts=new Map();
 function loadScript(url,ready){if(ready())return Promise.resolve();if(!scripts.has(url))scripts.set(url,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ready()?resolve():reject(Error('No se pudo iniciar el generador PDF.'));s.onerror=()=>reject(Error('No se pudo cargar el generador PDF.'));document.head.append(s);}).catch(e=>{scripts.delete(url);throw e;}));return scripts.get(url);}
 export const formatFee=n=>'₡'+n.toLocaleString('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
 export function normalizeAdvisory(value){
- const asadaName=typeof value?.asadaName==='string'?value.asadaName.trim():'',date=typeof value?.date==='string'?value.date:'',duration=Number(value?.duration),fee=Number(value?.fee),dt=new Date(date+'T12:00:00Z');
+ const asadaName=typeof value?.asadaName==='string'?value.asadaName.trim():'',date=typeof value?.date==='string'?value.date:'',duration=Number(value?.duration),fee=Number(value?.fee),platform=value?.kind==='platform',dt=new Date(date+'T12:00:00Z');
  if(!asadaName||asadaName.length>160||/[\u0000-\u001f]/.test(asadaName))throw Error('Indique el nombre completo de la ASADA.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==date)throw Error('Revise la fecha de emisión.');
- if(![3,6,12].includes(duration))throw Error('Seleccione 3, 6 o 12 meses.');
+ if(!(platform?[1,3,6,12]:[3,6,12]).includes(duration))throw Error(platform?'Seleccione 1, 3, 6 o 12 meses.':'Seleccione 3, 6 o 12 meses.');
  if(!Number.isFinite(fee)||fee<=0||fee>1000000000||Math.abs(fee*100-Math.round(fee*100))>0.001)throw Error('Revise el honorario mensual.');
- return {asadaName,date,duration,fee:Math.round(fee*100)/100};
+ return {asadaName,date,duration,fee:Math.round(fee*100)/100,...(platform?{kind:'platform'}:{})};
 }
 const axes=[
  'Estructura y funcionamiento','Identidad y rumbo de la ASADA','Gestión y desarrollo del personal','Rol y responsabilidades de Junta Directiva','Reglamentos y políticas de gestión','Recurso hídrico y planificación técnica','Administración y seguimiento de gestión','Gestión financiera','Protección del recurso hídrico y ambiente','Cumplimiento y mejora de la gestión','Imagen, comunicación y comunidad','Compras, contratación y control de bienes','Control operativo y calidad del agua','Financiamiento y recursos para proyectos','Atención de usuarios, solicitudes y reclamos','Operación y mantenimiento del acueducto','Herramientas digitales para la ASADA'
 ];
 export async function makeAdvisoryPDF(input){
- const p=normalizeAdvisory(input);
+ const p=normalizeAdvisory(input),platform=p.kind==='platform';
  await Promise.all([loadScript('/assets/jspdf.umd.min.js',()=>globalThis.jspdf?.jsPDF),loadScript('/assets/diagnostic-fonts.js',()=>globalThis.AsadaDiagnosticFonts),loadScript('/assets/minutes-fonts.js',()=>globalThis.SWMinutesFonts)]);
  const doc=new globalThis.jspdf.jsPDF({format:'letter',unit:'mm',compress:true});
  for(const [style,key] of [['normal','regular'],['bold','semibold']]){const f='AdvisorySans-'+style+'.ttf';doc.addFileToVFS(f,globalThis.SWMinutesFonts[key]);doc.addFont(f,'AdvisorySans',style);}
@@ -27,7 +27,7 @@ export async function makeAdvisoryPDF(input){
  const leading=(size,family)=>size*(family==='serif'?.46:.43);
  const lines=(text,size,bold=false,w=AW,family='sans')=>{font(size,bold,ink,family);return doc.splitTextToSize(String(text),w);};
  const h=(t,size,bold=false,w=AW,family='sans')=>lines(t,size,bold,w,family).length*leading(size,family);
- function header(){doc.setFillColor(...navy);doc.rect(0,0,W,20,'F');if(logo){try{const prop=doc.getImageProperties(logo),ht=11.5;doc.addImage(logo,'PNG',M,4,ht*prop.width/prop.height,ht);}catch{logo=null;}}if(!logo){font(15,true,white);doc.text('Star Water',M,13);}font(8.1,true,white);doc.text('MBA. Starlen Hidalgo Castro',W-M,9,{align:'right'});font(7.8,false,[218,239,239]);doc.text('Asesoría estratégica para ASADAS',W-M,14,{align:'right'});doc.setFillColor(...teal);doc.rect(0,20,W,1.1,'F');y=31;}
+ function header(){doc.setFillColor(...navy);doc.rect(0,0,W,20,'F');if(logo){try{const prop=doc.getImageProperties(logo),ht=11.5;doc.addImage(logo,'PNG',M,4,ht*prop.width/prop.height,ht);}catch{logo=null;}}if(!logo){font(15,true,white);doc.text('Star Water',M,13);}font(8.1,true,white);doc.text('MBA. Starlen Hidalgo Castro',W-M,9,{align:'right'});font(7.8,false,[218,239,239]);doc.text(platform?'Plataforma de gestión para ASADAS':'Asesoría estratégica para ASADAS',W-M,14,{align:'right'});doc.setFillColor(...teal);doc.rect(0,20,W,1.1,'F');y=31;}
  function page(){doc.addPage();header();}
  function ensure(n){if(y+n>bottom)page();}
  function text(t,{size=10,bold=false,color=ink,space=2,indent=0,width=AW-indent,family='sans',justify=false}={}){
@@ -41,7 +41,7 @@ export async function makeAdvisoryPDF(input){
  }
  function heading(n,title){ensure(h(title,17,true)+24);font(9,true,teal);doc.text(n,M,y);y+=6;text(title,{size:17,bold:true,space:2,color:navy});doc.setDrawColor(...line);doc.line(M,y-1,W-M,y-1);y+=4;}
  function block(title,body){ensure(h(title,11,true)+h(body,10.3,false,AW,'serif')+5);text(title,{size:11,bold:true,color:navy,space:1.5});text(body,{size:10.3,family:'serif',justify:true,space:3});}
- function recipient(){const w=AW-10,label='PARA CONSIDERACIÓN DE LA JUNTA DIRECTIVA',meta='Fecha de emisión: '+p.date.split('-').reverse().join('/')+'  ·  Modalidad recomendada: '+p.duration+' meses';
+ function recipient(){const w=AW-10,label='PARA CONSIDERACIÓN DE LA JUNTA DIRECTIVA',meta='Fecha de emisión: '+p.date.split('-').reverse().join('/')+'  ·  '+(platform?'Plazo propuesto: ':'Modalidad recomendada: ')+p.duration+(p.duration===1?' mes':' meses');
   const hh=h(label,8.5,true,w)+h(p.asadaName,17,true,w)+h(meta,9.5,false,w)+13;ensure(hh+5);
   const top=y-4;doc.setFillColor(...pale);doc.rect(M,top,AW,hh,'F');doc.setFillColor(...teal);doc.rect(M,top,1.1,hh,'F');
   y+=1;text(label,{size:8.5,bold:true,color:teal,indent:5,width:w,space:2});text(p.asadaName,{size:17,bold:true,color:navy,indent:5,width:w,space:2.3});text(meta,{size:9.5,color:muted,indent:5,width:w,space:0});
@@ -49,6 +49,35 @@ export async function makeAdvisoryPDF(input){
  }
  function strip(label,value,detail){const w=AW-12,ht=h(label,8.7,true,w)+h(value,17,true,w,'currency')+h(detail,9.5,false,w)+12;ensure(ht+5);const top=y-4;doc.setFillColor(...pale);doc.roundedRect(M,top,AW,ht,2,2,'F');text(label,{size:8.7,bold:true,color:teal,indent:6,width:w,space:2});text(value,{size:17,bold:true,color:navy,indent:6,width:w,space:2,family:'currency'});text(detail,{size:9.5,color:muted,indent:6,width:w,space:0});y=top+ht+6;}
  header();
+ if(platform){
+  text('PROPUESTA COMERCIAL · ACCESO A LA PLATAFORMA',{size:9,bold:true,color:teal,space:5});
+  text('Una ASADA organizada, una gestión que trasciende',{size:23,bold:true,color:navy,space:3});
+  text('Alquiler de la plataforma de gestión integral Star Water',{size:12.5,color:muted,space:5});
+  recipient();
+  block('El propósito de esta propuesta','Una ASADA no solo distribuye agua: administra recursos de la comunidad, atiende abonados, mantiene infraestructura y ejecuta acuerdos. Cuando la información está dispersa en hojas de cálculo, cuadernos, correos y carpetas individuales, resulta difícil conocer qué está pendiente, cuánto dinero queda disponible o por qué se tomó una decisión. Star Water propone un espacio de trabajo que permita ordenar esa gestión y conservar la memoria institucional.');
+  block('Una sola plataforma, una gestión compartida','La Junta Directiva, la Administración y el personal autorizado pueden trabajar con información organizada según sus funciones. Cada responsable registra lo que le corresponde; la Administración da seguimiento y la Junta dispone de reportes y respaldos para decidir. El objetivo es reducir la dependencia de una sola persona y facilitar la continuidad cuando cambian las juntas o el personal.');
+  block('No se trata de digitalizar por digitalizar','La plataforma aporta valor cuando la ASADA establece hábitos de registro, revisión y seguimiento. Permite convertir una necesidad en una tarea, un acuerdo en una acción y un gasto en información para decidir. No sustituye el criterio profesional ni las responsabilidades de quienes administran el acueducto.');
+  page();heading('01','Herramientas al servicio de la ASADA');
+  block('Finanzas que se pueden comprender','Organice el presupuesto anual, lo ejecutado y lo disponible. Registre caja chica, activos y flujo de efectivo; consulte estados financieros y contabilidad regulatoria según los accesos habilitados. Compare datos antes de adquirir un activo o comprometer recursos. El contador conserva la responsabilidad profesional de validar la información.');
+  block('Agua y labores operativas','Registre aforos, balance hídrico, resultados de calidad, bitácoras, órdenes de trabajo e interrupciones. Identifique labores pendientes, sectores afectados y materiales utilizados. Esto permite documentar la operación y servir de apoyo a la planificación del mantenimiento.');
+  block('Proveeduría y control de bienes','Mantenga registros de materiales, existencias, proveedores y activos. Prepare términos de referencia y respaldos de compra para ordenar lo que se necesita, lo que se autoriza y lo que se recibe.');
+  block('Abonados y atención a la comunidad','Organice solicitudes, reclamos, disponibilidades de agua, gestiones de morosidad y acuerdos de pago, conservando antecedentes y seguimiento. No se incluye facturación automática de agua en esta propuesta.');
+  block('Junta Directiva, proyectos y transparencia','Dé seguimiento a acuerdos y planes de trabajo. Convierta recomendaciones del estudio técnico en perfiles de proyectos con costos, etapas y respaldos. Prepare informes mensuales y para asamblea a partir de la información registrada, de modo que las decisiones queden documentadas.');
+  block('Organización y recurso humano','Centralice los datos de la ASADA, expedientes, perfiles de puestos, contratos, evaluaciones, minutas y referencias normativas conforme a los permisos de cada persona. El diagnóstico inicial ayuda a identificar prioridades de mejora desde Administración o Junta Directiva.');
+  page();heading('02','De la información a las decisiones');
+  block('01 · Conocer el punto de partida','Inicie con el diagnóstico de la ASADA. Identifique qué controles están funcionando, qué información está incompleta y cuáles son las prioridades del equipo. No es necesario empezar utilizando todas las herramientas a la vez.');
+  block('02 · Ordenar y asignar responsabilidades','Registre la información disponible, acuerde quién alimenta cada módulo y defina una frecuencia de actualización. Los accesos se asignan según los roles y funciones correspondientes; cada ASADA trabaja en su propio espacio.');
+  block('03 · Revisar y tomar decisiones','En las reuniones de Administración y Junta Directiva, consulte los registros, informes y prioridades. Por ejemplo, antes de comprar una bomba, revise el presupuesto disponible, el inventario, el proyecto asociado y el acuerdo que corresponde. Después registre el avance y verifique el resultado.');
+  block('04 · Mantener una memoria institucional','Conserve respaldos y registros actualizados. Los datos ingresados, los documentos y las tareas permiten consultar antecedentes cuando cambian las personas responsables; los informes que las herramientas permiten generar pueden descargarse para revisión y archivo.');
+  block('Puesta en marcha y alcance','La habilitación del espacio y la asignación de accesos se coordinarán con Star Water. La ASADA designará a la persona responsable, aportará información y mantendrá los registros al día. Las condiciones de orientación inicial, atención técnica, usuarios, almacenamiento y continuidad se acordarán por escrito antes de habilitar el servicio.');
+  page();heading('03','Inversión y condiciones de uso');
+  strip('ALQUILER MENSUAL DE LA PLATAFORMA',formatFee(p.fee),'Plazo propuesto: '+p.duration+(p.duration===1?' mes':' meses')+' · Acceso a las herramientas de gestión habilitadas para la ASADA.');
+  text('Monto sujeto a la exoneración vigente y aplicable de la ASADA, para lo cual debe presentar el respaldo correspondiente. Si no aplica la exoneración, se adicionará el 13 % de IVA.',{size:9.5,family:'serif',justify:true,color:muted,space:4});
+  block('Qué comprende el alquiler','El uso de la plataforma web Star Water durante el período acordado, con las herramientas habilitadas y los accesos definidos para la organización. No implica adquirir la propiedad del software. Se requiere conexión a internet y dispositivos compatibles.');
+  block('Servicios no incluidos','La mensualidad no comprende la administración directa de la ASADA, asesoría presencial o virtual permanente, estudios técnicos, auditorías, contabilidad profesional, migración masiva de datos ni trabajos de campo. Estos servicios se acuerdan y cotizan por separado si se requieren.');
+  block('Formalización de la propuesta','Esta cotización se presenta para consideración de la Junta Directiva. Si es aprobada, Star Water y la ASADA definirán mediante un acuerdo de prestación de servicios las condiciones de acceso, vigencia, pagos, uso de datos, asistencia, renovación y finalización. La ASADA conserva la responsabilidad de sus decisiones y de la veracidad de los registros.');
+  ensure(55);y+=3;text('Atentamente,',{size:10,space:0});y+=36;doc.setDrawColor(...navy);doc.line(M,y,M+120,y);y+=5;text('MBA. Starlen Hidalgo Castro',{size:11,bold:true,color:navy,space:0});text('Representante legal · Star Water',{size:10,color:muted,space:0});
+ }else{
  text('PROPUESTA DE ACOMPAÑAMIENTO PROFESIONAL',{size:9,bold:true,color:teal,space:5});
  text('Asesoría estratégica para su ASADA',{size:23,bold:true,color:navy,space:3});
  text('Una visita presencial mensual y seguimiento virtual diario',{size:13,color:muted,space:5});
@@ -89,6 +118,8 @@ export async function makeAdvisoryPDF(input){
  text('Monto exonerado sujeto a que la ASADA cuente con el respaldo de exoneración vigente y aplicable. Si no aplica, se adicionará el 13 % de IVA.',{size:9.4,family:'serif',justify:true,color:muted,space:2});
  block('Alcance y formalización','La Administración mantiene los cobros, pagos, compras, trámites y coordinación del personal; la Junta conserva sus decisiones. Starlen acompaña, analiza y recomienda. Los servicios especializados se cotizan por separado. Si la Junta aprueba la propuesta, acordaremos las condiciones, horario y alcance por escrito antes de iniciar.');
  ensure(43);y+=2;font(10,false,ink);doc.text('Atentamente,',M,y);y+=28;doc.setDrawColor(...navy);doc.line(M,y,M+110,y);y+=5;text('MBA. Starlen Hidalgo Castro',{size:11,bold:true,color:navy,space:0});text('Star Water',{size:10,color:muted,space:0});
+ }
+ doc.setProperties({title:platform?'Propuesta de alquiler de plataforma - '+p.asadaName:'Propuesta de asesoría - '+p.asadaName,author:'Star Water'});
  for(let i=1,n=doc.getNumberOfPages();i<=n;i++){doc.setPage(i);doc.setDrawColor(...line);doc.line(M,H-14,W-M,H-14);font(8,false,muted);doc.text('Star Water · info@starwater.cr · Tel. 7300-6172',M,H-9);font(8,true,teal);doc.text(String(i).padStart(2,'0')+' / '+String(n).padStart(2,'0'),W-M,H-9,{align:'right'});}
  return doc.output('blob');
 }

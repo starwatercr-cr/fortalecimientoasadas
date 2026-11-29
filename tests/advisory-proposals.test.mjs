@@ -23,7 +23,7 @@ test('save stores exact document, retries do not duplicate, edit and delete are 
  const stored=[],calls=[];
  const sb=async(route,opts)=>{
   calls.push({route,opts});const target=new URL('https://example.test'+route),q=target.searchParams,which=q.get('id')?.slice(3),revision=q.get('revision')?.slice(3);
-  const found=stored.filter(r=>(!which||r.id===which)&&(!revision||r.revision===Number(revision)));
+  const kind=q.get('payload->>kind');if(opts?.method!=='POST')assert(['eq.platform','is.null'].includes(kind));const found=stored.filter(r=>(!which||r.id===which)&&(!revision||r.revision===Number(revision))&&(kind==='eq.platform'?r.payload.kind==='platform':r.payload.kind==null));
   if(opts?.method==='POST'){const r={...opts.body,created_at:'2026-11-29T12:00:00Z'};stored.push(r);return [r];}
   if(opts?.method==='PATCH'){assert(which&&revision);found.forEach(r=>Object.assign(r,opts.body));return found;}
   if(opts?.method==='DELETE'){assert(which&&revision);found.forEach(r=>stored.splice(stored.indexOf(r),1));return found;}
@@ -35,6 +35,19 @@ test('save stores exact document, retries do not duplicate, edit and delete are 
  assert.equal((await call('save',save,admin)).status,200);assert.equal(stored.length,1);
  assert.equal(stored[0].revision,1);assert.equal(stored[0].payload.fee,150000);
  const list=await (await call('list',undefined,admin)).json();assert.equal(list.rows.length,1);assert(!('pdf_base64' in list.rows[0]));
+ const platformSave={id:other,revision:null,proposal:{...proposal,duration:1,fee:80000},pdf:pdf2};
+ assert.equal((await call('save?kind=platform',platformSave,admin)).status,201);
+ assert.equal(stored.length,2);
+ const platformList=await(await call('list?kind=platform',undefined,admin)).json();
+ assert.equal(platformList.rows.length,1);assert.equal(platformList.rows[0].payload.kind,'platform');
+ assert.equal((await(await call('list',undefined,admin)).json()).rows.length,1);
+ await assert.rejects(call('file?id='+other,undefined,admin),e=>e.status===404);
+ await assert.rejects(call('file?id='+id+'&kind=platform',undefined,admin),e=>e.status===404);
+ assert.match((await call('file?id='+other+'&kind=platform',undefined,admin)).headers.get('content-disposition'),/Propuesta_alquiler_plataforma/);
+ await assert.rejects(call('save',{...platformSave,revision:1},admin),e=>e.status===409||e.status===400);
+ await assert.rejects(call('delete',{id:other,revision:1,confirm:true},admin),e=>e.status===409);
+ await assert.rejects(call('delete?kind=platform',{id,revision:1,confirm:true},admin),e=>e.status===409);
+ assert.equal((await call('delete?kind=platform',{id:other,revision:1,confirm:true},admin)).status,200);
  const file=await call('file?id='+id,undefined,admin);assert.equal(file.headers.get('content-type'),'application/pdf');assert.equal(Buffer.from(await file.arrayBuffer()).toString('base64'),pdf);
  const edit={...save,revision:1,proposal:{...proposal,fee:250000},pdf:pdf2};
  const edited=await(await call('save',edit,admin)).json();assert.equal(edited.row.id,id);assert.equal(edited.row.revision,2);assert.equal(stored.length,1);assert.equal(stored[0].pdf_base64,pdf2);
@@ -44,4 +57,16 @@ test('save stores exact document, retries do not duplicate, edit and delete are 
  assert.equal((await call('delete',{id,revision:2,confirm:true},admin)).status,200);assert.equal(stored.length,0);
  await assert.rejects(call('file?id='+id,undefined,admin),e=>e.status===404);
  assert(calls.every(c=>c.route.startsWith('/rest/v1/advisory_proposals?')));
+});
+
+test('platform proposal uses the existing administrator-only route, keeps price editable and preserves advisory defaults',async()=>{
+ const {normalizeAdvisory}=await import('../private/advisory-proposal-pdf.js');
+ assert.equal(normalizeAdvisory({...proposal,kind:'platform',duration:1}).kind,'platform');
+ assert.throws(()=>normalizeAdvisory({...proposal,kind:'platform',fee:0}));
+ assert.throws(()=>normalizeAdvisory({...proposal,duration:1}));
+ assert(!('kind' in normalizeAdvisory(proposal)));
+ const html=readFileSync('private/herramientas.html','utf8'),js=readFileSync('private/tools-page.js','utf8');
+ assert.match(html,/id="sw-admin-platform"[^>]+hidden/);
+ assert.match(html,/href="\/propuestas-asesoria.html\?tipo=plataforma"/);
+ assert.match(js,/platform.hidden=who.admin!==true\|\|who.external===true/);
 });
