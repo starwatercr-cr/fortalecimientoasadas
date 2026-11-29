@@ -24,10 +24,10 @@ function returnTarget(){
    for(const key of ['asada','year','month'])if(params.has(key))q.set(key,params.get(key));
    return {href:'/herramientas.html?'+q.toString(),text:'Volver a prioridades',label:'Volver a Prioridades de la administración'};
  }
- let area=Object.hasOwn(labels,params.get('volverArea'))?params.get('volverArea'):toolAreas[page];
+ let area=Object.hasOwn(labels,params.get('volverArea'))?params.get('volverArea'):params.get('volverArea')==='all'?'':toolAreas[page];
  if(!params.has('volverArea')&&page==='panel-gestion.html')area=params.get('module')==='workplan'&&params.get('planArea')==='administracion'?'consulta':panelAreas[params.get('module')]||'finanzas';
  if(page==='estudio-tecnico.html'&&params.get('vista')==='cotizaciones'&&!params.has('volverArea'))area='';
- return {href:'/herramientas.html'+(area?'?area='+encodeURIComponent(area):''),text:'Volver a herramientas',label:'Volver a herramientas'+(area?' de '+labels[area]:'')};
+ return {href:'/herramientas.html'+(area?'?area='+encodeURIComponent(area):''),text:area?'Volver a '+labels[area]:'Volver a herramientas',label:area?'Volver a '+labels[area]:'Volver a herramientas'};
 }
 function suppress(el){
  if(!el)return;
@@ -49,10 +49,19 @@ function mount(){
    const observer=new MutationObserver(()=>{if(!protectedAdmin.hidden){observer.disconnect();mount();}});
    observer.observe(protectedAdmin,{attributes:true,attributeFilter:['hidden']});return;
  }
- const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=1';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=2';document.head.append(style);
  document.body.classList.add('sw-nav-unified');
  const host=makeHost();host.classList.add('sw-navigation-host');
  const home=page==='herramientas.html',target=returnTarget();
+ // The account page is the only place to edit users; tools retain their role checks.
+ if(!home)for(const a of document.querySelectorAll('a[href]')){
+   const u=new URL(a.href,location.href);
+   if(u.origin!==location.origin)continue;
+   const label=a.textContent.trim().replace(/\s+/g,' ');
+   if((['/accesos','/accesos.html'].includes(u.pathname)&&/^Usuarios y permisos$/i.test(label))||
+      (['/panel-gestion','/panel-gestion.html'].includes(u.pathname)&&/^(?:←\s*)?(?:(?:Volver al|Consultar) )?Panel de gestión$/i.test(label)))suppress(a);
+ }
+ if(!home){for(const brand of host.querySelectorAll('a.brand,a.ab-brand')){const u=new URL(brand.href,location.href);if(u.origin===location.origin&&['/herramientas','/herramientas.html'].includes(u.pathname))brand.href=target.href;}}
  const controls=document.createElement('nav');controls.className='sw-workspace-navigation';controls.setAttribute('aria-label','Navegación de herramientas');
  if(!home){
    const back=document.createElement('a');back.className='sw-workspace-action sw-workspace-back';back.href=target.href;
@@ -80,7 +89,7 @@ function mount(){
  // Retain parent-tool links, but identify them as contextual shortcuts rather than directory back buttons.
  if(page==='abonados.html'){
    const oldHeader=document.querySelector('.ab-header'),parent=oldHeader?.querySelector('a[href="panel-gestion.html"]');
-   if(parent){parent.textContent='Consultar Panel de gestión';parent.className='sw-workspace-parent';document.querySelector('#ab-main')?.prepend(parent);}
+   if(parent)suppress(parent);
    if(oldHeader&&host.closest('.site-header'))suppress(oldHeader);
  }
  if(['anc.html','aforos.html'].includes(page)){
