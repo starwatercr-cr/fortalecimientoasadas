@@ -1,4 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto';
+import {normalizeProposal,proposalReference} from '../../public/study-proposal-model.js';
+const proposals='/rest/v1/technical_study_proposals';
 const table='/rest/v1/technical_study_quote_invitations';
 const mime={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -36,6 +38,35 @@ export async function technicalStudies(api,request,{sb,authorized,sessionToken,b
  const who=await authorized(sessionToken(request));
  if(who.termsPending)fail('Acepte las condiciones de la prueba.',428);
  if(who.external)fail('Esta herramienta corresponde a los perfiles internos de la ASADA.',403);
+ if(api.startsWith('study-proposal-')){
+  if(who.admin!==true)fail('Las propuestas comerciales corresponden únicamente a Star Water.',403);
+  if(api==='study-proposal-list'&&method==='GET'){
+   const offset=Number(u.searchParams.get('offset')||0);if(!Number.isInteger(offset)||offset<0||offset>50000)fail('Revise el listado.');
+   const rows=await sb(proposals+'?select=id,source_invitation_id,previous_id,payload,created_at&order=created_at.desc,id.asc&limit=51&offset='+offset);
+   return json({rows:rows.slice(0,50),hasMore:rows.length>50});
+  }
+  if(api==='study-proposal-save'&&method==='POST'){
+   const input=await body(request,2850000);
+   if(!uuid(input?.id)||input.sourceInvitationId&&!uuid(input.sourceInvitationId)||input.previousId&&!uuid(input.previousId)||input.previousId===input.id)fail('Revise la referencia de la propuesta.');
+   const payload=normalizeProposal(input.proposal,fail);
+   let source=input.sourceInvitationId||null;
+   if(input.previousId){const previous=(await sb(proposals+'?id=eq.'+input.previousId+'&select=id,source_invitation_id'))?.[0];if(!previous)fail('La propuesta anterior no está disponible.',404);source=previous.source_invitation_id||source;}
+   if(source){const invitation=(await sb(table+'?id=eq.'+source+'&submitted_at=not.is.null&select=id'))?.[0];if(!invitation)fail('La solicitud recibida no está disponible.',404);}
+   const a=input.pdf;if(typeof a!=='string'||a.length>2796204||a.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(a))fail('No se pudo validar el documento PDF.');
+   const b=Buffer.from(a,'base64');if(b.length>2097152||b.length<100||b.subarray(0,5).toString()!=='%PDF-')fail('El PDF debe ser válido y menor a 2 MB.');
+   const code=proposalReference(input.id,payload.date),rows=await sb(proposals+'?select=id,created_at',{method:'POST',body:{id:input.id,source_invitation_id:source,previous_id:input.previousId||null,payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),created_by:who.user.id},prefer:'return=representation'});
+   if(!rows?.length)fail('No se pudo guardar la propuesta.',500);
+   return json({id:rows[0].id,reference:code},201);
+  }
+  if(api==='study-proposal-file'&&method==='GET'){
+   const id=u.searchParams.get('id');if(!uuid(id))fail('Propuesta inválida.');
+   const row=(await sb(proposals+'?id=eq.'+id+'&select=pdf_base64,pdf_sha256,payload'))?.[0];if(!row)fail('Propuesta no disponible.',404);
+   const bytes=Buffer.from(row.pdf_base64,'base64');if(hash(bytes)!==row.pdf_sha256)fail('El archivo guardado requiere revisión.',409);
+   const filename='Propuesta_'+row.payload.reference+'.pdf';
+   return new Response(bytes,{headers:{'Content-Type':'application/pdf','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(filename),'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}});
+  }
+  fail('Operación no disponible.',404);
+ }
  if(api.startsWith('study-quote-')){
   if(!who.admin)fail('Las solicitudes de cotización corresponden a Star Water.',403);
   if(api==='study-quote-new'&&method==='POST'){

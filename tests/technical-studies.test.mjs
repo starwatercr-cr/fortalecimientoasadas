@@ -41,3 +41,24 @@ test('only an admin issues a random single-use quote link; public submit stores 
  await assert.rejects(submit(),e=>e.status===410);
  assert(calls.filter(x=>x.opts?.method==='PATCH').every(x=>x.route.includes('submitted_at=is.null')&&x.route.includes('expires_at=gt.')));
 });
+
+test('propuestas: cuatro hitos como máximo, sumas exactas y tratamiento explícito de IVA',async()=>{
+ const {defaultProposal,normalizeProposal,proposalTotals}=await import('../public/study-proposal-model.js');
+ const p={...defaultProposal('2026-11-29'),asadaName:'ASADA de prueba',priceCents:587044534};
+ const d=normalizeProposal(p),t=proposalTotals(d);assert.equal(t.total,587044534);assert.equal(t.payments.reduce((s,x)=>s+x.cents,0),t.total);
+ const taxed=proposalTotals(normalizeProposal({...p,taxMode:'added',taxRateBps:1300}));assert.equal(taxed.total,taxed.base+taxed.tax);
+ for(const bad of [{...p,payments:[...p.payments,p.payments[0]]},{...p,payments:p.payments.slice(0,3)},{...p,priceCents:-1},{...p,date:'2026-02-30'}])assert.throws(()=>normalizeProposal(bad));
+ const two=normalizeProposal({...p,payments:[{stage:'initial',percentBps:5000},{stage:'aya',percentBps:5000}]});assert.equal(proposalTotals(two).payments.length,2);
+});
+test('propuestas: solamente Star Water puede guardar, listar y descargar PDF privado; versión anterior no se sobrescribe',async()=>{
+ const {defaultProposal}=await import('../public/study-proposal-model.js');
+ const p={...defaultProposal('2026-11-29'),asadaName:'ASADA de prueba',priceCents:150000000};
+ const pdf=Buffer.from('%PDF-1.7\n'+'a'.repeat(150)+'\n%%EOF').toString('base64'),rows=[];
+ const sb=async(route,opts)=>{if(opts?.method==='POST'){const r={...opts.body,created_at:'2026-11-29T00:00:00Z'};rows.push(r);return [r];}if(route.includes('id=eq.'))return rows.filter(r=>route.includes('id=eq.'+r.id));return rows;};
+ const deny=deps(auth('Administración'),()=>{throw Error('No debe acceder a la base');});
+ for(const api of ['study-proposal-list','study-proposal-file','study-proposal-save'])await assert.rejects(technicalStudies(api,request(api,api.endsWith('save')?{}:undefined),deny),e=>e.status===403);
+ const admin=deps(auth('Star Water'),sb),save=async(id,previousId=null)=>technicalStudies('study-proposal-save',request('study-proposal-save',{id,previousId,proposal:p,pdf}),admin);
+ assert.equal((await save(D)).status,201);assert.equal((await save(P,D)).status,201);assert.equal(rows.length,2);assert.equal(rows[1].previous_id,D);assert.equal(rows[0].pdf_base64,pdf);
+ const file=await technicalStudies('study-proposal-file',request('study-proposal-file?id='+D),admin);assert.equal(file.headers.get('Content-Type'),'application/pdf');assert.equal(Buffer.from(await file.arrayBuffer()).toString('base64'),pdf);
+ await assert.rejects(technicalStudies('study-proposal-save',request('study-proposal-save',{id:B,proposal:p,pdf:'invalid'}),admin),e=>e.status===400);
+});
