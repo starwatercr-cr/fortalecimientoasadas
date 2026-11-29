@@ -27,13 +27,22 @@ test('estado financiero conserva detalle por cuenta y valida los totales del gru
  await assert.rejects(h.save('statement',{...samples.statement,lines:[{group:'unknown',name:'Caja',amount:10}]}),e=>e.status===400);
 });
 
-test('Presupuesto: modificaciones respaldadas de junio y noviembre preservan el original y versiones',async()=>{
+test('Presupuesto: junio reasigna con aprobación y noviembre histórico se conserva sin permitir cambios',async()=>{
  const h=harness(),base={...samples.budget,amount:100000,part:'Materiales',reference:'Acta inicial',service:'Acueducto',budgetType:'expense',group:'Operativos'};
  const r=(await (await h.save('budget',base)).json()).record;
- const j={month:6,date:'2026-06-15',delta:20000,reference:'Acuerdo 10',reason:'Reparaciones'},n={month:11,date:'2026-11-20',delta:-10000,reference:'Acuerdo 25',reason:'Reasignación'};
- const revision={...base,amount:110000,originalAmount:100000,adjustments:[j,n]};
+ await h.save('movement',{...samples.movement,amount:45000,part:'Materiales',service:'Acueducto',budgetType:'expense',group:'Operativos',date:'2026-05-20'});
+ const j={month:6,date:'2026-06-15',delta:-20000,reference:'Acuerdo 10',reason:'Compra no ejecutada',approvalConfirmed:true,redirect:{purpose:'Compra de activo',budgetType:'investment',group:'Inversiones',part:'Macromedidor'}},n={month:11,date:'2026-11-20',delta:-10000,reference:'Acuerdo 25',reason:'Cambio histórico'};
+ const revision={...base,amount:80000,originalAmount:100000,adjustments:[j]};
+ await assert.rejects(h.save('budget',{...revision,adjustments:[j,n]},{id:r.id,version:r.version}));
+ await assert.rejects(h.save('budget',{...revision,adjustments:[{...j,approvalConfirmed:false}]},{id:r.id,version:r.version}));
+ await assert.rejects(h.save('budget',{...revision,amount:40000,adjustments:[{...j,delta:-60000}]},{id:r.id,version:r.version}));
  const saved=(await (await h.save('budget',revision,{id:r.id,version:r.version})).json()).record;
- assert.equal(saved.payload.amount,110000);assert.equal(saved.payload.originalAmount,100000);assert.deepEqual(saved.payload.adjustments,[j,n]);
- for(const payload of [{...revision,originalAmount:110000},{...revision,adjustments:[j]},{...revision,part:'Otro'},{...revision,adjustments:[{...j,date:'2026-07-01'},n]},{...revision,adjustments:[{...j,delta:-110000},n]},{...revision,adjustments:[{...j,reference:''},n]}])await assert.rejects(h.save('budget',payload,{id:saved.id,version:saved.version}));
- await assert.rejects(h.save('budget',{}, {id:saved.id,version:saved.version,archive:true}),e=>e.status===409);
+ assert.equal(saved.payload.amount,80000);assert.equal(saved.payload.originalAmount,100000);assert.deepEqual(saved.payload.adjustments,[j]);
+ // Fixture representing a modification saved in the previous version of the system.
+ h.db.find(x=>x.id===r.id).payload={...revision,amount:70000,adjustments:[j,n]};
+ const historical={...revision,amount:70000,adjustments:[j,n]};
+ const preserved=(await (await h.save('budget',historical,{id:saved.id,version:saved.version})).json()).record;
+ assert.deepEqual(preserved.payload.adjustments,[j,n]);
+ for(const payload of [{...historical,originalAmount:110000},{...historical,adjustments:[j]},{...historical,part:'Otro'},{...historical,adjustments:[{...j,date:'2026-07-01'},n]},{...historical,adjustments:[j,{...n,delta:-20000}]},{...historical,adjustments:[{...j,reference:''},n]}])await assert.rejects(h.save('budget',payload,{id:preserved.id,version:preserved.version}));
+ await assert.rejects(h.save('budget',{}, {id:preserved.id,version:preserved.version,archive:true}),e=>e.status===409);
 });

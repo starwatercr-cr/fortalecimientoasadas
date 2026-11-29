@@ -97,7 +97,7 @@ const endpoint=(name,y=year)=>name+'?asada='+encodeURIComponent(asada)+'&year='+
 const items=kind=>records.filter(x=>x.kind===kind),values=kind=>items(kind).map(x=>x.payload),sum=a=>a.reduce((s,v)=>s+Number(v||0),0);
 const settings=()=>values('settings')[0]||{opening:0,fund:0};
 function tx(){return [...values('movement'),...values('petty').map(x=>({...x,type:'out',part:x.part||'Administración',concept:'Caja chica · '+x.concept}))];}
-function totals(){const t=tx(),income=sum(t.filter(x=>x.type==='in').map(x=>x.amount)),expense=sum(t.filter(x=>x.type==='out').map(x=>x.amount));return {income,expense,closing:settings().opening+income-expense,budget:sum(values('budget').filter(x=>x.budgetType!=='income').map(x=>x.amount))};}
+function totals(){const t=tx(),income=sum(t.filter(x=>x.type==='in').map(x=>x.amount)),expense=sum(t.filter(x=>x.type==='out').map(x=>x.amount));return {income,expense,closing:settings().opening+income-expense,budget:sum(expandedBudgets(values('budget')).filter(x=>x.budgetType!=='income').map(x=>x.amount))};}
 const stat=(label,value,note='')=>'<div class="sw-stat"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></div>';
 const table=(headers,rows)=>'<div class="sw-table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">Aún no hay registros para este período.</td></tr>')+'</tbody></table></div>';
 const btn=(label,kind)=>canEdit?'<button type="button" class="sw-btn primary" data-new="'+kind+'">'+esc(label)+'</button>':'';
@@ -108,10 +108,13 @@ const budgetServices=['Sin clasificar','Acueducto','Alcantarillado','Hidrantes',
 const budgetTypes={income:'Ingresos',expense:'Gastos',investment:'Inversiones'};
 const budgetGroups=type=>type==='income'?['Sin clasificar','Ingresos']:type==='investment'?['Sin clasificar','Inversiones']:['Sin clasificar','Operativos','Administrativos','Financieros'];
 function budgetClass(p,type='expense'){return {service:p.service||'Sin clasificar',budgetType:p.budgetType||type,group:p.group||'Sin clasificar',part:p.part||'Sin partida'};}
+function redirectedBudgets(p){return (p.adjustments||[]).filter(a=>a.month===6&&a.redirect).map(a=>({service:p.service||'Sin clasificar',budgetType:a.redirect.budgetType,group:a.redirect.group,part:a.redirect.part,originalAmount:0,amount:Math.abs(a.delta),adjustments:[{month:6,date:a.date,delta:Math.abs(a.delta)}],reference:a.reference,redirected:true}));}
+function expandedBudgets(budgets){return budgets.flatMap(p=>[p,...redirectedBudgets(p)]);}
+function budgetTemplates(){return items('budget').flatMap(r=>[r,...redirectedBudgets(r.payload).map((p,i)=>({id:r.id+':redistribucion:'+i,payload:p}))]);}
 function budgetMatrix(budgets,transactions,throughMonth=12,service='Todos',type='all'){
  const map=new Map(),matches=p=>(service==='Todos'||p.service===service)&&(type==='all'||p.budgetType===type);
  const get=p=>{const c=budgetClass(p),key=JSON.stringify([c.service,c.budgetType,c.group,c.part]);if(!map.has(key))map.set(key,{...c,key,annual:0,original:0,june:0,november:0,hasBudget:false,monthly:Array(12).fill(0)});return map.get(key);};
- for(const p of budgets){const c=budgetClass(p);if(matches(c)){const r=get(c);const base=Math.round(Number(p.originalAmount??p.amount??0)*100),am=Array.isArray(p.adjustments)?p.adjustments:[],j=am.filter(a=>a.month===6).reduce((n,a)=>n+Math.round(a.delta*100),0),v=am.filter(a=>a.month===11).reduce((n,a)=>n+Math.round(a.delta*100),0);r.original+=base;r.june+=j;r.november+=v;r.annual+=base+(throughMonth>=6?j:0)+(throughMonth>=11?v:0);r.hasBudget=true;}}
+ for(const p of expandedBudgets(budgets)){const c=budgetClass(p);if(matches(c)){const r=get(c);const base=Math.round(Number(p.originalAmount??p.amount??0)*100),am=Array.isArray(p.adjustments)?p.adjustments:[],j=am.filter(a=>a.month===6).reduce((n,a)=>n+Math.round(a.delta*100),0),v=am.filter(a=>a.month===11).reduce((n,a)=>n+Math.round(a.delta*100),0);r.original+=base;r.june+=j;r.november+=v;r.annual+=base+(throughMonth>=6?j:0)+(throughMonth>=11?v:0);r.hasBudget=true;}}
  for(const p of transactions){const month=Number(p.date?.slice(5,7));if(!Number.isInteger(month)||month<1||month>12)continue;const c=budgetClass(p,p.type==='in'?'income':'expense');if(matches(c))get(c).monthly[month-1]+=Math.round(Number(p.amount||0)*100);}
  return [...map.values()].map(r=>{r.annual/=100;r.original/=100;r.june/=100;r.november/=100;r.monthly=r.monthly.map(n=>n/100);r.executed=Math.round(sum(r.monthly.slice(0,throughMonth))*100)/100;r.remaining=Math.round((r.annual-r.executed)*100)/100;r.percent=r.annual>0?r.executed/r.annual*100:NaN;return r;}).sort((a,b)=>['income','expense','investment'].indexOf(a.budgetType)-['income','expense','investment'].indexOf(b.budgetType)||a.service.localeCompare(b.service,'es')||a.group.localeCompare(b.group,'es')||a.part.localeCompare(b.part,'es'));
 }
@@ -124,7 +127,7 @@ function budgetHorizontal(rows,throughMonth){
 function budgetFields(p,type){
  const c=budgetClass(p,type),select=(key,label,options,value)=>'<label>'+label+'<select name="'+key+'">'+options.map(([id,text])=>'<option value="'+esc(id)+'" '+(id===value?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
  const saved=values('budget');
- return (saved.length?'<label class="wide">Usar una partida del presupuesto<select id="sw-budget-template"><option value="">Elegir una partida o completar los campos</option>'+items('budget').map(r=>{const c=budgetClass(r.payload);return '<option value="'+esc(r.id)+'">'+esc(budgetTypes[c.budgetType]+' · '+c.service+' · '+c.group+' · '+c.part)+'</option>';}).join('')+'</select></label>':'')+select('service','Servicio',budgetServices.map(x=>[x,x]),c.service)+select('budgetType','Clasificación',Object.entries(budgetTypes),c.budgetType)+select('group','Grupo',budgetGroups(c.budgetType).map(x=>[x,x]),c.group);
+ return (saved.length?'<label class="wide">Usar una partida del presupuesto<select id="sw-budget-template"><option value="">Elegir una partida o completar los campos</option>'+budgetTemplates().map(r=>{const c=budgetClass(r.payload);return '<option value="'+esc(r.id)+'">'+esc(budgetTypes[c.budgetType]+' · '+c.service+' · '+c.group+' · '+c.part)+'</option>';}).join('')+'</select></label>':'')+select('service','Servicio',budgetServices.map(x=>[x,x]),c.service)+select('budgetType','Clasificación',Object.entries(budgetTypes),c.budgetType)+select('group','Grupo',budgetGroups(c.budgetType).map(x=>[x,x]),c.group);
 }
 function wireBudgetForm(kind){
  if(!['budget','movement','petty'].includes(kind))return;
@@ -134,12 +137,12 @@ function wireBudgetForm(kind){
  const sync=()=>{if(kind==='movement'){if(f.elements.type.value==='in')type.value='income';else if(type.value==='income')type.value='expense';}groups();};
  type.addEventListener('change',()=>{if(kind==='movement')f.elements.type.value=type.value==='income'?'in':'out';groups();});
  if(kind==='movement')f.elements.type.addEventListener('change',sync);
- const template=$('#sw-budget-template');if(template)template.addEventListener('change',()=>{const r=items('budget').find(r=>r.id===template.value);if(!r)return;const c=budgetClass(r.payload);if(kind==='petty'&&c.budgetType==='income'){template.value='';$('#sw-error').textContent='Para caja chica seleccione una partida de gastos o inversiones.';return;}for(const k of ['service','budgetType','part'])f.elements[k].value=c[k];if(kind==='movement')f.elements.type.value=c.budgetType==='income'?'in':'out';groups();group.value=c.group;$('#sw-error').textContent='';});
+ const template=$('#sw-budget-template');if(template)template.addEventListener('change',()=>{const r=budgetTemplates().find(r=>r.id===template.value);if(!r)return;const c=budgetClass(r.payload);if(kind==='petty'&&c.budgetType==='income'){template.value='';$('#sw-error').textContent='Para caja chica seleccione una partida de gastos o inversiones.';return;}for(const k of ['service','budgetType','part'])f.elements[k].value=c[k];if(kind==='movement')f.elements.type.value=c.budgetType==='income'?'in':'out';groups();group.value=c.group;$('#sw-error').textContent='';});
  sync();
 }
 function budgetView(){
  const rows=budgetMatrix(values('budget'),tx(),budgetMonth,budgetService,budgetFilter),all=budgetMatrix(values('budget'),tx(),budgetMonth,budgetService);
- return SWBudgetWorkspace.view({rows,all,records:items('budget'),year,month:budgetMonth,service:budgetService,filter:budgetFilter,services:budgetServices,canEdit,horizontal:budgetHorizontal,edit:r=>Array.isArray(r.payload.adjustments)&&r.payload.adjustments.length?'<button class="sw-btn" type="button" data-edit="'+esc(r.id)+'">Editar respaldo</button>':edit(r)});
+ return SWBudgetWorkspace.view({rows,all,records:items('budget'),reviewRows:budgetMatrix(values('budget'),tx(),6,budgetService),year,month:budgetMonth,service:budgetService,filter:budgetFilter,services:budgetServices,canEdit,horizontal:budgetHorizontal,edit:r=>Array.isArray(r.payload.adjustments)&&r.payload.adjustments.length?'<button class="sw-btn" type="button" data-edit="'+esc(r.id)+'">Editar respaldo</button>':edit(r)});
 }
 function cashMatrix(transactions,opening) {
  const monthly=type=>months.map((_,i)=>sum(transactions.filter(x=>x.type===type&&Number(x.date.slice(5,7))===i+1).map(x=>x.amount)));

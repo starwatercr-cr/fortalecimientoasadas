@@ -175,6 +175,10 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  if(!kinds.includes(input.kind))fail('Seleccione un tipo de registro válido.');
  let old=null;if(input.id){if(!uuid(input.id)||!Number.isInteger(input.version)||input.version<1)fail('El registro no es válido.');old=(await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+input.id+'&deleted=eq.false&select=id,kind,version,payload'))?.[0];if(!old||old.kind!==input.kind)fail('El registro no está disponible.',404);if(old.version!==input.version)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
  if(input.archive&&!old)fail('Seleccione el registro que desea archivar.');
+ if(input.kind==='budget'&&!input.archive){
+  const historic=old?.payload.adjustments?.find(a=>a.month===11),requested=Array.isArray(input.payload?.adjustments)?input.payload.adjustments.find(a=>a?.month===11):null;
+  if(Boolean(historic)!==Boolean(requested)||historic&&['month','date','delta','reference','reason'].some(k=>historic[k]!==requested[k]))fail('Noviembre se conserva solo como historial; registre nuevas modificaciones exclusivamente en junio.',409);
+ }
  if(input.kind==='budget'&&old&&(old.payload.adjustments?.length||input.payload?.adjustments?.length)){
   if(input.archive)fail('La partida tiene modificaciones respaldadas. Conserve el historial y corrija la modificación si corresponde.',409);
   const prev=old.payload,next=input.payload||{};
@@ -182,6 +186,21 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
  }
 
  let payload=input.archive?old.payload:validate(input.kind,input.kind==='project'&&old?{...input.payload,...(input.payload?.method===undefined&&old.payload.method?{method:old.payload.method}:{}),...(input.payload?.budgetPlan===undefined&&old.payload.budgetPlan?{budgetPlan:{...old.payload.budgetPlan,estimate:globalThis.SWProjectModel.totals(old.payload.budgetPlan).detailed?old.payload.budgetPlan.estimate:input.payload?.budget}}:{})}:input.payload,year,fail);
+ if(!input.archive&&input.kind==='budget'){
+  const transfer=payload.adjustments?.find(a=>a.month===6&&a.redirect);
+  if(transfer){
+   if(!old)fail('Registre primero la partida original aprobada para reasignar recursos.');
+   const key=p=>JSON.stringify([p.service||'Sin clasificar',p.budgetType||(p.type==='in'?'income':'expense'),p.group||'Sin clasificar',p.part||'Administración']);
+   const origin=key(payload);let paid=0,done=false;
+   for(let offset=0;offset<50000;offset+=1000){
+    const rows=await sb('/rest/v1/panel_records?'+scope+'&kind=in.(movement,petty)&deleted=eq.false&select=kind,payload&order=id.asc&limit=1000&offset='+offset);
+    for(const r of rows){const p=r.payload;if(['movement','petty'].includes(r.kind)&&(r.kind==='petty'||p.type==='out')&&p.date>=year+'-01-01'&&p.date<=year+'-06-30'&&key(p)===origin)paid+=Math.round(p.amount*100);}
+    if(rows.length<1000){done=true;break;}
+   }
+   if(!done)fail('No se pudo verificar el saldo de junio. Consulte a Star Water.',413);
+   if(Math.round(Math.abs(transfer.delta)*100)>Math.max(0,Math.round(payload.originalAmount*100)-paid))fail('La reasignación supera el saldo original no ejecutado al 30 de junio. Revise los movimientos de la partida.');
+  }
+ }
  if(!input.archive&&input.kind==='service_order'&&old)payload=preserveFieldReport(payload,old.payload);
  if(!input.archive&&input.kind==='service_outage'&&old)payload={...payload,documentId:old.payload.documentId||'',restoredAt:old.payload.restoredAt||'',restoredBy:old.payload.restoredBy||'',restorationNote:old.payload.restorationNote||''};
  if(!input.archive&&['service_order','service_outage'].includes(input.kind)&&payload.pointId){
@@ -304,14 +323,23 @@ function validate(kind,p,y,fail){
  if(kind==='budget'){
  const base={part:str('part'),amount:num('amount'),reference:str('reference',500,false),...classification()};
  if(p.adjustments===undefined&&p.originalAmount===undefined)return base;
- if(!Array.isArray(p.adjustments)||p.adjustments.length<1||p.adjustments.length>2)fail('Registre una modificación por junio y otra por noviembre, como máximo.');
+ if(!Array.isArray(p.adjustments)||p.adjustments.length<1||p.adjustments.length>2)fail('Registre la modificación de junio; noviembre se conserva solo como historial.');
  const originalAmount=num('originalAmount'),seen=new Set(),adjustments=p.adjustments.map(a=>{
-  if(!a||typeof a!=='object'||![6,11].includes(a.month)||seen.has(a.month))fail('Seleccione una modificación de junio o noviembre sin duplicarla.');seen.add(a.month);
+  if(!a||typeof a!=='object'||![6,11].includes(a.month)||seen.has(a.month))fail('Seleccione una modificación de junio sin duplicarla; noviembre solo se conserva como historial.');seen.add(a.month);
   if(typeof a.delta!=='number'||!Number.isFinite(a.delta)||Math.abs(a.delta)>1e12||Math.round(a.delta*100)===0)fail('Revise el monto de la modificación.');
   const dt=typeof a.date==='string'?new Date(a.date+'T12:00:00Z'):new Date(NaN);
   if(typeof a.date!=='string'||!a.date.startsWith(y+'-'+String(a.month).padStart(2,'0')+'-')||!/^\d{4}-\d{2}-\d{2}$/.test(a.date)||Number.isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==a.date)fail('La fecha debe corresponder al mes de modificación y año de la partida.');
   const text=(key,max)=>{if(typeof a[key]!=='string'||!a[key].trim()||a[key].length>max)fail('Indique el acuerdo o referencia y la justificación de la modificación.');return a[key].trim();};
-  return {month:a.month,date:a.date,delta:Math.round(a.delta*100)/100,reference:text('reference',500),reason:text('reason',1000)};
+  const out={month:a.month,date:a.date,delta:Math.round(a.delta*100)/100,reference:text('reference',500),reason:text('reason',1000)};
+  if(a.month===6){if(a.approvalConfirmed!==true)fail('Confirme que la Junta Directiva aprobó la modificación de junio.');out.approvalConfirmed=true;}
+  if(a.redirect!==undefined){
+   const r=a.redirect;
+   if(a.month!==6||out.delta>=0||base.budgetType==='income'||!r||typeof r!=='object'||!['Proyecto','Labor','Compra de activo','Otra prioridad'].includes(r.purpose)||!['expense','investment'].includes(r.budgetType)||!(r.budgetType==='investment'?r.group==='Inversiones':['Operativos','Administrativos','Financieros'].includes(r.group))||typeof r.part!=='string'||!r.part.trim()||r.part.length>160)fail('Revise el destino de la reasignación de junio.');
+   const part=r.part.trim();
+   if(r.budgetType===(base.budgetType||'expense')&&r.group===(base.group||'Sin clasificar')&&part===base.part)fail('El destino debe ser diferente de la partida de origen.');
+   out.redirect={purpose:r.purpose,budgetType:r.budgetType,group:r.group,part};
+  }
+  return out;
  }).sort((a,b)=>a.month-b.month);
  let cents=Math.round(originalAmount*100);for(const a of adjustments){cents+=Math.round(a.delta*100);if(cents<0||cents>1e14)fail('El presupuesto vigente después de cada modificación debe ser no negativo y no superar el límite.');}
  return {...base,amount:cents/100,originalAmount,adjustments};

@@ -27,3 +27,11 @@ test('Presupuesto: mantiene importe original y aplica junio y noviembre únicame
  const m5=ctx.budgetMatrix([budget],tx,5)[0],m6=ctx.budgetMatrix([budget],tx,6)[0],m11=ctx.budgetMatrix([budget],tx,11)[0];
  assert.equal(m5.annual,100);assert.equal(m5.remaining,10);assert.equal(m6.annual,150);assert.equal(m6.remaining,40);assert.equal(m11.annual,135);assert.equal(m11.remaining,15);assert.equal(m11.original,100);assert.equal(m11.june,50);assert.equal(m11.november,-15);
 });
+
+test('Junio: una reasignación conserva total, reduce origen y crea destino para ejecución',()=>{
+ const originalBudget={...part,amount:75,originalAmount:100,adjustments:[{month:6,date:'2026-06-15',delta:-25,redirect:{purpose:'Compra de activo',budgetType:'investment',group:'Inversiones',part:'Medidor'}}]};
+ const tx=[{...part,type:'out',amount:50,date:'2026-05-20'},{service:'Acueducto',budgetType:'investment',group:'Inversiones',part:'Medidor',type:'out',amount:10,date:'2026-07-01'}];
+ const may=ctx.budgetMatrix([originalBudget],tx,5),july=ctx.budgetMatrix([originalBudget],tx,7);
+ assert.equal(may.reduce((s,r)=>s+r.annual,0),100);assert.equal(july.reduce((s,r)=>s+r.annual,0),100);
+ assert.equal(july.find(r=>r.part==='Sueldos').remaining,25);assert.equal(july.find(r=>r.part==='Medidor').annual,25);assert.equal(july.find(r=>r.part==='Medidor').remaining,15);
+});
