@@ -1,7 +1,7 @@
 /* Shared navigation for authenticated Star Water tools.
    Existing session and module handlers stay in place. */
 const toolAreas={
- 'abonados.html':'cobros','accesos.html':'consulta','aforos.html':'agua','anc.html':'agua',
+ 'abonados.html':'cobros','accesos.html':'','aforos.html':'agua','anc.html':'agua',
  'asamblea.html':'junta','biblioteca.html':'consulta','bodega.html':'agua','calidad.html':'agua',
  'contabilidad.html':'finanzas','decision-center.html':'','diagnostico.html':'junta',
  'disponibilidades.html':'cobros','equipo.html':'consulta','facturacion.html':'cobros',
