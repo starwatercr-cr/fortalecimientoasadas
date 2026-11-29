@@ -659,6 +659,18 @@
   force = true
 
 [[redirects]]
+  from = "/study-proposal-ui.js"
+  to = "/.netlify/functions/gateway?file=study-proposal-ui.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/study-proposal-pdf.js"
+  to = "/.netlify/functions/gateway?file=study-proposal-pdf.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/minutas.html"
   to = "/.netlify/functions/gateway?file=minutas.html"
   status = 200

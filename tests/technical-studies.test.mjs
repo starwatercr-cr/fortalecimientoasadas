@@ -62,3 +62,14 @@ test('propuestas: solamente Star Water puede guardar, listar y descargar PDF pri
  const file=await technicalStudies('study-proposal-file',request('study-proposal-file?id='+D),admin);assert.equal(file.headers.get('Content-Type'),'application/pdf');assert.equal(Buffer.from(await file.arrayBuffer()).toString('base64'),pdf);
  await assert.rejects(technicalStudies('study-proposal-save',request('study-proposal-save',{id:B,proposal:p,pdf:'invalid'}),admin),e=>e.status===400);
 });
+
+test('el cotizador y PDF se sirven por rutas privadas de Netlify y Preparar propuesta tiene controlador directo',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const config=readFileSync('netlify.toml','utf8'),gateway=readFileSync('netlify/functions/gateway.mjs','utf8'),page=readFileSync('private/estudio-tecnico.js','utf8');
+ for(const file of ['study-proposal-ui.js','study-proposal-pdf.js']){
+  assert(config.includes('from = "/'+file+'"\n  to = "/.netlify/functions/gateway?file='+file+'"\n  status = 200\n  force = true'));
+  assert(gateway.includes("'"+file+"'"));
+ }
+ assert.match(page,/await ensureProposalUI\(\);ui\.fromInvitation/);
+ assert.match(page,/No pudimos abrir el cotizador/);
+});

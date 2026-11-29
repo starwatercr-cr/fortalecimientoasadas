@@ -1,5 +1,5 @@
 import {STAGES,defaultProposal,normalizeProposal,proposalTotals,money,percent,displayDate,proposalReference} from '/study-proposal-model.js?v=1';
-import {makeProposalPDF} from './study-proposal-pdf.js?v=1';
+import {makeProposalPDF} from './study-proposal-pdf.js?v=2';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'});
 const downloadLink=id=>'/api/study-proposal-file?id='+encodeURIComponent(id);
@@ -30,10 +30,9 @@ export function initStudyProposals({api,getInvitations,selectedAsada}){
  $('sp-selected').addEventListener('click',()=>{const p=defaultProposal(today());p.asadaName=selectedAsada()?.name||'';populate(p);});
  $('sp-refresh').addEventListener('click',()=>refresh());$('sp-more').addEventListener('click',()=>refresh(false));
  $('sp-cancel').addEventListener('click',()=>{if(!saving){editor.hidden=true;setStatus('');}});
- $('invitations').addEventListener('click',e=>{const b=e.target.closest('[data-sp-invitation]');if(b)fromInvitation(b.dataset.spInvitation);});
  list.addEventListener('click',e=>{const b=e.target.closest('[data-sp-version],[data-sp-template]');if(!b)return;const r=rows.find(x=>x.id===(b.dataset.spVersion||b.dataset.spTemplate));if(!r)return;let p={...r.payload,date:today()};if(b.dataset.spTemplate){p={...defaultProposal(today()),validDays:p.validDays,deliveryMonths:p.deliveryMonths,taxMode:p.taxMode,taxRateBps:p.taxRateBps,payments:p.payments,bankDetails:p.bankDetails,signer:p.signer,signerRole:p.signerRole};populate(p,{caption:'Nueva propuesta desde plantilla'});}else populate(p,{invitation:r.source_invitation_id,prior:r.id,caption:'Nueva versión de '+r.payload.reference});});
  form.addEventListener('input',update);form.addEventListener('change',update);
  form.addEventListener('submit',async e=>{e.preventDefault();if(saving)return;try{const p=normalizeProposal(read());saving=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);setStatus('Generando el documento profesional y guardándolo en la nube…');const id=requestId,blob=await makeProposalPDF(p,id),pdf=await b64(blob);const r=await api('study-proposal-save',{id,sourceInvitationId:source,previousId:previous,proposal:p,pdf});editor.hidden=true;setStatus('Propuesta '+r.reference+' guardada. Descargue el PDF para firmar y enviar.');$('sp-saved-link').href=downloadLink(r.id);$('sp-saved-link').hidden=false;await refresh();$('sp-saved-link').focus();}catch(e){setStatus(e.message||'No se pudo guardar la propuesta.');}finally{saving=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);update();}});
  host.hidden=false;refresh();
- return {refresh};
+ return {refresh,fromInvitation};
 }
