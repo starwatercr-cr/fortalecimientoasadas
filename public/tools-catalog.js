@@ -28,6 +28,7 @@ export const TOOLS=[
 {id:'asada',name:'Nuestra ASADA',desc:'Datos generales, identidad y documentos.',href:'nuestra-asada.html',icon:'house',areas:['consulta']},
 {id:'equipo',name:'Nuestro equipo',desc:'Expedientes, puestos y evaluación del personal.',href:'equipo.html',icon:'users',areas:['consulta'],administration:true},
  {id:'plan-administracion',name:'Plan de trabajo de Administración',desc:'Organice las actividades por semana, quincena o mes.',href:'panel-gestion.html',view:'workplan',planArea:'administracion',icon:'calendar',areas:['consulta'],module:'panel'},
+{id:'minutas',name:'Minutas y registro de visitas',desc:'Conserve notas, acuerdos, participantes y documentos firmados de las reuniones.',href:'minutas.html',icon:'file',areas:['consulta']},
 {id:'biblioteca',name:'Biblioteca para ASADAS',desc:'Busque normativa y referencias por tema.',href:'biblioteca.html',icon:'book',areas:['consulta'],module:'biblioteca'},
 {id:'registro',name:'Registro Nacional',desc:'Acceda a consultas de propiedades.',href:'https://www.rnpdigital.com/shopping/login.jspx',icon:'map',areas:['consulta'],external:true}
 ];

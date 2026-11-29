@@ -657,3 +657,15 @@
   to = "/.netlify/functions/gateway?file=estudio-tecnico.js"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/minutas.html"
+  to = "/.netlify/functions/gateway?file=minutas.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/minutas.js"
+  to = "/.netlify/functions/gateway?file=minutas.js"
+  status = 200
+  force = true
