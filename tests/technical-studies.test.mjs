@@ -87,3 +87,33 @@ test('cotización vinculada conserva la referencia original de la solicitud y un
  assert.equal((await (await run(B,P)).json()).reference,D.slice(0,8).toUpperCase());
  assert.equal(saved[0].payload.signer,'MBA. Starlen Hidalgo Castro');
 });
+
+test('editar reemplaza PDF y datos de la misma cotización; eliminar solo borra el registro confirmado',async()=>{
+ const {defaultProposal}=await import('../public/study-proposal-model.js');
+ const p={...defaultProposal('2026-11-29'),asadaName:'ASADA de prueba',priceCents:150000000};
+ const pdf=Buffer.from('%PDF-1.7\n'+'a'.repeat(150)+'\n%%EOF').toString('base64');
+ const newPDF=Buffer.from('%PDF-1.7\n'+'b'.repeat(150)+'\n%%EOF').toString('base64');
+ const saved=[{id:D,source_invitation_id:B,previous_id:null,payload:p,revision:1,pdf_base64:pdf},{id:P,source_invitation_id:B,previous_id:D,payload:p,revision:1,pdf_base64:pdf}];
+ const sb=async(route,opts)=>{
+  if(route.includes('technical_study_quote_invitations'))return [{id:B}];
+  const id=route.match(/(?:\?|&)id=eq\.([^&]+)/)?.[1],rev=route.match(/(?:\?|&)revision=eq\.(\d+)/)?.[1];
+  const matches=saved.filter(r=>(!id||r.id===id)&&(!rev||r.revision===Number(rev)));
+  if(opts?.method==='PATCH'){assert(id&&rev);matches.forEach(r=>Object.assign(r,opts.body));return matches;}
+  if(opts?.method==='DELETE'){assert(id&&rev);for(const r of matches){saved.splice(saved.indexOf(r),1);saved.forEach(x=>{if(x.previous_id===r.id)x.previous_id=null;});}return matches;}
+  return matches;
+ };
+ const admin=deps(auth('Star Water'),sb);
+ const edit={id:D,sourceInvitationId:B,revision:1,proposal:{...p,priceCents:200000000},pdf:newPDF};
+ const call=(api,input,d=admin)=>technicalStudies('study-proposal-'+api,request('study-proposal-'+api,input),d);
+ const denied=deps(auth('Administración'),()=>{throw Error('No debe consultar la base');});
+ for(const api of ['edit','delete'])await assert.rejects(call(api,{},denied),e=>e.status===403);
+ await assert.rejects(call('edit',{...edit,sourceInvitationId:P}),e=>e.status===400);
+ assert.equal((await call('edit',edit)).status,200);
+ assert.equal(saved.length,2);assert.equal(saved[0].id,D);assert.equal(saved[0].revision,2);assert.equal(saved[0].payload.priceCents,200000000);assert.equal(saved[0].pdf_base64,newPDF);assert.equal(saved[1].pdf_base64,pdf);
+ await assert.rejects(call('edit',edit),e=>e.status===409);
+ await assert.rejects(call('delete',{id:D,revision:1,confirm:true}),e=>e.status===409);
+ await assert.rejects(call('delete',{id:D,revision:2,confirm:false}),e=>e.status===400);
+ assert.equal((await call('delete',{id:D,revision:2,confirm:true})).status,200);
+ assert.equal(saved.length,1);assert.equal(saved[0].id,P);assert.equal(saved[0].previous_id,null);assert.equal(saved[0].source_invitation_id,B);
+ await assert.rejects(technicalStudies('study-proposal-file',request('study-proposal-file?id='+D),admin),e=>e.status===404);
+});

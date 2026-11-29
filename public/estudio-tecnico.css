@@ -90,3 +90,5 @@
 #sp-invitation-status:empty{display:none}
 
 .sp-invite-feedback:not(:empty){font-size:13px;color:#815617;font-weight:600}.sp-invite-feedback:empty{display:none}
+
+.sp-record-actions .sp-delete{color:#a22b35;border-color:#e3b8bc;background:#fff}.sp-record-actions .sp-delete:hover{background:#fff0f0;border-color:#b73c45}

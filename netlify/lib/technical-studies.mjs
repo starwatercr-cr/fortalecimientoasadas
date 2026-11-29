@@ -42,21 +42,44 @@ export async function technicalStudies(api,request,{sb,authorized,sessionToken,b
   if(who.admin!==true)fail('Las propuestas comerciales corresponden únicamente a Star Water.',403);
   if(api==='study-proposal-list'&&method==='GET'){
    const offset=Number(u.searchParams.get('offset')||0);if(!Number.isInteger(offset)||offset<0||offset>50000)fail('Revise el listado.');
-   const rows=await sb(proposals+'?select=id,source_invitation_id,previous_id,payload,created_at&order=created_at.desc,id.asc&limit=51&offset='+offset);
+   const invitation=u.searchParams.get('invitation');if(invitation&&!uuid(invitation))fail('Solicitud inválida.');
+   const rows=await sb(proposals+'?select=id,source_invitation_id,previous_id,payload,created_at,updated_at,revision'+(invitation?'&source_invitation_id=eq.'+invitation:'')+'&order=created_at.desc,id.asc&limit=51&offset='+offset);
    return json({rows:rows.slice(0,50),hasMore:rows.length>50});
   }
-  if(api==='study-proposal-save'&&method==='POST'){
+  if(['study-proposal-save','study-proposal-edit'].includes(api)&&method==='POST'){
    const input=await body(request,2850000);
    if(!uuid(input?.id)||input.sourceInvitationId&&!uuid(input.sourceInvitationId)||input.previousId&&!uuid(input.previousId)||input.previousId===input.id)fail('Revise la referencia de la propuesta.');
+   const editing=api==='study-proposal-edit';
+   if(editing&&(!Number.isSafeInteger(input.revision)||input.revision<1||input.previousId))fail('Revise la versión de la propuesta.');
    const payload=normalizeProposal(input.proposal,fail);
    let source=input.sourceInvitationId||null;
+   if(editing){
+    const existing=(await sb(proposals+'?id=eq.'+input.id+'&select=id,source_invitation_id,revision'))?.[0];
+    if(!existing)fail('La propuesta no está disponible.',404);
+    if(existing.revision!==input.revision)fail('La propuesta cambió. Actualice antes de editar.',409);
+    if(source!==(existing.source_invitation_id||null))fail('No se puede cambiar la solicitud vinculada.');
+    source=existing.source_invitation_id||null;
+   }
    if(input.previousId){const previous=(await sb(proposals+'?id=eq.'+input.previousId+'&select=id,source_invitation_id'))?.[0];if(!previous)fail('La propuesta anterior no está disponible.',404);source=previous.source_invitation_id||source;}
    if(source){const invitation=(await sb(table+'?id=eq.'+source+'&submitted_at=not.is.null&select=id'))?.[0];if(!invitation)fail('La solicitud recibida no está disponible.',404);}
    const a=input.pdf;if(typeof a!=='string'||a.length>2796204||a.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(a))fail('No se pudo validar el documento PDF.');
    const b=Buffer.from(a,'base64');if(b.length>2097152||b.length<100||b.subarray(0,5).toString()!=='%PDF-')fail('El PDF debe ser válido y menor a 2 MB.');
-   const code=proposalReference(input.id,payload.date,source),rows=await sb(proposals+'?select=id,created_at',{method:'POST',body:{id:input.id,source_invitation_id:source,previous_id:input.previousId||null,payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),created_by:who.user.id},prefer:'return=representation'});
+   const code=proposalReference(input.id,payload.date,source);
+   if(editing){
+    const rows=await sb(proposals+'?id=eq.'+input.id+'&revision=eq.'+input.revision+'&select=id',{method:'PATCH',body:{payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),revision:input.revision+1,updated_at:now},prefer:'return=representation'});
+    if(!rows?.length)fail('La propuesta cambió o fue eliminada. Actualice el listado.',409);
+    return json({id:rows[0].id,reference:code});
+   }
+   const rows=await sb(proposals+'?select=id,created_at',{method:'POST',body:{id:input.id,source_invitation_id:source,previous_id:input.previousId||null,payload:{...payload,reference:code},pdf_base64:a,pdf_sha256:hash(b),created_by:who.user.id},prefer:'return=representation'});
    if(!rows?.length)fail('No se pudo guardar la propuesta.',500);
    return json({id:rows[0].id,reference:code},201);
+  }
+  if(api==='study-proposal-delete'&&method==='POST'){
+   const input=await body(request,3000);
+   if(!uuid(input?.id)||!Number.isSafeInteger(input.revision)||input.revision<1||input.confirm!==true)fail('Confirme la eliminación definitiva de la propuesta.');
+   const rows=await sb(proposals+'?id=eq.'+input.id+'&revision=eq.'+input.revision+'&select=id',{method:'DELETE',prefer:'return=representation'});
+   if(!rows?.length)fail('La propuesta cambió o ya fue eliminada. Actualice el listado.',409);
+   return json({ok:true});
   }
   if(api==='study-proposal-file'&&method==='GET'){
    const id=u.searchParams.get('id');if(!uuid(id))fail('Propuesta inválida.');
