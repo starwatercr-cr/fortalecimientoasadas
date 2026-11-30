@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {normalizeCommercial,commercialFilename} from '../../private/commercial-quote-model.js';
+import {normalizeCommercial,commercialFilename,validReference} from '../../private/commercial-quote-model.js';
 import {isDeepStrictEqual} from 'node:util';
 import {normalizeAdvisory} from '../../private/advisory-proposal-pdf.js';
 const table='/rest/v1/advisory_proposals';
@@ -13,6 +13,15 @@ export async function advisoryProposals(api,request,{sb,authorized,sessionToken,
  const u=new URL(request.url),method=request.method,kind=u.searchParams.get('kind');
  if(kind!==null&&!['platform','commercial'].includes(kind))fail('Tipo de propuesta inválido.');
  const platform=kind==='platform',commercial=kind==='commercial',filter='&payload-%3E%3Ekind='+(commercial?'eq.commercial':platform?'eq.platform':'is.null');
+ const numbers='/rest/v1/commercial_quote_numbers';
+ async function getNumber(id){const row=(await sb(numbers+'?quote_id=eq.'+id+'&select=number'))?.[0];return row?'SW-'+String(row.number):'';}
+ if(api==='advisory-proposal-number'&&method==='POST'&&commercial){
+  const input=await body(request,1000);if(!uuid(input?.id))fail('Revise la referencia de la cotización.');
+  let reference=await getNumber(input.id);
+  if(!reference){const rows=await sb(numbers+'?on_conflict=quote_id&select=number',{method:'POST',body:{quote_id:input.id},prefer:'resolution=ignore-duplicates,return=representation'});reference=rows?.[0]?'SW-'+String(rows[0].number):await getNumber(input.id);}
+  if(!validReference(reference))fail('No hay números de cotización disponibles.',503);
+  return json({reference});
+ }
  if(api==='advisory-proposal-list'&&method==='GET'){
   const offset=Number(u.searchParams.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>50000)fail('Revise el listado.');
   const rows=await sb(table+'?select='+select+filter+'&order=updated_at.desc,id.asc&limit=51&offset='+offset);
@@ -21,7 +30,7 @@ export async function advisoryProposals(api,request,{sb,authorized,sessionToken,
  if(api==='advisory-proposal-save'&&method==='POST'){
   const input=await body(request,2850000);
   if(!uuid(input?.id)||input.revision!==null&&(!Number.isSafeInteger(input.revision)||input.revision<1))fail('Revise la referencia de la propuesta.');
-  let payload;try{payload=commercial?normalizeCommercial(input.proposal,input.id):normalizeAdvisory({...input.proposal,kind:platform?'platform':undefined});}catch(e){fail(e.message);}
+  let payload;const reference=commercial?await getNumber(input.id):'';if(commercial&&(!validReference(reference)||input.proposal?.reference!==reference))fail('Obtené un número válido antes de guardar la cotización.',409);try{payload=commercial?normalizeCommercial(input.proposal,reference):normalizeAdvisory({...input.proposal,kind:platform?'platform':undefined});}catch(e){fail(e.message);}
   const a=input.pdf;if(typeof a!=='string'||a.length>2796204||a.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(a))fail('No se pudo validar el documento PDF.');
   const bytes=Buffer.from(a,'base64');if(bytes.length<100||bytes.length>2097152||bytes.subarray(0,5).toString()!=='%PDF-')fail('El PDF debe ser válido y menor a 2 MB.');
   const now=new Date().toISOString(),record={payload,pdf_base64:a,pdf_sha256:hash(bytes),updated_at:now,updated_by:who.user.id};
