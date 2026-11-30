@@ -1,4 +1,4 @@
-import {makeAdvisoryPDF,normalizeAdvisory,formatFee} from './advisory-proposal-pdf.js?v=4';
+import {makeAdvisoryPDF,normalizeAdvisory,formatFee} from './advisory-proposal-pdf.js?v=5';
 const $=id=>document.getElementById(id),form=$('advisory-form'),status=$('advisory-status'),download=$('advisory-download'),save=$('advisory-save'),list=$('advisory-list'),listStatus=$('advisory-list-status');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'});
 const asDate=s=>s.split('-').reverse().join('/');
