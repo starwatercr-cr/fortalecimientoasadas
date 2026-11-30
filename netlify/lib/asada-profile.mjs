@@ -11,6 +11,7 @@ export function validateLetterhead(value,fail){
 }
 import {validateContract,contractNumberValid,findContractPlan} from '../../private/contract-model.js';
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 const LARGE_MAX=40*1024*1024;
 const largeCategories=['Personería jurídica','Convenio de delegación','Cédula del representante legal','Estudio técnico','Estado financiero'];
 export function validateProfile(p,fail){
@@ -36,23 +37,22 @@ export async function profileAPI(api,request,{sb,authorized,sessionToken,body,uu
  const requested=input?.asada||u.searchParams.get('asada');let asada=who.asada;
  if(who.admin){if(!uuid(requested))fail('Seleccione una ASADA.');asada=(await sb('/rest/v1/asadas?id=eq.'+requested+'&active=eq.true&select=id,name'))[0];if(!asada)fail('ASADA no disponible.',403);}else if(requested&&requested!==asada.id)fail('No tiene acceso a esta ASADA.',403);
  const scope='asada_id=eq.'+asada.id,canEdit=who.admin||['Administración','Junta Directiva'].includes(who.role);
+ const visibleProfile=row=>{if(!row||who.admin)return row;const {contract,...payload}=row.payload||{};return {...row,payload};};
  const get=async()=> (await sb('/rest/v1/asada_profiles?'+scope+'&select=*'))[0]||null;
  if(api==='letterhead-data'&&request.method==='GET'){const p=(await get())?.payload||{};return json({asada,letterhead:{name:p.name||asada.name,tax:p.tax||'',phone:p.phone||'',email:p.email||'',address:p.address||'',enabled:p.letterhead?.enabled!==false,logo:p.letterhead?.logo||''}});}
- if(api==='profile-data'&&request.method==='GET')return json({asada,profile:await get(),canEdit,isPlatformAdmin:who.admin===true,documents:canEdit?await sb('/rest/v1/asada_documents?'+scope+'&select=id,name,category,filename,type,size,start_date,end_date,created_at&order=created_at.desc&limit=200'):[]});
- if(api==='profile-history'&&request.method==='GET'){if(!canEdit)fail('El historial corresponde a la Junta y la administración.',403);return json({changes:await sb('/rest/v1/asada_profile_changes?'+scope+'&select=actor,changed_at,current_data&order=changed_at.desc&limit=100')});}
+ if(api==='profile-data'&&request.method==='GET')return json({asada,profile:visibleProfile(await get()),canEdit,isPlatformAdmin:who.admin===true,documents:canEdit?await sb('/rest/v1/asada_documents?'+scope+'&select=id,name,category,filename,type,size,start_date,end_date,created_at&order=created_at.desc&limit=200'):[]});
+ if(api==='profile-history'&&request.method==='GET'){if(!canEdit)fail('El historial corresponde a la Junta y la administración.',403);const changes=await sb('/rest/v1/asada_profile_changes?'+scope+'&select=actor,changed_at,current_data&order=changed_at.desc&limit=100');return json({changes:changes.map(c=>({...c,current_data:visibleProfile(c.current_data)}))});}
  if(api==='profile-save'&&request.method==='POST'){
   if(!canEdit)fail('La Junta Directiva y la administración actualizan esta ficha.',403);
   const old=await get();if(!Number.isInteger(input.version)||input.version!==(old?.version||0))fail('Otra persona actualizó la ficha. Recargue antes de guardar.',409);
   const proposed={...input.payload};if(input.payload?.letterhead===undefined&&old?.payload?.letterhead)proposed.letterhead=old.payload.letterhead;
+  if(!who.admin){if(proposed.contract!==undefined&&!isDeepStrictEqual(proposed.contract,old?.payload?.contract))fail('Solo Star Water puede preparar o modificar el contrato.',403);delete proposed.contract;}
   const payload=validateProfile(proposed,fail);
   if(old?.payload?.contract&&!payload.contract)payload.contract=old.payload.contract;
-  if(!who.admin&&payload.contract){
-   for(const key of ['providerAddress','providerRepresentation','providerQuotePrice','providerQuoteReference','providerQuoteScope','providerQuotePriceCRC','providerQuoteReferenceCRC','providerQuoteScopeCRC','providerQuotePlanCRC'])if(payload.contract[key]!== (old?.payload?.contract?.[key]??(['providerQuotePrice','providerQuotePriceCRC'].includes(key)?null:'')))fail('Star Water completa sus datos y las condiciones de la cotización.',403);
-  }
-  if(payload.contract){const prev=old?.payload?.contract,plan=findContractPlan(payload.contract.plan);payload.contract.contractNumber=contractNumberValid(prev?.contractNumber)?prev.contractNumber:plan&&!plan.legacy?'SW-'+new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}).slice(0,4)+'-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase():'';}
+  if(who.admin&&payload.contract){const prev=old?.payload?.contract,plan=findContractPlan(payload.contract.plan);payload.contract.contractNumber=contractNumberValid(prev?.contractNumber)?prev.contractNumber:plan&&!plan.legacy?'SW-'+new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}).slice(0,4)+'-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase():'';}
   const row={payload,updated_by:who.user.id,updated_at:new Date().toISOString()};
   const rows=old?await sb('/rest/v1/asada_profiles?'+scope+'&version=eq.'+old.version,{method:'PATCH',body:{...row,version:old.version+1},prefer:'return=representation'}):await sb('/rest/v1/asada_profiles',{method:'POST',body:{...row,asada_id:asada.id},prefer:'return=representation'});
-  if(!rows.length)fail('La ficha cambió. Recargue antes de guardar.',409);return json({profile:rows[0]});
+  if(!rows.length)fail('La ficha cambió. Recargue antes de guardar.',409);return json({profile:visibleProfile(rows[0])});
  }
  if(api==='profile-file'&&request.method==='GET'){
   if(!canEdit)fail('Los documentos están disponibles para la Junta y la administración.',403);
@@ -92,7 +92,7 @@ export async function profileAPI(api,request,{sb,authorized,sessionToken,body,uu
   if(!canEdit&&!(who.role==='Operación'&&u.searchParams.get('category')==='Evidencia de trabajo'))fail('La Junta, la administración y operación autorizada adjuntan documentos.',403);
   const name=u.searchParams.get('name')?.trim(),category=u.searchParams.get('category'),start=u.searchParams.get('start')||null,end=u.searchParams.get('end')||null;
   if(!name||name.length>160||!['Contrato con Star Water','Contrato generado','Contrato firmado por ASADA','Contrato final con ambas firmas','Personería jurídica','Otro documento','Acuerdo de Junta Directiva','Evidencia de trabajo'].includes(category)||start&&!validDate(start)||end&&!validDate(end)||start&&end&&end<start)fail('Revise el nombre, categoría y vigencia del documento.');
-  if(category==='Contrato final con ambas firmas'&&!who.admin)fail('Star Water carga la versión final con ambas firmas.',403);
+  if(['Contrato generado','Contrato final con ambas firmas'].includes(category)&&!who.admin)fail('Solo Star Water puede guardar contratos generados o versiones finales.',403);
   const type=request.headers.get('content-type'),MAX=5*1024*1024;if(category.startsWith('Contrato')&&category!=='Contrato con Star Water'&&type!=='application/pdf')fail('Adjunte el contrato completo en PDF.');if(!['application/pdf','image/png','image/jpeg'].includes(type))fail('Adjunte un PDF o imagen JPG/PNG.');if(Number(request.headers.get('content-length'))>MAX)fail('El archivo debe pesar como máximo 5 MB.',413);
   const reader=request.body?.getReader();if(!reader)fail('Seleccione un archivo.');const chunks=[];let size=0;while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>MAX){await reader.cancel();fail('El archivo debe pesar como máximo 5 MB.',413);}chunks.push(value);}
   const bytes=Buffer.concat(chunks);if(!size||type==='application/pdf'&&bytes.subarray(0,5).toString()!=='%PDF-'||type==='image/png'&&bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||type==='image/jpeg'&&bytes.subarray(0,3).toString('hex')!=='ffd8ff')fail('Revise el formato del documento.');
