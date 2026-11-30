@@ -1,4 +1,28 @@
 [[redirects]]
+  from = "/cotizador-comercial.html"
+  to = "/.netlify/functions/gateway?file=cotizador-comercial.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/commercial-quote.js"
+  to = "/.netlify/functions/gateway?file=commercial-quote.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/commercial-quote-model.js"
+  to = "/.netlify/functions/gateway?file=commercial-quote-model.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/commercial-quote-pdf.js"
+  to = "/.netlify/functions/gateway?file=commercial-quote-pdf.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/proyecto-ejecucion.html"
   to = "/.netlify/functions/gateway?file=proyecto-ejecucion.html"
   status = 200
