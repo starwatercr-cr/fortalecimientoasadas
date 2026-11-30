@@ -1,4 +1,4 @@
-import {initContractUI} from './contract-ui.js?v=2';
+import {initContractUI} from './contract-ui.js?v=3';
 import {profileFields,identityDraft,profileReport} from './asada-profile-model.js';
 const $=id=>document.getElementById(id),root=$('asada-profile'),form=$('profile-form'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let asada='',profile=null,canEdit=false,loaded=false,busy=false,dirty=false,tab='general',docs=[],admin=false,letterhead={enabled:true,logo:''};

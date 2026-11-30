@@ -9,7 +9,7 @@ export function validateLetterhead(value,fail){
  }
  return {enabled:value.enabled,logo};
 }
-import {validateContract} from '../../private/contract-model.js';
+import {validateContract,contractNumberValid,findContractPlan} from '../../private/contract-model.js';
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
 const LARGE_MAX=40*1024*1024;
 const largeCategories=['Personería jurídica','Convenio de delegación','Cédula del representante legal','Estudio técnico','Estado financiero'];
@@ -47,8 +47,9 @@ export async function profileAPI(api,request,{sb,authorized,sessionToken,body,uu
   const payload=validateProfile(proposed,fail);
   if(old?.payload?.contract&&!payload.contract)payload.contract=old.payload.contract;
   if(!who.admin&&payload.contract){
-   for(const key of ['providerAddress','providerRepresentation','providerQuotePrice','providerQuoteReference','providerQuoteScope'])if(payload.contract[key]!== (old?.payload?.contract?.[key]??(key==='providerQuotePrice'?null:'')))fail('Star Water completa sus datos y las condiciones de la cotización.',403);
+   for(const key of ['providerAddress','providerRepresentation','providerQuotePrice','providerQuoteReference','providerQuoteScope','providerQuotePriceCRC','providerQuoteReferenceCRC','providerQuoteScopeCRC','providerQuotePlanCRC'])if(payload.contract[key]!== (old?.payload?.contract?.[key]??(['providerQuotePrice','providerQuotePriceCRC'].includes(key)?null:'')))fail('Star Water completa sus datos y las condiciones de la cotización.',403);
   }
+  if(payload.contract){const prev=old?.payload?.contract,plan=findContractPlan(payload.contract.plan);payload.contract.contractNumber=contractNumberValid(prev?.contractNumber)?prev.contractNumber:plan&&!plan.legacy?'SW-'+new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}).slice(0,4)+'-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase():'';}
   const row={payload,updated_by:who.user.id,updated_at:new Date().toISOString()};
   const rows=old?await sb('/rest/v1/asada_profiles?'+scope+'&version=eq.'+old.version,{method:'PATCH',body:{...row,version:old.version+1},prefer:'return=representation'}):await sb('/rest/v1/asada_profiles',{method:'POST',body:{...row,asada_id:asada.id},prefer:'return=representation'});
   if(!rows.length)fail('La ficha cambió. Recargue antes de guardar.',409);return json({profile:rows[0]});
