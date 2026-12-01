@@ -1,11 +1,12 @@
 import {cleanLabor} from '../../private/labor-model.js';
-import {evaluationAreas,evaluationResult} from '../../private/evaluation-model.js';
+import {evaluationAreas,evaluationResult,evaluationAreasV3,evaluationResultV3,technicalRole,evaluationRoles} from '../../private/evaluation-model.js';
 import {randomUUID} from 'node:crypto';
 export const evaluationCriteria={
  'Administración':['Organización de documentos','Seguimiento de acuerdos e informes','Control de tareas y recursos'],
  'Asistencia administrativa':['Orden y actualización de registros','Apoyo a trámites y seguimiento','Coordinación con la administración'],
  'Atención al usuario':['Claridad y respeto en las respuestas','Seguimiento de solicitudes','Registro de gestiones'],
  'Fontanería y operación':['Mantenimiento y atención de averías','Registro y comunicación de labores','Aplicación de instrucciones y uso del equipo de protección'],
+ [technicalRole]:['Registros técnicos del acueducto','Seguimiento de proyectos y mediciones','Informes y coordinación técnica'],
  'Otro puesto':['Cumplimiento de funciones del puesto','Calidad de los registros','Seguimiento de tareas asignadas']
 };
 export const commonCriteria=['Responsabilidad en las tareas','Trato respetuoso','Comunicación y trabajo en equipo','Cuidado de los recursos'];
@@ -47,7 +48,7 @@ export async function teamAPI(api,request,{sb,authorized,sessionToken,body,uuid,
  if(['employee','profile'].includes(input.kind)&&related)fail('Este registro no se vincula a un trabajador.');
  let payload=input.archive?old.payload:validateTeam(input.kind,input.payload,fail);
  if(input.kind==='event'&&!input.archive){if(old&&Boolean(old.payload.salaryVersion)!==Boolean(payload.salaryVersion))fail('Conserve el tipo de registro.');if(payload.salaryVersion){const employee=await find(related,'employee');payload={...payload,asadaName:asada.name,workerName:employee.payload.name,workerIdentity:employee.payload.identity||'',workerPosition:employee.payload.position};}}
- if(old&&input.kind==='evaluation'&&!input.archive&&(old.payload.evaluationVersion||1)!==(payload.evaluationVersion||1))fail('Conserve el modelo de esta evaluación. Cree una nueva evaluación para utilizar la escala sobre 100.');
+ if(old&&input.kind==='evaluation'&&!input.archive&&(old.payload.evaluationVersion||1)!==(payload.evaluationVersion||1))fail('Conserve el modelo de esta evaluación. Cree una nueva evaluación para utilizar el modelo actualizado.');
  if(Buffer.byteLength(JSON.stringify(payload),'utf8')>9200)fail('El registro contiene demasiado texto. Resuma los ejemplos y observaciones antes de guardar.',413);
  if(input.kind==='employee'&&payload.profile_id&&!input.archive)await find(payload.profile_id,'profile');
  const row={payload,updated_by:who.user.id,updated_at:new Date().toISOString()};let rows;
@@ -77,16 +78,23 @@ export function validateTeam(kind,p,fail){
  }
  if(kind==='event'){const r={type:str('type','el tipo de seguimiento',80),date:dt('date','la fecha'),end:dt('end','la fecha final',false),title:str('title','el motivo',300),quantity:number('quantity','la cantidad'),unit:str('unit','la unidad',60,false),responsible:str('responsible','el responsable',160),note:str('note','las observaciones',1200,false)};if(!['Vacaciones','Permiso','Capacitación','Entrega de equipo','Seguimiento'].includes(r.type))fail('Seleccione un tipo de seguimiento.');if(r.end&&r.end<r.date)fail('Revise las fechas del seguimiento.');return r;}
  if(kind==='evaluation'){
-  const r={type:str('type','el tipo de puesto',80),start:dt('start','el inicio del período'),end:dt('end','el cierre del período'),date:dt('date','la fecha de evaluación'),evaluator:str('evaluator','quién evalúa',160),strengths:str('strengths','las fortalezas',1000,false),difficulties:str('difficulties','las dificultades',1000,false),support:str('support','el apoyo necesario',1000),workerComment:str('workerComment','el comentario del trabajador',1000,false),commitment:str('commitment','el compromiso de mejora',1000),responsible:str('responsible','el responsable del seguimiento',160),review:dt('review','la fecha de revisión')};
-  if(r.end<r.start||r.date<r.end||r.review<r.date)fail('Revise las fechas del período, la evaluación y la revisión.');if(!evaluationCriteria[r.type])fail('Seleccione un tipo de puesto.');
-  const modern=p.evaluationVersion===2;
-  if(p.evaluationVersion!==undefined&&p.evaluationVersion!==1&&!modern)fail('El modelo de evaluación no es válido.');
-  const expected=modern?evaluationAreas(r.type).flatMap(a=>a.criteria):[...commonCriteria,...evaluationCriteria[r.type]];
+  const version=p.evaluationVersion??1,modern=version===2||version===3,v3=version===3;
+  if(![1,2,3].includes(version))fail('El modelo de evaluación no es válido.');
+  const cap=v3?400:1000;
+  const r={type:str('type','el tipo de puesto',80),start:dt('start','el inicio del período'),end:dt('end','el cierre del período'),date:dt('date','la fecha de evaluación'),evaluator:str('evaluator','quién evalúa',160),strengths:str('strengths','las fortalezas',cap,false),difficulties:str('difficulties','las dificultades',cap,false),support:str('support','el apoyo necesario',cap),workerComment:str('workerComment','el comentario del trabajador',cap,false),commitment:str('commitment','el compromiso de mejora',cap),responsible:str('responsible','el responsable del seguimiento',160),review:dt('review','la fecha de revisión')};
+  if(r.end<r.start||r.date<r.end||r.review<r.date)fail('Revise las fechas del período, la evaluación y la revisión.');
+  if(!evaluationRoles.includes(r.type)||!v3&&r.type===technicalRole)fail('Seleccione un tipo de puesto válido para este modelo.');
+  const expected=v3?evaluationAreasV3(r.type).flatMap(a=>a.criteria.map((_,i)=>a.id+':'+(i+1))):modern?evaluationAreas(r.type).flatMap(a=>a.criteria):[...commonCriteria,...evaluationCriteria[r.type]];
   if(!Array.isArray(p.ratings)||p.ratings.length!==expected.length)fail('Complete los criterios de la evaluación.');
-  r.ratings=p.ratings.map((v,i)=>{if(!v||!Number.isInteger(v.score)||v.score<0||v.score>(modern?5:4)||typeof v.evidence!=='string'||v.evidence.length>(modern?250:400)||((modern||v.score>0)&&!v.evidence.trim()))fail(modern?'Agregue un ejemplo para cada valoración o explique por qué no se pudo valorar.':'Agregue un ejemplo para cada criterio valorado.');return {criterion:expected[i],score:v.score,evidence:v.evidence.trim()};});
-  if(modern){r.successIndicator=str('successIndicator','cómo se comprobará la mejora',500);r.evaluationVersion=2;const result=evaluationResult(r);r.result={score:result.score,complete:result.complete,count:result.count,coverage:result.coverage,label:result.label};}
+  r.ratings=p.ratings.map((v,i)=>{if(!v||!Number.isInteger(v.score)||v.score<(v3?-1:0)||v.score>(modern?5:4)||typeof v.evidence!=='string'||v.evidence.length>(v3?180:modern?250:400)||((modern||v.score>0)&&!v.evidence.trim()))fail(v3?'Documente cada criterio con un ejemplo observado o explique por qué no aplica o no pudo valorarse.':modern?'Agregue un ejemplo para cada valoración o explique por qué no se pudo valorar.':'Agregue un ejemplo para cada criterio valorado.');return {criterion:expected[i],score:v.score,evidence:v.evidence.trim()};});
+  if(modern){
+   r.successIndicator=str('successIndicator','cómo se comprobará la mejora',v3?400:500);r.evaluationVersion=version;
+   if(v3){r.goals=str('goals','las funciones y prioridades acordadas',400,false);r.context=str('context','las condiciones y recursos de trabajo',400,false);r.conversation=str('conversation','el estado de la conversación',60);if(!['Pendiente','Realizada','Observaciones pendientes'].includes(r.conversation))fail('Seleccione el estado de la conversación.');}
+   const result=v3?evaluationResultV3(r):evaluationResult(r);r.result={score:result.score,complete:result.complete,count:result.count,coverage:result.coverage,label:result.label,...(v3?{total:result.total,excluded:result.excluded,pending:result.pending}:{})};
+  }
   return r;
  }
+
  fail('Tipo de registro no válido.');
 }
 
