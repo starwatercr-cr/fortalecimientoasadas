@@ -60,6 +60,7 @@
   .billing .billing-focused{background:#e2f4f0;font-weight:600}
   .billing .billing-check{display:flex;align-items:center;margin:10px 0}.billing .billing-check input{width:auto}.billing summary{cursor:pointer}.billing fieldset{min-width:0;border:1px solid var(--line);border-radius:8px}
   .billing [hidden]{display:none!important}
+ #sw-tools.billing-shell .billing-private-label{font-size:13px;color:#526d79;font-weight:600;margin-right:auto}#sw-tools.billing-shell .sw-top{gap:12px;flex-wrap:wrap}@media(max-width:600px){#sw-tools.billing-shell .billing-private-label{font-size:11px}}
  </style>
  <link rel="stylesheet" href="/workspace-design.css?v=1">
 <script type="module" src="/workspace-navigation.js?v=1"></script></head>
@@ -75,7 +76,7 @@
    <a class="sw-nav" href="/herramientas.html?area=consulta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C8 3 4 3 2 4v16c3-1 7-1 10 1 3-2 7-2 10-1V4c-2-1-6-1-10 1ZM12 5v16"/></svg>Organización y consultas</a>
   </nav></div><div class="sw-help">STAR WATER · Plataforma para ASADAS</div>
  </aside>
- <div class="sw-main"><header class="sw-top"><div class="sw-identity"><div class="sw-asada-icon">SW</div><div><strong>Star Water · Administración</strong><small>Gestión comercial del acueducto</small></div></div><div class="sw-person"><a href="/herramientas.html?area=cobros">Volver a mis herramientas</a></div></header>
+ <div class="sw-main"><header class="sw-top"><span class="billing-private-label">Gestión comercial del acueducto · Acceso privado</span><div class="sw-person"><a href="/herramientas.html?area=cobros">Volver a mis herramientas</a></div></header>
  <main class="sw-work billing">
   <div class="sw-heading"><div><h1>Facturación de agua</h1><p class="sw-sub">Abonados, lecturas, tarifas y recaudación en un mismo lugar.</p></div><span class="sw-example">En construcción · Acceso privado</span></div>
   <div class="billing-banner"><div><strong>Gestión comercial de la ASADA</strong><p>Seleccione el acueducto para administrar sus servicios y preparar el cobro mensual.</p></div><label>ASADA<select id="billing-asada" disabled></select></label></div>
