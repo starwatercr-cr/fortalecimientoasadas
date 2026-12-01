@@ -1,4 +1,4 @@
-import {mountPractice} from '/cras-practice.js?v=2';
+import {mountPractice} from '/cras-practice.js?v=3';
 const $ = id => document.getElementById(id);
 const services={AC:'Acueducto',AL:'Alcantarillado',HI:'Hidrantes',RH:'Protección del recurso hídrico',NR:'Actividad no regulada'};
 const format=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -588,7 +588,7 @@ function comparativeExample(current){
   ];
 }
 
-practice=mountPractice({renderDefault:renderExample,table,download:downloadReports,
+practice=mountPractice({table,download:downloadReports,
   privateCase:{read:async()=>(await api('practice')).record,save:(draft,revision)=>api('practice',{data:{draft,revision}})}
 });
 $('example-pdf').addEventListener('click',()=>{
