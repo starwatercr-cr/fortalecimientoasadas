@@ -131,7 +131,15 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
   if(old.version!==input.version)fail('Otra persona actualizó la interrupción. Pulse Actualizar y vuelva a intentarlo.',409);
   if(old.payload.state==='Restablecido')fail('Este servicio ya figura como restablecido.',409);
   const now=new Date(),parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now),part=k=>parts.find(x=>x.type===k)?.value;
-  const endDate=part('year')+'-'+part('month')+'-'+part('day'),endTime=part('hour')+':'+part('minute');
+  const currentDate=part('year')+'-'+part('month')+'-'+part('day'),currentTime=part('hour')+':'+part('minute');
+  let endDate=currentDate,endTime=currentTime;
+  if(input.endDate!==undefined||input.endTime!==undefined){
+   if(typeof input.endDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(input.endDate)||typeof input.endTime!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.endTime))fail('Indique una fecha y hora válidas de restablecimiento.');
+   const date=new Date(input.endDate+'T00:00:00Z');
+   if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==input.endDate)fail('Indique una fecha válida de restablecimiento.');
+   endDate=input.endDate;endTime=input.endTime;
+  }
+  if(endDate+'T'+endTime>currentDate+'T'+currentTime)fail('La fecha y hora de restablecimiento no pueden estar en el futuro.');
   if(endDate+'T'+endTime<old.payload.date+'T'+old.payload.time)fail('La fecha de restablecimiento no puede ser anterior al inicio. Pida a la administración revisar el registro.',409);
   let documentId=old.payload.documentId||'';
   if(input.documentId){

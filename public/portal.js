@@ -14,7 +14,20 @@
  }
  if(trialMode==='vencida'&&$('trial-expired')){$('trial-expired').hidden=false;$('trial-access-link').hidden=true;notify('Su prueba gratuita ha terminado. Puede contratar para continuar.');}
  const login=$('portal-login-form');
- if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>location.replace(d.termsPending?'/condiciones-prueba.html':allowed.includes(next)?next+(next==='/solicitudes-clientes.html'&&new URLSearchParams(location.search).has('caso')?'?caso='+encodeURIComponent(new URLSearchParams(location.search).get('caso')):''):'/herramientas.html');const enter=async()=>redirect(await api('me'));let submitting=false;login.addEventListener('submit',e=>{e.preventDefault();submitting=true;submit(login,'login',x=>({...x,remember:login.elements.remember.checked}),()=>{login.elements.password.value='';return enter();}).finally(()=>{submitting=false;});});const fragment=new URLSearchParams(location.hash.slice(1)),token=fragment.get('access_token');
+ if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>{
+  if(d.termsPending){location.replace('/condiciones-prueba.html');return;}
+  const query=new URLSearchParams(location.search);
+  let destination=allowed.includes(next)?next:'/herramientas.html';
+  if(next==='/solicitudes-clientes.html'&&query.has('caso'))destination+='?caso='+encodeURIComponent(query.get('caso'));
+  if(next==='/panel-gestion.html'&&query.has('interrupcion')){
+   const interrupcion=query.get('interrupcion'),asada=query.get('asada'),year=query.get('year');
+   const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+   if(uuid.test(interrupcion||'')&&uuid.test(asada||'')&&/^\d{4}$/.test(year||'')&&Number(year)>=1900&&Number(year)<=2200){
+    destination+='?'+new URLSearchParams({module:'outages',volverArea:'agua',asada,year,interrupcion});
+   }
+  }
+  location.replace(destination);
+ };const enter=async()=>redirect(await api('me'));let submitting=false;login.addEventListener('submit',e=>{e.preventDefault();submitting=true;submit(login,'login',x=>({...x,remember:login.elements.remember.checked}),()=>{login.elements.password.value='';return enter();}).finally(()=>{submitting=false;});});const fragment=new URLSearchParams(location.hash.slice(1)),token=fragment.get('access_token');
  if(token&&trialMode==='confirmada'){history.replaceState(null,'',location.pathname+'?prueba=confirmada');api('trial-confirm',{token}).then(enter).catch(e=>notify(e.message));}
  else{if(trialMode==='confirmada')notify('Correo confirmado. Ingrese con la contraseña que creó para comenzar.');if(fragment.get('error_description')){notify('El enlace de confirmación venció o no es válido. Contacte a Star Water.');history.replaceState(null,'',location.pathname);}api('me').then(d=>{if(!submitting)redirect(d);}).catch(()=>{});}return;}
  const context=new URLSearchParams(location.search);if(context.get('from')==='centro'){const host=document.querySelector('.portal-session>div');if(host){const back=document.createElement('a');back.className='button primary';back.textContent='Volver a Prioridades de la administración';back.href='/herramientas.html?vista=prioridades&'+new URLSearchParams({asada:context.get('asada')||'',year:context.get('year')||'',month:context.get('month')||''});host.prepend(back);}}
