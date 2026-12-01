@@ -277,6 +277,7 @@ if(api==='login'&&request.method==='POST'){
    if(!externalAllowed(who,file))throw new PublicError(403,'Esta herramienta no está autorizada para su acceso externo.');if(['accesos.html','accesos.js'].includes(file)&&!who.admin&&who.role!=='Administración')throw new PublicError(403,'Usuarios y permisos corresponde a la administración de la ASADA.');if(['equipo.html','equipo.js','evaluation-model.js','labor-model.js','labor-ui.js','labor-pdf.js'].includes(file)&&!canManageTeam(who))throw new PublicError(403,'La herramienta Recurso Humano está disponible para la administración de la ASADA.');}catch(e){if(e.status===402&&file.endsWith('.html'))return new Response(null,{status:303,headers:{...headers,Location:'/acceso.html?prueba=vencida'}});if(e.status===401&&file.endsWith('.html'))return new Response(null,{status:303,headers:{...headers,Location:'/acceso.html?return='+encodeURIComponent('/'+file)+(file==='solicitudes-clientes.html'&&uuid(url.searchParams.get('caso'))?'&caso='+url.searchParams.get('caso'):'')}});throw e;}
   if(file==='asada-ejemplo.html')return new Response(null,{status:303,headers:{...headers,Location:'/herramientas.html'}});
   const responseHeaders={...headers,'Content-Type':mime[path.extname(file)]||'application/octet-stream'};
+  const withIcons=html=>html.includes('/site-icons.js')?html:html.replace('</head>','<link rel="stylesheet" href="/site-icons.css?v=1"><script defer src="/site-icons.js?v=1"></script></head>');
   const billingLink=['abonados.html','morosidad.html','panel-gestion.html'].includes(file);
   if(exampleModules.has(file)||billingLink){
    const html=await readFile(path.join(root,file),'utf8');
@@ -285,8 +286,9 @@ if(api==='login'&&request.method==='POST'){
     ? '<div class="actions"><a id="example-return" class="button outline" href="/'+file+'">Volver a los datos de mi ASADA</a></div><p class="water-notice"><strong>ASADA Ejemplo</strong> · Datos ficticios para explorar esta herramienta.</p>'
     : eligible?'<div class="actions"><a class="button primary" href="/'+file+'?ejemplo=1">Explorar un ejemplo</a></div>':'';
    const billingMarker=billingLink&&canManageBilling(who)&&!exploring?'<span id="billing-access" hidden></span>':'';
-   return new Response(html.replace('<!--asada-example-->',actions).replace('<!--billing-access-->',billingMarker),{headers:responseHeaders});
+   return new Response(withIcons(html.replace('<!--asada-example-->',actions).replace('<!--billing-access-->',billingMarker)),{headers:responseHeaders});
   }
+  if(file.endsWith('.html'))return new Response(withIcons(await readFile(path.join(root,file),'utf8')),{headers:responseHeaders});
   const bytes=await readFile(path.join(root,file));return new Response(bytes,{headers:responseHeaders});
  }catch(error){return json({error:error instanceof PublicError?error.message:'No fue posible completar la operación. Intente de nuevo.'},error instanceof PublicError?error.status:500);}
 }

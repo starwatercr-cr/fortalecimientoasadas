@@ -1,0 +1,15 @@
+/* Consistent, understated iconography across Star Water's public and private UI. */
+.sw-direction-icon{display:inline-flex!important;align-items:center;justify-content:center;vertical-align:middle;flex:0 0 auto;width:1.15em;height:1.15em;position:relative;line-height:1;color:inherit;pointer-events:none}
+.sw-direction-icon svg{width:100%;height:100%;display:block}
+.sw-direction-icon .sw-icon-original{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+a.sw-soft-cta{display:inline-flex;align-items:center;gap:7px;justify-content:flex-start;align-self:flex-start;max-width:100%;width:fit-content;min-height:38px;padding:8px 13px;border:1px solid #cce3e4;border-radius:8px;background:#eaf5f4;color:#086875;text-decoration:none;line-height:1.4;white-space:normal;font-weight:650;transition:background .18s ease,border-color .18s ease,color .18s ease}
+a.sw-soft-cta:hover{background:#d7efed;border-color:#98cccd;color:#07535d;text-decoration:none}
+a.sw-soft-cta:focus-visible{outline:3px solid #27b5c5;outline-offset:3px}
+.sw-card-icon{display:inline-flex!important;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #cde4e5;background:#eaf5f4;color:#0a7480;border-radius:11px;flex:none;line-height:1;margin:0 0 13px}
+.sw-card-icon svg{width:23px;height:23px;display:block}
+.sw-initial-diagnostic.sw-has-line-icon>div:first-child{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:12px;align-items:center}
+.sw-initial-diagnostic.sw-has-line-icon>div:first-child>.sw-card-icon{grid-column:1;grid-row:1 / span 3;width:38px;height:38px;margin:0;align-self:start}
+.sw-initial-diagnostic.sw-has-line-icon>div:first-child>:not(.sw-card-icon){grid-column:2}
+.star-service-grid .star-card p{margin-bottom:14px}
+@media(prefers-reduced-motion:reduce){a.sw-soft-cta{transition:none}}
+@media(max-width:580px){.sw-card-icon{width:36px;height:36px;margin-bottom:10px}.sw-card-icon svg{width:20px;height:20px}a.sw-soft-cta{padding:7px 10px}.sw-initial-diagnostic.sw-has-line-icon>div:first-child{grid-template-columns:34px minmax(0,1fr);column-gap:9px}.sw-initial-diagnostic.sw-has-line-icon>div:first-child>.sw-card-icon{width:34px;height:34px}}

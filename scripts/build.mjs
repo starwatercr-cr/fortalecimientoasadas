@@ -23,7 +23,9 @@ async function updateProgramMenu(dir){
     return '<a href="/plataforma"'+platformCurrent+'>Plataforma</a><a href="/servicios-generales"'+servicesCurrent+'>Soluciones Integrales</a>'+leaks;
    }).replace(/(>\s*)Servicios generales(\s*<\/a>)/gi,'$1Soluciones Integrales$2');
   });
-  if(updated!==html)await writeFile(file,updated);
+  const icons='<link rel="stylesheet" href="/site-icons.css?v=1"><script defer src="/site-icons.js?v=1"></script>';
+  const withIcons=updated.includes('/site-icons.js')?updated:updated.replace('</head>',icons+'</head>');
+  if(withIcons!==html)await writeFile(file,withIcons);
  }
 }
 await updateProgramMenu('build');
