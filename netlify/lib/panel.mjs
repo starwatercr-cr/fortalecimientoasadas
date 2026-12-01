@@ -168,7 +168,8 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
   if(url.searchParams.has('start')||url.searchParams.has('end')){
    if(who.external||!who.admin&&!['Administración','Junta Directiva'].includes(who.role))fail('El informe integral está reservado a la Administración y la Junta Directiva de la ASADA.',403);
    const {start,end}=reportDates(year,url.searchParams,fail);
-   return json(await buildBoardReport({sb,asada,year,start,end,uuid}));
+   const session=url.searchParams.get('session')||'integral';if(!['first','second','integral'].includes(session))fail('Seleccione una modalidad de informe válida.');
+   return json(await buildBoardReport({sb,asada,year,start,end,uuid,session}));
   }
   const month=Number(url.searchParams.get('month'));if(!Number.isInteger(month)||month<1||month>12)fail('Seleccione un mes válido.');
   const first=year+'-'+String(month).padStart(2,'0')+'-01',last=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
