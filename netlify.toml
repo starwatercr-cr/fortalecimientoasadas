@@ -783,3 +783,21 @@
   to = "/.netlify/functions/gateway?file=atencion-abonados.js"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/oficios.html"
+  to = "/.netlify/functions/gateway?file=oficios.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/oficios.js"
+  to = "/.netlify/functions/gateway?file=oficios.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/oficios-export.js"
+  to = "/.netlify/functions/gateway?file=oficios-export.js"
+  status = 200
+  force = true

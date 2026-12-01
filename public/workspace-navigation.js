@@ -10,7 +10,7 @@ const toolAreas={
  'nuestras-finanzas.html':'finanzas','operacion.html':'agua','panel-gestion.html':'finanzas',
  'planes.html':'junta','presentacion-plataforma.html':'','solicitudes-clientes.html':'',
  'solicitudes-acceso-restringido.html':'','uso-plataforma.html':'','minutas.html':'consulta',
- 'atencion-abonados.html':'cobros','propuestas-asesoria.html':'','cotizador-comercial.html':'','estudio-tecnico.html':'agua',
+ 'oficios.html':'consulta','atencion-abonados.html':'cobros','propuestas-asesoria.html':'','cotizador-comercial.html':'','estudio-tecnico.html':'agua',
  'administrar-accesos.html':''
 };
 const labels={finanzas:'Finanzas',agua:'Agua y operación',cobros:'Abonados y cobros',junta:'Junta Directiva y planificación',consulta:'Organización y consultas'};
@@ -123,3 +123,4 @@ function mount(){
 if(Object.hasOwn(toolAreas,page)){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 }
+
