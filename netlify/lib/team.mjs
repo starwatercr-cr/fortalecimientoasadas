@@ -47,7 +47,7 @@ export async function teamAPI(api,request,{sb,authorized,sessionToken,body,uuid,
  if(['evaluation','event','document','labor_contract'].includes(input.kind)&&!input.archive)await find(related,'employee');
  if(['employee','profile'].includes(input.kind)&&related)fail('Este registro no se vincula a un trabajador.');
  let payload=input.archive?old.payload:validateTeam(input.kind,input.payload,fail);
- if(input.kind==='event'&&!input.archive){if(old&&Boolean(old.payload.salaryVersion)!==Boolean(payload.salaryVersion))fail('Conserve el tipo de registro.');if(payload.salaryVersion){const employee=await find(related,'employee');payload={...payload,asadaName:asada.name,workerName:employee.payload.name,workerIdentity:employee.payload.identity||'',workerPosition:employee.payload.position};}}
+ if(input.kind==='event'&&!input.archive){if(old&&old.payload.salaryVersion!==payload.salaryVersion)fail('Conserve el tipo de registro.');if(payload.salaryVersion===2){if(old&&(old.payload.month!==payload.month||old.payload.half!==payload.half))fail('Conserve el período del registro.');const q=new URLSearchParams({related_id:'eq.'+related,kind:'eq.event',deleted:'eq.false','payload->>salaryVersion':'eq.2','payload->>month':'eq.'+payload.month,'payload->>half':'eq.'+payload.half,select:'id',limit:'2'});const matches=await sb('/rest/v1/team_records?'+scope+'&'+q);if(matches.some(r=>r.id!==old?.id))fail('Ya existe un salario para esta persona y quincena. Actualice la información antes de editar.',409);}if(payload.salaryVersion){const employee=await find(related,'employee');payload={...payload,asadaName:asada.name,workerName:employee.payload.name,workerIdentity:employee.payload.identity||'',workerPosition:employee.payload.position};}}
  if(old&&input.kind==='evaluation'&&!input.archive&&(old.payload.evaluationVersion||1)!==(payload.evaluationVersion||1))fail('Conserve el modelo de esta evaluación. Cree una nueva evaluación para utilizar el modelo actualizado.');
  if(Buffer.byteLength(JSON.stringify(payload),'utf8')>9200)fail('El registro contiene demasiado texto. Resuma los ejemplos y observaciones antes de guardar.',413);
  if(input.kind==='employee'&&payload.profile_id&&!input.archive)await find(payload.profile_id,'profile');
@@ -69,11 +69,20 @@ export function validateTeam(kind,p,fail){
  }
  if(kind==='profile'){const r={name:str('name','el nombre del puesto',160),type:str('type','el tipo de puesto',80),purpose:str('purpose','el propósito',800),daily:str('daily','las tareas diarias',800,false),weekly:str('weekly','las tareas semanales',800,false),monthly:str('monthly','las tareas mensuales',800,false),occasional:str('occasional','las tareas ocasionales',800,false),supervisor:str('supervisor','a quién informa',300),authority:str('authority','la autoridad del puesto',800),requirements:str('requirements','la preparación necesaria',800),resources:str('resources','los recursos',800),results:str('results','los resultados esperados',800)};if(!evaluationCriteria[r.type])fail('Seleccione un tipo de puesto.');return r;}
  if(kind==='event'&&p.salaryVersion!==undefined){
-  if(p.salaryVersion!==1||typeof p.month!=='string'||!/^2026-(0[1-9]|1[0-2])$/.test(p.month)||typeof p.spouse!=='boolean')fail('Revise el mes del salario (2026) y los créditos aplicables.');
+  if(![1,2].includes(p.salaryVersion)||typeof p.month!=='string'||!/^2026-(0[1-9]|1[0-2])$/.test(p.month)||typeof p.spouse!=='boolean')fail('Revise el mes del salario (2026) y los créditos aplicables.');
   const gross=number('gross','el salario bruto'),round=n=>Math.round((n+Number.EPSILON)*100)/100;
   const sem=round(gross*.055),ivm=round(gross*.0433),bp=round(gross*.01);let tax=0,lower=0;
   for(const [upper,rate]of [[918000,0],[1347000,.10],[2364000,.15],[4727000,.20],[Infinity,.25]]){tax+=Math.max(0,Math.min(gross,upper)-lower)*rate;lower=upper;if(gross<=upper)break;}
   const beforeCredit=round(tax),credit=Math.min(beforeCredit,p.spouse?2590:0),incomeTax=round(beforeCredit-credit),contributions=round(sem+ivm+bp);
+  if(p.salaryVersion===2){
+   if(![1,2].includes(p.half))fail('Seleccione una quincena válida.');
+   const paidDate=dt('paidDate','la fecha de pago',false),reference=str('reference','la referencia de pago',120,false);
+   const cents=n=>Math.round(n*100),split=n=>{const c=cents(n),first=Math.floor(c/2);return (p.half===1?first:c-first)/100;};
+   const base=split(gross),qsem=split(sem),qivm=split(ivm),qbp=split(bp),qtax=split(incomeTax),qcontributions=(cents(qsem)+cents(qivm)+cents(qbp))/100;
+   const day=new Date(Date.UTC(Number(p.month.slice(0,4)),Number(p.month.slice(5)),0)).getUTCDate();
+   const date=p.month+(p.half===1?'-01':'-16'),end=p.month+'-'+(p.half===1?'15':day);
+   return {salaryVersion:2,rateYear:2026,month:p.month,half:p.half,gross,spouse:p.spouse,paidDate,reference,type:'Seguimiento',date,end,title:'Salario quincenal '+p.month+' · '+p.half,quantity:base,unit:'CRC',responsible:'Administración',note:'',result:{gross:base,sem:qsem,ivm:qivm,bp:qbp,incomeTax:qtax,contributions:qcontributions,net:(cents(base)-cents(qcontributions)-cents(qtax))/100}};
+  }
   return {salaryVersion:1,month:p.month,gross,spouse:p.spouse,type:'Seguimiento',date:p.month+'-01',end:'',title:'Salario mensual '+p.month,quantity:gross,unit:'CRC',responsible:'Administración',note:'',result:{sem,ivm,bp,beforeCredit,credit,incomeTax,contributions,net:round(gross-contributions-incomeTax)}};
  }
  if(kind==='event'){const r={type:str('type','el tipo de seguimiento',80),date:dt('date','la fecha'),end:dt('end','la fecha final',false),title:str('title','el motivo',300),quantity:number('quantity','la cantidad'),unit:str('unit','la unidad',60,false),responsible:str('responsible','el responsable',160),note:str('note','las observaciones',1200,false)};if(!['Vacaciones','Permiso','Capacitación','Entrega de equipo','Seguimiento'].includes(r.type))fail('Seleccione un tipo de seguimiento.');if(r.end&&r.end<r.date)fail('Revise las fechas del seguimiento.');return r;}
