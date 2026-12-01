@@ -1,3 +1,4 @@
+import {mountPractice} from '/cras-practice.js?v=1';
 const $ = id => document.getElementById(id);
 const services={AC:'Acueducto',AL:'Alcantarillado',HI:'Hidrantes',RH:'Protección del recurso hídrico',NR:'Actividad no regulada'};
 const format=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -130,7 +131,9 @@ function financialExample(settleInvoice) {
   return {entries,b,flows,openingCash,expenses,result,assets,liabilities,equity,cashChange};
 }
 
+let practice;
 function renderExample() {
+  if(practice?.render())return;
   const {entries,b,flows,openingCash,expenses,result,assets,liabilities,equity,cashChange}=financialExample($('example-settle').checked);
   const currency=value=>'₡'+format.format(value || 0);
   const render=(id,rows)=>{$(id).innerHTML=table(['Concepto','Monto'],rows.map(([label,value])=>[label,currency(value)]));};
@@ -326,7 +329,7 @@ try{
   clearEntry();$('asada-control').hidden=false;$('workspace').hidden=false;show('overview');
 }catch(error){notice(error.message);}
 
-async function downloadReports({name,period,detail,reports,filename,cover=false}) {
+async function downloadReports({name,period,detail,reports,filename,cover=false,caseLabel='Ejemplo con datos ficticios'}) {
   const JsPDF=window.jspdf?.jsPDF;
   if(!JsPDF){notice('El generador PDF no está disponible. Recargue la página e inténtelo de nuevo.');return;}
   if(!window.AsadaDiagnosticFonts){
@@ -386,7 +389,7 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
     doc.text('Montos expresados en colones costarricenses',margin,145);
     line(margin,157,pageWidth()-margin);
     font(12,'bold',navy);
-    doc.text('Ejemplo con datos ficticios',margin,170);
+    doc.text(caseLabel,margin,170);
     if(detail){
       font(10,'normal',muted);
       doc.text(doc.splitTextToSize(clean(detail),pageWidth()-2*margin),margin,180);
@@ -416,7 +419,7 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
       doc.text(description,margin,y);
       y+=description.length*4.2;
       if(detail||cover){
-        const scenario=doc.splitTextToSize(clean([cover?'Ejemplo con datos ficticios':'',detail].filter(Boolean).join(' · ')),width);
+        const scenario=doc.splitTextToSize(clean([cover?caseLabel:'',detail].filter(Boolean).join(' · ')),width);
         doc.text(scenario,margin,y);
         y+=scenario.length*4.2;
       }
@@ -579,7 +582,9 @@ function comparativeExample(current){
   ];
 }
 
+practice=mountPractice({renderDefault:renderExample,table,download:downloadReports});
 $('example-pdf').addEventListener('click',()=>{
+  if(practice.exportPDF())return;
   const settled=$('example-settle').checked;
   const reports=comparativeExample(financialExample(settled));
   reports.push({
