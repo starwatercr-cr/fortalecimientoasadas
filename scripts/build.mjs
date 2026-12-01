@@ -20,8 +20,8 @@ async function updateProgramMenu(dir){
     const platformCurrent=entry.name==='plataforma.html'?' aria-current="page"':'';
     const leaks=menu.includes('/deteccion-de-fugas')?'':'<a href="/deteccion-de-fugas">Detección de fugas</a>';
     const servicesCurrent=entry.name==='servicios-generales.html'?' aria-current="page"':['programa.html','consulta-agua.html'].includes(entry.name)?' aria-current="true"':'';
-    return '<a href="/plataforma"'+platformCurrent+'>Plataforma</a><a href="/servicios-generales"'+servicesCurrent+'>Servicios generales</a>'+leaks;
-   });
+    return '<a href="/plataforma"'+platformCurrent+'>Plataforma</a><a href="/servicios-generales"'+servicesCurrent+'>Soluciones Integrales</a>'+leaks;
+   }).replace(/(>\s*)Servicios generales(\s*<\/a>)/gi,'$1Soluciones Integrales$2');
   });
   if(updated!==html)await writeFile(file,updated);
  }
