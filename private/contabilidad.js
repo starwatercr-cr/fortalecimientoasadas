@@ -1,4 +1,4 @@
-import {mountPractice} from '/cras-practice.js?v=1';
+import {mountPractice} from '/cras-practice.js?v=2';
 const $ = id => document.getElementById(id);
 const services={AC:'Acueducto',AL:'Alcantarillado',HI:'Hidrantes',RH:'Protección del recurso hídrico',NR:'Actividad no regulada'};
 const format=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -131,7 +131,7 @@ function financialExample(settleInvoice) {
   return {entries,b,flows,openingCash,expenses,result,assets,liabilities,equity,cashChange};
 }
 
-let practice;
+let practice,hasPrivatePractice=false,privatePracticeRequested=false;
 function renderExample() {
   if(practice?.render())return;
   const {entries,b,flows,openingCash,expenses,result,assets,liabilities,equity,cashChange}=financialExample($('example-settle').checked);
@@ -187,7 +187,13 @@ function show(name){
     button.setAttribute('aria-current',String(selected));
   }
   $('range').hidden=!['diary','balance','periods'].includes(name);
-  if(name==='example') renderExample();
+  if(name==='example'){
+    renderExample();
+    if(hasPrivatePractice&&!privatePracticeRequested){
+      privatePracticeRequested=true;
+      practice.preload();
+    }
+  }
   refresh();
 }
 function renderCatalog(){
@@ -315,7 +321,7 @@ $('export').addEventListener('click',()=>{
 for(const button of document.querySelectorAll('[data-view]')) button.addEventListener('click',()=>{notice('');show(button.dataset.view);});
 try{
   const config=await api('config');
-  catalog=config.catalog;canWrite=config.canWrite;
+  catalog=config.catalog;canWrite=config.canWrite;hasPrivatePractice=config.canUsePrivatePractice===true;
   $('asada').innerHTML=options(config.asadas.map(a=>[a.id,a.name]),'<option value="">Seleccione</option>');
   if(config.asadas.length===1) $('asada').value=config.asadas[0].id;
   asada=$('asada').value;
@@ -582,7 +588,9 @@ function comparativeExample(current){
   ];
 }
 
-practice=mountPractice({renderDefault:renderExample,table,download:downloadReports});
+practice=mountPractice({renderDefault:renderExample,table,download:downloadReports,
+  privateCase:{read:async()=>(await api('practice')).record,save:(draft,revision)=>api('practice',{data:{draft,revision}})}
+});
 $('example-pdf').addEventListener('click',()=>{
   if(practice.exportPDF())return;
   const settled=$('example-settle').checked;

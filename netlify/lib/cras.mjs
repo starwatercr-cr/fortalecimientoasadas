@@ -1,4 +1,5 @@
 import {catalog} from './cras-catalog.mjs';
+import {parsePractice} from '../../public/cras-practice.js';
 
 const validDate = value => typeof value === 'string' && /^20\d\d-\d\d-\d\d$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
@@ -21,7 +22,27 @@ export async function accountingAPI(api,request,{sb,authorized,sessionToken,body
     const asadas=who.admin
       ? await sb('/rest/v1/asadas?active=eq.true&select=id,name&order=name.asc')
       : [who.asada];
-    return json({catalog,asadas,canWrite,canClose});
+    return json({catalog,asadas,canWrite,canClose,...(who.admin?{canUsePrivatePractice:true}:{})});
+  }
+  if(api==='cras-practice'){
+    if(!who.admin||!uuid(who.user.id)) fail('El caso privado corresponde a la administración de Star Water.',403);
+    const scope='/rest/v1/cras_private_practice?user_id=eq.'+who.user.id;
+    if(request.method==='GET'){
+      const [record]=await sb(scope+'&select=original,draft,revision');
+      return json({record:record??null});
+    }
+    if(request.method!=='POST') fail('Operación no disponible.',404);
+    const {revision}=input??{};
+    if(!Number.isInteger(revision)||revision<0||revision>=2147483647) fail('Recargue la práctica antes de guardar.');
+    let draft;
+    try{draft=parsePractice(input.draft);}
+    catch(error){fail(error.message);}
+    const [record]=await sb(scope+'&revision=eq.'+revision+'&select=revision',{
+      method:'PATCH',prefer:'return=representation',
+      body:{draft,revision:revision+1,updated_at:new Date().toISOString()}
+    });
+    if(!record)fail('Este caso cambió en otra pestaña. Recargue la página antes de guardar.',409);
+    return json({revision:record.revision});
   }
   const asada = who.admin ? input?.asada ?? params.get('asada') : who.asada?.id;
   if(!uuid(asada)) fail('Seleccione una ASADA.');

@@ -1,4 +1,4 @@
-// An imported practice case stays in the current page. This module has no network operations.
+// An imported practice case stays in the current page. Private persistence is injected by the authenticated host.
 const groups=['cash','current','plant','other','payables','debt','contributions','retained','income','operating','administration','financial'];
 const creditGroups=new Set(['payables','debt','contributions','retained','income']);
 const format=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -88,7 +88,7 @@ function readInput(value){
  const n=(Number(m[2])*100+Number((m[3]??'').padEnd(2,'0')))*(m[1]?-1:1);
  return n;
 }
-export function mountPractice({renderDefault,table,download}){
+export function mountPractice({renderDefault,table,download,privateCase}){
  const $=id=>document.getElementById(id);
  const header=$('example').querySelector('.cras-example-heading');
  const scenario=$('example').querySelector('.cras-example-scenario');
@@ -97,9 +97,10 @@ export function mountPractice({renderDefault,table,download}){
  const resultLabel=$('example-surplus').previousElementSibling,defaultResultLabel=resultLabel.textContent;
  const section=document.createElement('section');
  section.className='cras-example-scenario cras-import';
- section.innerHTML='<div class="cras-example-toolbar"><div><h3>Caso contable privado</h3><span>Cargue un caso para editar sus cifras y descargar los estados.</span></div><label>Archivo de práctica <input id="practice-file" type="file" accept=".json,application/json"></label></div><p id="practice-status" role="status"></p><div id="practice-controls" hidden><div class="cras-example-toolbar"><button type="button" id="practice-restore">Restaurar cifras iniciales</button><button type="button" id="practice-save">Guardar caso modificado</button><button type="button" id="practice-clear">Volver al ejemplo general</button></div><details><summary>Editar cuentas de la balanza</summary><p>El saldo de noviembre es positivo para deudor y negativo para acreedor. Use Debe y Haber para registrar los movimientos de diciembre.</p><div class="cras-scroll" id="practice-editor"></div></details></div>';
+ section.innerHTML='<div class="cras-example-toolbar"><div><h3>Caso contable privado</h3><span>Cargue un caso para editar sus cifras y descargar los estados.</span></div><label>Archivo de práctica <input id="practice-file" type="file" accept=".json,application/json"></label></div><p id="practice-status" role="status"></p><div id="practice-controls" hidden><div class="cras-example-toolbar"><button type="button" id="practice-restore">Restaurar cifras iniciales</button><button type="button" id="practice-save-private" hidden>Guardar cambios de práctica</button><button type="button" id="practice-save">Descargar copia del caso</button><button type="button" id="practice-clear">Volver al ejemplo general</button></div><details><summary>Editar cuentas de la balanza</summary><p>El saldo de noviembre es positivo para deudor y negativo para acreedor. Use Debe y Haber para registrar los movimientos de diciembre.</p><div class="cras-scroll" id="practice-editor"></div></details></div>';
  header.after(section);
- let original=null,data=null;
+ let original=null,data=null,revision=null,saving=false;
+ const cloudButton=$('practice-save-private');
  const reportIds=['example-position','example-results','example-cash','example-equity','example-trial'];
  function render(){
   if(!data)return false;
@@ -119,9 +120,14 @@ export function mountPractice({renderDefault,table,download}){
   $('practice-editor').innerHTML='<table><thead><tr>'+headers.map(h=>'<th scope="col">'+safe(h)+'</th>').join('')+'</tr></thead><tbody>'+
    data.rows.map((r,i)=>'<tr><th scope="row">'+safe(r.code+' · '+r.name)+'</th>'+moneyFields.map(k=>'<td><input style="min-width:7em" inputmode="decimal" aria-label="'+safe(labels[k]+' · '+r.code)+'" data-row="'+i+'" data-key="'+k+'" value="'+(r[k]/100).toFixed(2)+'"></td>').join('')+'</tr>').join('')+'</tbody></table>';
  }
- function load(value){
-  original=parsePractice(value);
-  data=structuredClone(original);
+ function load(value,options={}){
+  const baseline=parsePractice(value);
+  const next=options.draft?parsePractice(options.draft):structuredClone(baseline);
+  original=baseline; data=next;
+  revision=options.revision??null;
+  cloudButton.hidden=revision===null;
+  $('practice-clear').hidden=revision!==null;
+  cloudButton.disabled=saving;
   subtitle.textContent=data.name+' · Diciembre '+data.year;
   resultLabel.textContent='Resultado anual';
   $('practice-controls').hidden=false;
@@ -142,11 +148,12 @@ export function mountPractice({renderDefault,table,download}){
    input.removeAttribute('aria-invalid');render();
   }catch(err){input.setAttribute('aria-invalid','true');$('example-pdf').disabled=true;$('practice-status').textContent=err.message;}
  });
- $('practice-restore').addEventListener('click',()=>load(original));
+ $('practice-restore').addEventListener('click',()=>load(original,{revision}));
  $('practice-clear').addEventListener('click',()=>{
-  data=null;original=null;subtitle.textContent=name;resultLabel.textContent=defaultResultLabel;$('practice-controls').hidden=true;
+  data=null;original=null;revision=null;subtitle.textContent=name;resultLabel.textContent=defaultResultLabel;$('practice-controls').hidden=true;
   scenario.hidden=false;journal.hidden=false;$('example-pdf').disabled=false;
   $('practice-editor').replaceChildren();$('practice-status').textContent='';renderDefault();
+  if(privateCase&&section.dataset.hasPrivateCase==='true')preload();
  });
  $('practice-save').addEventListener('click',()=>{
   if(!data||section.querySelector('[aria-invalid=true]'))return;
@@ -154,7 +161,32 @@ export function mountPractice({renderDefault,table,download}){
   const a=document.createElement('a');a.href=url;a.download='Caso-contable-practica-'+data.year+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
- return {load,render,exportPDF(){
+ async function preload(){
+  const pendingData=data;
+  $('practice-status').textContent='Abriendo caso privado…';
+  try{
+   const record=await privateCase.read();
+   if(data!==pendingData)return;
+   if(!record){$('practice-status').textContent='';return;}
+   load(record.original,{draft:record.draft,revision:record.revision});
+   section.dataset.hasPrivateCase='true';
+   $('practice-clear').textContent='Volver al caso precargado';
+   if(record.draft)$('practice-status').textContent+=' · Prueba guardada recuperada.';
+  }catch(error){$('practice-status').textContent=error.message;}
+ }
+ cloudButton.addEventListener('click',async()=>{
+  if(!data||revision===null||saving||section.querySelector('[aria-invalid=true]'))return;
+  saving=true; cloudButton.disabled=true;
+  const savedData=data;
+  try{
+   const result=await privateCase.save(structuredClone(data),revision);
+   if(data!==savedData)return;
+   revision=result.revision;
+   render();$('practice-status').textContent+=' · Prueba guardada en tu cuenta.';
+  }catch(error){if(data===savedData)$('practice-status').textContent=error.message;}
+  finally{saving=false;cloudButton.disabled=false;}
+ });
+ return {load,render,preload,exportPDF(){
   if(!data)return false;
   if($('example-pdf').disabled)return true;
   download({name:data.name,period:'Cierre '+data.year+' · comparativo '+(data.year-1),cover:true,
