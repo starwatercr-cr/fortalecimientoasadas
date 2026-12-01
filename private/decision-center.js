@@ -1,8 +1,9 @@
 import {decisionSummary} from './decision-model.js';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:1}),money=n=>'₡ '+Number(n).toLocaleString('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let initialized=null,lastLoaded=0;
 let asada='',asadas=[],who=null,s=null,data={},year=Number(today().slice(0,4)),month=Number(today().slice(5,7)),selected=month-1,filter='all',busy=false,agendaView='pending',agendaLimit=6,agendaRecords=new Map(),legacyReviewed=new Set(),storageOK=true,editing=null;
 $('dc-year').value=year;$('dc-cut').innerHTML=months.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');$('dc-cut').value=month;
-async function api(route){const r=await fetch('/api/'+route,{credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo consultar este apartado.');return d;}
+async function api(route){const r=await fetch('/api/'+route,{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo consultar este apartado.');return d;}
 function link(page,params={}){return page+'?'+new URLSearchParams({asada,year,month,from:'centro',...params});}
 const target=k=>({prevention:link('planes.html'),workplan:link('panel-gestion.html',{module:'workplan'}),budget:link('panel-gestion.html',{module:'budget',through:month}),board:link('panel-gestion.html',{module:'board'}),payments:link('panel-gestion.html',{module:'payments',paymentState:'Pendiente de aprobación'}),paying:link('panel-gestion.html',{module:'payments',paymentState:'Aprobado'}),cash:link('panel-gestion.html',{module:'cash'}),finance:link('panel-gestion.html',{module:'finance-summary'}),arrears:link('morosidad.html'),stock:link('bodega.html',{state:'attention'}),operations:link('operacion.html',{start:year+'-01-01',end:data.opsEnd,tab:'log'}),quality:link('operacion.html',{start:year+'-01-01',end:data.opsEnd,tab:'log'}),water:link('nuestra-agua.html',s?.water?{scenario:s.water.id}:{})})[k];
 const decisionIcons={
@@ -150,7 +151,35 @@ if(k==='water'){const w=s.water?.payload,r=s.waterResults,v=n=>n===null?'Datos p
 
 html+=newDetails(k,row);
 box.hidden=false;box.classList.remove('sw-panel-enter');box.innerHTML='<div class="dc-detail-top"><h2>'+titles[k]+'</h2><button type="button" class="button outline" data-close> cerrar detalle</button></div>'+html+'<p><a class="button primary" href="'+target(k)+'">Abrir '+({prevention:'Planes y seguimiento',workplan:'Plan anual de trabajo',budget:'presupuesto',board:'acuerdos de Junta',stock:'bodega',operations:'bitácora',water:'Nuestra agua',payments:'acuerdos de pago',paying:'acuerdos de pago',cash:'flujo de efectivo',finance:'Nuestras finanzas',arrears:'seguimiento de morosidad',quality:'bitácora y resultados de agua'}[k])+'</a></p>';if(animate){void box.offsetWidth;box.classList.add('sw-panel-enter');}box.focus();box.scrollIntoView({behavior:!animate||matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
-async function load(){if(busy)return;year=Number($('dc-year').value);month=Number($('dc-cut').value);asada=$('dc-asada').value;if(!asada){$('dc-content').innerHTML='<div class="dc-empty">Seleccione una ASADA para comenzar.</div>';return;}if(!Number.isInteger(year)||year<1900||year>2200)return;busy=true;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=true);$('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Consultando los registros de su ASADA…</p></div>';$('dc-status').textContent='Consultando información…';try{const opsEnd=[new Date(Date.UTC(year,month,0)).toISOString().slice(0,10),today()].sort()[0],start=year+'-01-01';const financial=who.admin||['Administración','Junta Directiva'].includes(who.role);const queries=[financial?api('panel-data?'+new URLSearchParams({asada,year})):Promise.resolve({records:[]}),api('warehouse-data?asada='+asada),start<=opsEnd?api('ops-data?'+new URLSearchParams({asada,start,end:opsEnd})):Promise.resolve({records:[]}),financial?api('arrears-data?asada='+encodeURIComponent(asada)):Promise.resolve({records:[]}),api('panel-planning?'+new URLSearchParams({asada,year})),api('plans-data?asada='+encodeURIComponent(asada))];const result=await Promise.allSettled(queries);data={opsEnd};['panel','warehouse','operations','arrears','planning','prevention'].forEach((k,i)=>{if(result[i].status==='fulfilled')data[k]=result[i].value;else data[k==='operations'?'opsError':k+'Error']=result[i].reason.message;});s=decisionSummary({...data,year,month,today:today()});filter='all';agendaView='pending';agendaLimit=6;selected=month-1;loadAgenda();draw();$('dc-status').textContent=result.some(r=>r.status==='rejected')?'Parte de la información no pudo consultarse. Los apartados afectados indican No disponible.':'Registros consultados. Abra cada indicador para revisar el detalle.';}catch(e){$('dc-status').textContent='No se pudo preparar el Centro: '+e.message;$('dc-content').innerHTML='<div class="dc-empty">Intente actualizar los registros.</div>';}finally{busy=false;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=false);}}
+async function load(){
+ if(busy||!who)return;
+ year=Number($('dc-year').value);month=Number($('dc-cut').value);asada=$('dc-asada').value;
+ if(!asada){$('dc-content').innerHTML='<div class="dc-empty">Seleccione una ASADA para comenzar.</div>';$('dc-status').textContent='';return;}
+ if(!Number.isInteger(year)||year<1900||year>2200||!Number.isInteger(month)||month<1||month>12)return;
+ busy=true;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=true);
+ $('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Consultando los registros de su ASADA…</p><p id="dc-load-progress" class="dc-state" aria-hidden="true">Preparando consultas…</p></div>';
+ try{
+  const opsEnd=[new Date(Date.UTC(year,month,0)).toISOString().slice(0,10),today()].sort()[0],start=year+'-01-01';
+  const financial=who.admin||['Administración','Junta Directiva'].includes(who.role);
+  let total=0,finished=0;
+  const progress=()=>{$('dc-status').textContent='Consultando información · '+finished+' de '+total+' consultas completadas.';const el=$('dc-load-progress');if(el)el.textContent=finished+' de '+total+' consultas completadas';};
+  const request=route=>{total++;const promise=api(route);return promise.finally(()=>{finished++;progress();});};
+  const scope=new URLSearchParams({asada,year}),asadaQuery=new URLSearchParams({asada});
+  const panel=financial?request('panel-data?'+scope):Promise.resolve({records:[]});
+  // panel-data already includes workplan and water records for exactly the same ASADA/year.
+  // If the full panel fails, retain the independent planning query as a fallback.
+  const planning=financial?panel.then(p=>({records:p.records.filter(r=>r.kind==='workplan'||r.kind==='water')}),()=>request('panel-planning?'+scope)):request('panel-planning?'+scope);
+  const queries=[panel,request('warehouse-data?'+asadaQuery),start<=opsEnd?request('ops-data?'+new URLSearchParams({asada,start,end:opsEnd})):Promise.resolve({records:[]}),financial?request('arrears-data?'+asadaQuery):Promise.resolve({records:[]}),planning,request('plans-data?'+asadaQuery)];
+  progress();
+  const result=await Promise.allSettled(queries);data={opsEnd};
+  ['panel','warehouse','operations','arrears','planning','prevention'].forEach((k,i)=>{if(result[i].status==='fulfilled')data[k]=result[i].value;else data[k==='operations'?'opsError':k+'Error']=result[i].reason.message;});
+  s=decisionSummary({...data,year,month,today:today()});filter='all';agendaView='pending';agendaLimit=6;selected=month-1;loadAgenda();draw();
+  const partial=result.some(r=>r.status==='rejected');lastLoaded=partial?0:Date.now();
+  $('dc-status').textContent=partial?'Parte de la información no pudo consultarse. Los apartados afectados indican No disponible.':'Registros consultados. Abra cada indicador para revisar el detalle.';
+ }catch(e){lastLoaded=0;$('dc-status').textContent='No se pudo preparar el Centro: '+e.message;$('dc-content').innerHTML='<div class="dc-empty">Intente actualizar los registros.</div>';}
+ finally{busy=false;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=false);}
+}
+
 $('dc-form').addEventListener('submit',e=>{e.preventDefault();load();});$('dc-asada').addEventListener('change',load);$('dc-content').addEventListener('click',e=>{const metric=e.target.closest('[data-finance]');if(metric){$('dc-finance-note').textContent=financeMessage(metric.dataset.finance);document.querySelectorAll('[data-finance]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.finance===metric.dataset.finance)));}const detail=e.target.closest('[data-detail]');if(detail){e.preventDefault();details(detail.dataset.detail,e.detail>0);}const v=e.target.closest('[data-agenda-view]');if(v){editing=null;agendaView=v.dataset.agendaView;agendaLimit=6;document.querySelectorAll('[data-agenda-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===v)));priorities();}
 const task=e.target.closest('[data-task-mode]');
 if(task){editing={key:task.dataset.taskKey,mode:task.dataset.taskMode};priorities();document.querySelector('[data-task-form] input,[data-task-form] textarea')?.focus();}
@@ -176,4 +205,23 @@ accountToggle.hidden=false;
 accountToggle.addEventListener('click',()=>accountToggle.setAttribute('aria-expanded',String(accountToggle.getAttribute('aria-expanded')!=='true')));
 const menu=document.querySelector('.menu-toggle');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));menu.closest('.sw-side').classList.toggle('sw-expanded',open);});
 }
-(async()=>{try{who=await api('me');const d=await api('panel-asadas');asadas=d.asadas;const q=new URLSearchParams(location.search),requested=q.get('asada');$('dc-asada').innerHTML='<option value="">Seleccione una ASADA</option>'+asadas.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('');if(asadas.some(a=>a.id===requested))$('dc-asada').value=requested;else if(asadas.length===1)$('dc-asada').value=asadas[0].id;const y=Number(q.get('year'));if(y>=1900&&y<=2200&&Number.isInteger(y)){$('dc-year').value=y;$('dc-cut').value=y<year?12:month;}const cut=Number(q.get('month'));if(Number.isInteger(cut)&&cut>=1&&cut<=12)$('dc-cut').value=cut;await load();}catch(e){$('dc-status').textContent=e.message;}})();
+export async function openDecisionCenter(session){
+ if(initialized){
+  await initialized;
+  if(!busy&&$('dc-asada').value&&Date.now()-lastLoaded>60000)await load();
+  return;
+ }
+ initialized=(async()=>{
+  who=session||await api('me');
+  // For members, /api/me already returns exactly the ASADA that panel-asadas returns.
+  asadas=!who.admin&&who.asada?.id?[who.asada]:(await api('panel-asadas')).asadas;
+  const q=new URLSearchParams(location.search),requested=q.get('asada');
+  $('dc-asada').innerHTML='<option value="">Seleccione una ASADA</option>'+asadas.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');
+  if(asadas.some(a=>a.id===requested))$('dc-asada').value=requested;else if(asadas.length===1)$('dc-asada').value=asadas[0].id;
+  const y=Number(q.get('year'));if(y>=1900&&y<=2200&&Number.isInteger(y)){$('dc-year').value=y;$('dc-cut').value=y<year?12:month;}
+  const cut=Number(q.get('month'));if(Number.isInteger(cut)&&cut>=1&&cut<=12)$('dc-cut').value=cut;
+  await load();
+ })();
+ try{await initialized;}catch(e){initialized=null;throw e;}
+}
+if(!$('sw-priorities-panel'))openDecisionCenter().catch(e=>{$('dc-status').textContent=e.message;});

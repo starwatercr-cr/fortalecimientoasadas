@@ -46,14 +46,26 @@ const descriptions={finanzas:'Contabilidad, presupuesto, caja y activos.',agua:'
 if(choose&&list.length){const areas=AREAS.map(a=>({a,count:list.filter(t=>t.areas[0]===a.id).length})).filter(x=>x.count);$('sw-area-title').textContent='Explore por área';$('sw-count').textContent=areas.length+' áreas · '+list.length+' herramientas';$('sw-grid').innerHTML='<section class="sw-area-group sw-area-chooser" aria-label="Áreas de trabajo">'+areas.map(({a,count})=>'<button type="button" class="sw-area-choice" data-open-area="'+a.id+'" data-tone="'+a.id+'"><span class="sw-area-choice-icon">'+icon(a.icon)+'</span><span class="sw-area-choice-info"><strong>'+safe(a.name)+'</strong><small>'+safe(descriptions[a.id]||'')+'</small></span><span class="sw-area-choice-count">'+count+' '+(count===1?'herramienta':'herramientas')+'</span><span class="sw-area-choice-arrow" aria-hidden="true">→</span></button>').join('')+'</section>';return;}
 const back=area!=='all'?'<button type="button" class="sw-area-back" data-open-area="all">← Todas las secciones</button>':'';
 $('sw-grid').innerHTML=back+(list.length?list.map(card).join(''):'<p class="sw-empty">'+(tab==='favorites'?'Marque una herramienta con la estrella para tenerla aquí.':tab==='recent'?'Las herramientas que utilice aparecerán aquí.':'No hay herramientas autorizadas que coincidan con la búsqueda.')+'</p>');}
-let prioritiesActive=false,prioritiesModule=null;
+let prioritiesActive=false,prioritiesModule=null,prioritiesStarted=false;
+function preparePriorities(){
+ if(!who||who.external)return null;
+ if(!prioritiesModule){prioritiesModule=import('./decision-center.js?v=79');prioritiesModule.catch(()=>{prioritiesModule=null;});}
+ return prioritiesModule;
+}
+// Fetch the protected module on intent only; no ASADA data is requested until the view opens.
+$('decision-center-entry')?.addEventListener('pointerenter',preparePriorities);
+$('decision-center-entry')?.addEventListener('focus',preparePriorities);
 function prioritiesURL(open){const u=new URL(location.href);if(open)u.searchParams.set('vista','prioridades');else u.searchParams.delete('vista');if(area==='all')u.searchParams.delete('area');else u.searchParams.set('area',area);return u.pathname+u.search+u.hash;}
 async function openPriorities({navigate=true}={}){
  const panel=$('sw-priorities-panel');if(!panel||!who||who.external)return;
  prioritiesActive=true;$('sw-content').hidden=true;root.querySelector('.sw-heading').hidden=true;panel.hidden=false;root.classList.add('dc-shell');$('decision-center-entry')?.setAttribute('aria-expanded','true');
  if(navigate&&new URLSearchParams(location.search).get('vista')!=='prioridades')history.pushState({},'',prioritiesURL(true));
  $('sw-priorities-title').focus({preventScroll:true});panel.scrollIntoView({block:'start',behavior:'smooth'});
- try{if(!prioritiesModule)prioritiesModule=import('./decision-center.js?v=78');await prioritiesModule;}catch(error){prioritiesModule=null;$('dc-status').textContent='No se pudieron cargar las prioridades. Vuelva a intentarlo.';}
+ try{
+  if(!prioritiesStarted){$('dc-status').textContent='Preparando prioridades…';$('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Preparando prioridades de su ASADA…</p></div>';}
+  const module=await preparePriorities();if(!prioritiesActive||!module)return;
+  prioritiesStarted=true;await module.openDecisionCenter(who);
+ }catch(error){prioritiesStarted=false;prioritiesModule=null;$('dc-status').textContent='No se pudieron cargar las prioridades. Vuelva a intentarlo.';$('dc-content').innerHTML='<div class="dc-empty">Vuelva a abrir Prioridades para intentar de nuevo.</div>';}
 }
 function closePriorities({navigate=true,focus=false}={}){
  if(!prioritiesActive)return;const panel=$('sw-priorities-panel');prioritiesActive=false;panel.hidden=true;$('sw-content').hidden=false;root.querySelector('.sw-heading').hidden=false;root.classList.remove('dc-shell');$('decision-center-entry')?.setAttribute('aria-expanded','false');
