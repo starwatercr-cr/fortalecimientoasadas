@@ -13,15 +13,48 @@ async function load(asada){
  current=d.letterhead;scope=d.asada?.id;return current;
 }
 const lines=p=>[p.tax?'Cédula jurídica: '+p.tax:'',[p.phone?'Teléfono: '+p.phone:'',p.email||''].filter(Boolean).join(' · '),p.address||''].filter(Boolean);
-function htmlFor(p){if(p.enabled===false)return '';return '<div class="asada-letterhead" style="display:flex;align-items:center;gap:18px;break-inside:avoid;border-bottom:1px solid #cbdfe3;padding-bottom:14px;margin-bottom:22px;color:#173747;font:10pt Open Sans,Arial,sans-serif">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="Logo de la ASADA" style="display:block;max-width:110px;max-height:72px;object-fit:contain">':'')+'<div><strong style="display:block;font-size:14pt;margin-bottom:5px">'+esc(p.name||'Nombre de la ASADA')+'</strong>'+lines(p).map(s=>'<div style="line-height:1.5;overflow-wrap:anywhere">'+esc(s)+'</div>').join('')+'</div></div>';}
-function printTypography(){const f=window.SWDocumentFonts;if(!f)return '';return '<style>@font-face{font-family:SWDocumentSans;src:url(data:font/ttf;base64,'+f.regular+') format("truetype");font-weight:400}@font-face{font-family:SWDocumentSans;src:url(data:font/ttf;base64,'+f.bold+') format("truetype");font-weight:600 900}@media print{body,body table,body .asada-letterhead{font-family:SWDocumentSans,Arial,sans-serif!important}body h1,body h2,body h3{color:#173747}body .asada-letterhead{border-bottom-color:#cbdfe3!important}}</style>';}
+function htmlFor(p){if(p.enabled===false)return '';return '<div class="asada-letterhead" style="display:flex;align-items:center;gap:18px;break-inside:avoid;border-bottom:2px solid #147780;padding-bottom:13px;margin-bottom:20px;color:#173747;font:10pt SWDocumentSans,DM Sans,Arial,sans-serif">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="Logo de la ASADA" style="display:block;max-width:110px;max-height:72px;object-fit:contain">':'')+'<div><strong style="display:block;font-size:14pt;font-weight:700;line-height:1.25;margin-bottom:5px;overflow-wrap:anywhere">'+esc(p.name||'Nombre de la ASADA')+'</strong>'+lines(p).map(s=>'<div style="line-height:1.5;overflow-wrap:anywhere">'+esc(s)+'</div>').join('')+'</div></div>';}
+function printTypography(){
+ const f=window.SWDocumentFonts,fonts=f?'@font-face{font-family:SWDocumentSans;src:url(data:font/ttf;base64,'+f.regular+') format("truetype");font-weight:400;font-display:swap}@font-face{font-family:SWDocumentSans;src:url(data:font/ttf;base64,'+f.bold+') format("truetype");font-weight:600 900;font-display:swap}':'';
+ return '<style>'+fonts+`@media print{
+ body,body table,body .asada-letterhead{font-family:SWDocumentSans,Arial,sans-serif!important}
+ body{background:white!important;color:#173747}
+ body h1,body h2,body h3{color:#173747;break-after:avoid-page;page-break-after:avoid;line-height:1.24}
+ body h1{font-weight:700;letter-spacing:-.018em}
+ body h2,body h3{font-weight:700}
+ body>header:has(>h1){border-bottom:1px solid #cbdfe3!important;border-left:3px solid #147780;padding:8px 0 12px 12px;margin:0 0 16px;break-inside:avoid}
+ body>header:has(>h1)>h1{margin-top:0}
+ body .asada-letterhead{border-bottom-color:#147780!important;break-inside:avoid;page-break-inside:avoid}
+ body .asada-letterhead img{display:block!important;object-fit:contain}
+ body :is(.asada-letterhead,thead,th){print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body thead{display:table-header-group}
+ body tfoot{display:table-footer-group}
+ body tr{break-inside:avoid;page-break-inside:avoid}
+ body th{background:#eaf3f4!important;color:#173747!important;border-bottom-color:#bbd3d9!important}
+ body :is(td,th){overflow-wrap:anywhere}
+ body p,body li{orphans:3;widows:3}
+ body :is(.site-header,.sw-workspace-navigation,.portal-session,.whatsapp-float,.sw-support-float,.sw-workspace-nav-status,.sw-action-icon){display:none!important}
+ }</style>`;
+}
+async function readyToPrint(d){
+ if(!d)return;
+ const jobs=[...d.images].map(im=>typeof im.decode==='function'?im.decode():Promise.resolve());
+ if(d.fonts){jobs.push(d.fonts.load('400 10pt SWDocumentSans'),d.fonts.load('700 10pt SWDocumentSans'),d.fonts.ready);}
+ let timer;try{await Promise.race([Promise.allSettled(jobs),new Promise(resolve=>{timer=setTimeout(resolve,2500);})]);}finally{clearTimeout(timer);}
+}
+async function printFrame(frame){
+ if(!frame?.contentDocument||!frame.contentWindow)throw Error('No se pudo preparar el documento para imprimir.');
+ await readyToPrint(frame.contentDocument);
+ if(!frame.isConnected)throw Error('La vista de impresión ya no está disponible.');
+ frame.contentWindow.focus();frame.contentWindow.print();
+}
 async function html(){return printTypography()+htmlFor(await load());}
 function get(){if(!current)return null;if(active()&&scope!==active())throw Error('Actualice el membrete antes de descargar.');return current.enabled===false?null:current;}
-function pdf(doc){const p=get();if(!p)return 0;const font=doc.getFont(),size=doc.getFontSize(),color=doc.getTextColor();const x=19,width=doc.internal.pageSize.getWidth()-38;let tx=x,y=20,w=width;let family='helvetica';if(window.SWDocumentFonts){family='SWDocumentLetterhead';for(const [style,key]of [['normal','regular'],['bold','bold']]){const file=family+'-'+style+'.ttf';doc.addFileToVFS(file,window.SWDocumentFonts[key]);doc.addFont(file,family,style);}}
+function pdf(doc){const p=get();if(!p)return 0;const font=doc.getFont(),size=doc.getFontSize(),color=doc.getTextColor(),drawColor=doc.getDrawColor?.(),lineWidth=doc.getLineWidth?.();const x=19,width=doc.internal.pageSize.getWidth()-38;let tx=x,y=20,w=width;let family='helvetica';if(window.SWDocumentFonts){family='SWDocumentLetterhead';for(const [style,key]of [['normal','regular'],['bold','bold']]){const file=family+'-'+style+'.ttf';doc.addFileToVFS(file,window.SWDocumentFonts[key]);doc.addFont(file,family,style);}}
  if(p.logo){const props=doc.getImageProperties(p.logo),scale=Math.min(28/props.width,22/props.height);doc.addImage(p.logo,'PNG',x,14,props.width*scale,props.height*scale);tx+=34;w-=34;}
  doc.setFont(family,'bold');doc.setTextColor(16,55,70);doc.setFontSize(11);for(const l of doc.splitTextToSize(p.name||'ASADA',w)){doc.text(l,tx,y);y+=4.5;}
  doc.setFont(family,'normal');doc.setFontSize(8);for(const text of lines(p)){for(const l of doc.splitTextToSize(text,w)){doc.text(l,tx,y);y+=3.7;}}
- y=Math.max(y,38);doc.setDrawColor(205,224,226);doc.line(x,y,width+x,y);doc.setFont(font.fontName,font.fontStyle);doc.setFontSize(size);doc.setTextColor(color);return y+9;
+ y=Math.max(y,38);doc.setDrawColor(205,224,226);doc.setLineWidth(.22);doc.line(x,y,width+x,y);doc.setDrawColor(20,119,128);doc.setLineWidth(.7);doc.line(x,y,x+Math.min(30,width),y);if(drawColor!==undefined)doc.setDrawColor(drawColor);if(lineWidth!==undefined)doc.setLineWidth(lineWidth);doc.setFont(font.fontName,font.fontStyle);doc.setFontSize(size);doc.setTextColor(color);return y+9;
 }
 async function word(asada){const p=await load(asada);if(p.enabled===false)return [];const {Paragraph,TextRun,ImageRun,TabStopType}=window.docx;const out=[];
  if(p.logo){const im=await new Promise((resolve,reject)=>{const x=new Image();x.onload=()=>resolve(x);x.onerror=()=>reject(Error('No se pudo leer el logo.'));x.src=p.logo;});const scale=Math.min(120/im.width,65/im.height);out.push(new Paragraph({keepNext:true,spacing:{after:120},children:[new ImageRun({type:'png',data:Uint8Array.from(atob(p.logo.split(',')[1]),c=>c.charCodeAt(0)),transformation:{width:Math.round(im.width*scale),height:Math.round(im.height*scale)}})]}));}
@@ -45,8 +78,8 @@ function excel(files){const p=get();if(!p)return files;const E=new TextEncoder()
  sheet+='<drawing r:id="rId1"/>';if(!/Extension="png"/.test(content))content=content.replace('</Types>','<Default Extension="png" ContentType="image/png"/></Types>');content=content.replace('</Types>','<Override PartName="/xl/drawings/'+draw+'" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>');}
  write(contentName,content);files.push(['xl/worksheets/sheet'+idx+'.xml',sheet+'</worksheet>']);return files;
 }
-async function print(){const h=await html();document.getElementById('asada-print-letterhead')?.remove();const node=document.createElement('div');node.id='asada-print-letterhead';node.innerHTML=h;node.style.display='none';const style=document.createElement('style');style.textContent='@media print{#asada-print-letterhead{display:block!important;break-inside:avoid}.asada-letterhead img{display:block!important}}';node.append(style);const target=document.querySelector('#nf-report:not([hidden]),#water-result,main')||document.body;target.prepend(node);await Promise.all([...node.querySelectorAll('img')].map(im=>im.decode().catch(()=>{})));window.print();}
-window.SWLetterhead={load,get,pdf,word,html,htmlFor,excel,print};
+async function print(){const h=await html();document.getElementById('asada-print-letterhead')?.remove();const node=document.createElement('div');node.id='asada-print-letterhead';node.innerHTML=h;node.style.display='none';const style=document.createElement('style');style.textContent='@media print{#asada-print-letterhead{display:block!important;break-inside:avoid}.asada-letterhead img{display:block!important}}';node.append(style);const target=document.querySelector('#nf-report:not([hidden]),#water-result,main')||document.body;target.prepend(node);await readyToPrint(document);window.print();}
+window.SWLetterhead={load,get,pdf,word,html,htmlFor,excel,print,printFrame};
 if(document.querySelector&&!ids.some(id=>document.getElementById(id))){bootPromise=(async()=>{try{const me=await fetch('/api/me',{credentials:'same-origin'});if(!me.ok)return;const user=await me.json();if(!user.admin)return;const r=await fetch('/api/panel-asadas',{credentials:'same-origin'});if(!r.ok)return;const d=await r.json();const box=document.createElement('section');box.className='water-panel';box.innerHTML='<label>ASADA para el membrete del documento<select id="lh-asada"><option value="">Seleccione la ASADA</option>'+d.asadas.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select></label><p>El documento utilizará el logo y los datos oficiales de la ASADA seleccionada.</p>';(document.querySelector('main .wrap,main')||document.body).prepend(box);}catch{}})();}
 
 })();

@@ -3,7 +3,7 @@
   'use strict';
   const NS='http://www.w3.org/2000/svg';
   const shapes={
-    next:'m9 18 6-6-6-6', back:'m15 18-6-6 6-6', download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+    printer:'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7zM17 11h.01',next:'m9 18 6-6-6-6', back:'m15 18-6-6 6-6', download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
     people:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m19 0v-2a4 4 0 0 0-3-3.9M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m7-7.9a4 4 0 0 1 0 7.8',
     report:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 18v-3m4 3v-7m4 7v-5',
     book:'M12 7v14M3 4c4-1 7 0 9 3 2-3 5-4 9-3v15c-4-1-7 0-9 2-2-2-5-3-9-2Z',
@@ -41,6 +41,15 @@
     // Soften marketing text links only; leave existing form/action buttons intact.
     if(el.matches('a.star-card-link,.seo-cards article a,.seo-links a')&&!el.matches('.button,.primary,.outline'))el.classList.add('sw-soft-cta');
   }
+  function enhanceAction(el){
+    if(el.closest('[contenteditable="true"],select,textarea'))return;
+    const label=el.textContent.trim().replace(/\s+/g,' ');
+    const kind=/^Imprimir(?:\s|$|\/)/i.test(label)?'printer':/^(?:Descargar(?:\s+[^\n]*)?\bPDF\b|Guardar PDF\b|Ficha PDF\b|PDF (?:para|de)\b)/i.test(label)?'download':'';
+    const current=el.querySelector(':scope > .sw-action-icon');
+    if(current){if(current.dataset.kind===kind)return;current.remove();}
+    if(!kind||el.querySelector('svg')||el.querySelector('img'))return;
+    const badge=document.createElement('span');badge.className='sw-action-icon';badge.dataset.kind=kind;badge.setAttribute('aria-hidden','true');badge.append(svg(kind));el.prepend(badge);
+  }
   function cardKind(title){
     if(/negativa|disponibilidad/i.test(title))return 'search';
     if(/estudios? técnicos?|diagnóstico|informe|proyecciones/i.test(title))return 'report';
@@ -69,14 +78,14 @@
     if(root.nodeType!==Node.ELEMENT_NODE&&root.nodeType!==Node.DOCUMENT_NODE)return;
     if(root.matches?.(cards))enhanceCard(root);
     root.querySelectorAll(cards).forEach(enhanceCard);
-    if(root.matches?.(targets))direction(root);
-    root.querySelectorAll(targets).forEach(direction);
+    if(root.matches?.(targets)){direction(root);enhanceAction(root);}
+    root.querySelectorAll(targets).forEach(el=>{direction(el);enhanceAction(el);});
   }
   function init(){
     scan(document);
     const pending=new Set();let scheduled=false;
     const flush=()=>{scheduled=false;const batch=[...pending];pending.clear();for(const root of batch)if(root.isConnected)scan(root);};
-    const queue=el=>{if(!el||el.closest?.('.sw-direction-icon,.sw-card-icon'))return;pending.add(el.closest?.(targets+','+cards)||el);if(!scheduled){scheduled=true;requestAnimationFrame(flush);}};
+    const queue=el=>{if(!el||el.closest?.('.sw-direction-icon,.sw-card-icon,.sw-action-icon'))return;pending.add(el.closest?.(targets+','+cards)||el);if(!scheduled){scheduled=true;requestAnimationFrame(flush);}};
     new MutationObserver(changes=>{for(const change of changes){if(change.type==='characterData')queue(change.target.parentElement);else for(const node of change.addedNodes){if(node.nodeType===Node.ELEMENT_NODE)queue(node);else if(node.nodeType===Node.TEXT_NODE)queue(node.parentElement);}}}).observe(document.body,{childList:true,subtree:true,characterData:true});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

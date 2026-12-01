@@ -13,3 +13,5 @@ a.sw-soft-cta:focus-visible{outline:3px solid #27b5c5;outline-offset:3px}
 .star-service-grid .star-card p{margin-bottom:14px}
 @media(prefers-reduced-motion:reduce){a.sw-soft-cta{transition:none}}
 @media(max-width:580px){.sw-card-icon{width:36px;height:36px;margin-bottom:10px}.sw-card-icon svg{width:20px;height:20px}a.sw-soft-cta{padding:7px 10px}.sw-initial-diagnostic.sw-has-line-icon>div:first-child{grid-template-columns:34px minmax(0,1fr);column-gap:9px}.sw-initial-diagnostic.sw-has-line-icon>div:first-child>.sw-card-icon{width:34px;height:34px}}
+
+.sw-action-icon{display:inline-flex;align-items:center;justify-content:center;vertical-align:-.16em;width:1.12em;height:1.12em;flex:0 0 auto;line-height:1;margin-inline-end:.42em;color:inherit;pointer-events:none}.sw-action-icon svg{width:100%;height:100%;display:block}@media print{.sw-action-icon{display:none!important}}
