@@ -1,3 +1,4 @@
+import {reportDates,buildBoardReport} from './board-report.mjs';
 import '../../public/project-model.js';
 import {preserveFieldReport} from './field-orders.mjs';
 import {agreementMatches,agreementProgress,agreementWithProgress} from './agreement-search.mjs';
@@ -164,6 +165,11 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
   return json({record:updated[0]});
  }
  if(api==='panel-monthly'&&request.method==='GET'){
+  if(url.searchParams.has('start')||url.searchParams.has('end')){
+   if(who.external||!who.admin&&!['Administración','Junta Directiva'].includes(who.role))fail('El informe integral está reservado a la Administración y la Junta Directiva de la ASADA.',403);
+   const {start,end}=reportDates(year,url.searchParams,fail);
+   return json(await buildBoardReport({sb,asada,year,start,end,uuid}));
+  }
   const month=Number(url.searchParams.get('month'));if(!Number.isInteger(month)||month<1||month>12)fail('Seleccione un mes válido.');
   const first=year+'-'+String(month).padStart(2,'0')+'-01',last=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
   const rows=await sb('/rest/v1/operation_records?asada_id=eq.'+asada.id+'&deleted=eq.false&date=gte.'+first+'&date=lte.'+last+'&select=kind,payload,reviewed_at&limit=1000');
