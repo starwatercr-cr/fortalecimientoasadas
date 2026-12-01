@@ -1,7 +1,7 @@
 export function buildSubscriberPDF({name,scope,filenames,threshold,increase,category,subscriber,comments,analysis,rows,view,adjustments=[],metric='consumption'}){
  if(!window.jspdf?.jsPDF||!window.AsadaDiagnosticFonts)throw Error('No se pudo cargar el generador PDF. Actualice la página.');
  const num=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:2}),money=n=>'₡'+num(n),doc=new window.jspdf.jsPDF({unit:'mm',format:'letter',compress:true});
- for(const [style,key] of [['normal','regular'],['bold','bold']]){doc.addFileToVFS('Abonados-'+style+'.ttf',window.AsadaDiagnosticFonts[key]);doc.addFont('Abonados-'+style+'.ttf','Abonados',style);}
+ for(const [style,key] of [['normal','regular'],['bold','bold']]){doc.addFileToVFS('Abonados-'+style+'.ttf',(window.SWDocumentFonts||window.AsadaDiagnosticFonts)[key]);doc.addFont('Abonados-'+style+'.ttf','Abonados',style);}
  const ink=[16,62,85],teal=[8,127,140],grey=[75,99,111],width=175;
  let y=Math.max(22,window.SWLetterhead?.pdf(doc)||0);
  const font=(size,bold=false,color=ink)=>{doc.setFont('Abonados',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};

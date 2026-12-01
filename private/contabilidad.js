@@ -338,11 +338,11 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
     putOnlyUsedFonts:true,
     compress:true,
   });
-  const fonts=window.AsadaDiagnosticFonts;
-  const family=fonts?'DejaVu Sans':'helvetica';
+  const fonts=window.SWDocumentFonts||window.AsadaDiagnosticFonts;
+  const family=fonts?'Document Sans':'helvetica';
   if(fonts){
     for(const [style,key] of [['normal','regular'],['bold','bold']]){
-      const file='DejaVuSans-'+style+'.ttf';
+      const file='DocumentSans-'+style+'.ttf';
       doc.addFileToVFS(file,fonts[key]);
       doc.addFont(file,family,style);
     }
@@ -371,15 +371,12 @@ async function downloadReports({name,period,detail,reports,filename,cover=false}
   });
 
   if(cover){
-    doc.setFillColor(...navy);
-    doc.rect(0,0,pageWidth(),99,'F');
-    doc.setFillColor(...teal);
-    doc.rect(0,99,pageWidth(),2,'F');
-    font(11,'bold',[255,255,255]);
+    line(margin,17,pageWidth()-margin,teal);
+    font(11,'bold',teal);
     doc.text('CONTABILIDAD REGULATORIA',margin,24);
-    font(31,'bold',[255,255,255]);
+    font(31,'bold',navy);
     doc.text('Estados financieros',margin,55);
-    font(17,'normal',[229,241,247]);
+    font(17,'normal',muted);
     doc.text(clean(name),margin,73);
     font(10,'bold',teal);
     doc.text('PERÍODOS COMPARATIVOS',margin,124);

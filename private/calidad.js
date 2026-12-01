@@ -27,7 +27,7 @@ export async function buildQualityWord(report,tasks,asadaId){
  for(const r of report.results){const brief=compactQualityResult(r);c.push(p(r.name,HeadingLevel.HEADING_2),p('Resultado: '+r.reported+' '+r.unit+' · '+brief.title),p('Referencia: '+r.criterion),...(brief.priority?[p('Prioridad: '+brief.priority)]:[]),p('Qué hacer: '+brief.action));}
  if(tasks.length){c.push(p('Seguimiento acordado',HeadingLevel.HEADING_1));for(const t of tasks)c.push(p(t.name,HeadingLevel.HEADING_2),p('Acción: '+(t.action||'[Pendiente de acordar]')),p('Responsable: '+(t.owner||'[Pendiente]')+' · Fecha de verificación: '+(t.deadline||'[Pendiente]')),p('Estado / verificación: '+(t.state||'[Pendiente]')));}
  c.push(p('Referencia: Decreto 38924-S, anexo 1, cuadros 1–6. Los valores de alerta no se confunden con máximos admisibles. Esta lectura corresponde a los parámetros de esta muestra; no certifica la potabilidad del acueducto ni sustituye el informe de laboratorio.'),p('Firma: __________________________________________'));
- return Packer.toBlob(new Document({creator:d.name||'ASADA',title:'Resumen de calidad del agua',styles:{default:{document:{run:{font:'Arial',size:22,color:'000000'}}}},sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1080,right:1440,bottom:1080,left:1440}}},children:c}]}));
+ return Packer.toBlob(new Document({creator:d.name||'ASADA',title:'Resumen de calidad del agua',styles:{default:{document:{run:{font:'Open Sans',size:22,color:'000000'}}}},sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1080,right:1440,bottom:1080,left:1440}}},children:c}]}));
 }
 function initQuality(){
  const $=id=>document.getElementById(id);if(!$('quality-upload-form'))return;

@@ -31,11 +31,11 @@ const exclusions=[
 export async function makeProposalPDF(p,id,sourceInvitationId=null){
  await Promise.all([loadScript('/assets/jspdf.umd.min.js',()=>globalThis.jspdf?.jsPDF),loadScript('/assets/diagnostic-fonts.js',()=>globalThis.AsadaDiagnosticFonts)]);
  const doc=new globalThis.jspdf.jsPDF({format:'letter',unit:'mm',compress:true});
- for(const [style,key] of [['normal','regular'],['bold','bold']]){const f='Proposal-'+style+'.ttf';doc.addFileToVFS(f,globalThis.AsadaDiagnosticFonts[key]);doc.addFont(f,'Proposal',style);}
- const ref=proposalReference(id,p.date,sourceInvitationId),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=19,AW=W-2*M,navy=[16,55,70],teal=[8,112,127],muted=[72,100,111],ink=[27,53,65],line=[209,224,227],pale=[239,247,247],white=[255,255,255],bottom=H-24;let logo=null,y=0;
- try{const r=await fetch('/assets/logo.png');if(r.ok){const blob=await r.blob();logo=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(blob);});}}catch{}
+ for(const [style,key] of [['normal','regular'],['bold','bold']]){const f='Proposal-'+style+'.ttf';doc.addFileToVFS(f,(globalThis.SWDocumentFonts||globalThis.AsadaDiagnosticFonts)[key]);doc.addFont(f,'Proposal',style);}
+ const ref=proposalReference(id,p.date,sourceInvitationId),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=19,AW=W-2*M,navy=[16,55,70],teal=[8,112,127],muted=[72,100,111],ink=[27,53,65],line=[209,224,227],pale=[239,247,247],white=[255,255,255],bottom=H-24;let y=0;
+
  const font=(size,bold=false,color=ink)=>{doc.setFont('Proposal',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
- function head(){doc.setFillColor(...navy);doc.rect(0,0,W,20,'F');if(logo){try{const props=doc.getImageProperties(logo),h=11.5,w=h*props.width/props.height;doc.addImage(logo,'PNG',M,4.1,w,h);}catch{logo=null;}}if(!logo){font(13,true,white);doc.text('STAR WATER',M,12);}font(7.7,false,[218,239,239]);doc.text(sourceInvitationId?'REFERENCIA DE SOLICITUD':'REFERENCIA DE PROPUESTA',W-M,8.2,{align:'right'});font(10,true,white);doc.text(ref,W-M,13.9,{align:'right'});doc.setFillColor(...teal);doc.rect(0,20,W,1.1,'F');y=32;}
+ function head(){if(globalThis.SWDocumentBrand)try{doc.addImage(globalThis.SWDocumentBrand,'PNG',M,9,12.2,13);}catch{}font(13,true,navy);doc.text('STAR WATER',M+(globalThis.SWDocumentBrand?15:0),14.7);font(7.1,false,muted);doc.text('SOLUCIONES INNOVADORAS',M+(globalThis.SWDocumentBrand?15:0),19);font(7.7,false,muted);doc.text(sourceInvitationId?'REFERENCIA DE SOLICITUD':'REFERENCIA DE PROPUESTA',W-M,12,{align:'right'});font(10,true,navy);doc.text(ref,W-M,19,{align:'right'});doc.setDrawColor(...line);doc.setLineWidth(.3);doc.line(M,26,W-M,26);doc.setDrawColor(...teal);doc.setLineWidth(.8);doc.line(M,26,M+23,26);doc.setLineWidth(.2);y=34;}
  function page(){doc.addPage();head();}
  function ensure(h){if(y+h>bottom)page();}
  function measured(t,size,bold,width=AW){font(size,bold);return doc.splitTextToSize(String(t),width);}

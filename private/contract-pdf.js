@@ -39,12 +39,12 @@ export async function buildContractPDF(input){
  const data=contractParagraphs(input);
  if(!window.jspdf?.jsPDF||!window.AsadaDiagnosticFonts)throw Error('No se cargó el generador PDF. Actualice la página.');
  const doc=new window.jspdf.jsPDF({unit:'mm',format:'letter',compress:true,putOnlyUsedFonts:true});
- for(const [style,key]of [['normal','regular'],['bold','bold']]){const name='Contract-'+style+'.ttf';doc.addFileToVFS(name,window.AsadaDiagnosticFonts[key]);doc.addFont(name,'Contract',style);}
- const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),x=17,width=W-x*2,bottom=H-17,navy=[16,54,65],teal=[9,112,125],ink=[27,44,53],muted=[77,103,114],white=[255,255,255];let y=22,logo=null;
- try{const r=await fetch('/assets/logo.png');if(r.ok){const b=await r.blob();logo=await new Promise((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(b);});}}catch{}
+ for(const [style,key]of [['normal','regular'],['bold','bold']]){const name='Contract-'+style+'.ttf';doc.addFileToVFS(name,(window.SWDocumentFonts||window.AsadaDiagnosticFonts)[key]);doc.addFont(name,'Contract',style);}
+ const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),x=17,width=W-x*2,bottom=H-17,navy=[16,54,65],teal=[9,112,125],ink=[27,44,53],muted=[77,103,114],white=[255,255,255];let y=24;
+
  doc.setProperties({title:'Contrato '+data.identifier+' - '+data.c.legalName,author:'Star Water',subject:data.c.templateVersion});
  const font=(size=9.5,bold=false,color=ink)=>{doc.setFont('Contract',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);};
- function header(){doc.setFillColor(...navy);doc.rect(0,0,W,15,'F');if(logo){try{const prop=doc.getImageProperties(logo),ht=8.8;doc.addImage(logo,'PNG',x,3,ht*prop.width/prop.height,ht);}catch{logo=null;}}if(!logo){font(12,true,white);doc.text('STAR WATER',x,10);}font(8,true,white);doc.text('CONTRATO N.º '+data.identifier,W-x,7,{align:'right'});font(7,false,[207,231,231]);doc.text('Servicio para ASADAS',W-x,11,{align:'right'});y=22;}
+ function header(){if(globalThis.SWDocumentBrand)try{doc.addImage(globalThis.SWDocumentBrand,'PNG',x,5,8.4,9);}catch{}font(11,true,navy);doc.text('STAR WATER',x+(globalThis.SWDocumentBrand?11:0),10.5);font(7.7,true,navy);doc.text('CONTRATO N.º '+data.identifier,W-x,8,{align:'right'});font(7,false,muted);doc.text('Servicio para ASADAS',W-x,13,{align:'right'});doc.setDrawColor(205,224,226);doc.setLineWidth(.25);doc.line(x,17,W-x,17);doc.setDrawColor(...teal);doc.setLineWidth(.65);doc.line(x,17,x+20,17);doc.setLineWidth(.2);y=24;}
  function page(){doc.addPage();header();}
  function need(h){if(y+h>bottom)page();}
  function linesFor(t,size,bold=false){font(size,bold);return doc.splitTextToSize(t,width);}

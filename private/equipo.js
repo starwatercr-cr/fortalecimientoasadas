@@ -84,7 +84,7 @@ async function salaryPDF(id){
  if(!record)throw Error('El salario no está disponible. Actualice e inténtelo de nuevo.');
  await loadLaborPDF();
  const p=record.payload,r=p.result,doc=new globalThis.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
- for(const [style,key]of [['normal','regular'],['bold','bold']]){const file='Salary-'+style+'.ttf';doc.addFileToVFS(file,globalThis.AsadaDiagnosticFonts[key]);doc.addFont(file,'Salary',style);}
+ for(const [style,key]of [['normal','regular'],['bold','bold']]){const file='Salary-'+style+'.ttf';doc.addFileToVFS(file,(globalThis.SWDocumentFonts||globalThis.AsadaDiagnosticFonts)[key]);doc.addFont(file,'Salary',style);}
  const employer=p.asadaName||asadas.find(a=>a.id===asada)?.name||'ASADA';
  doc.setProperties({title:'Comprobante de salario '+p.month,author:employer});
  doc.setFont('Salary','bold');doc.setFontSize(18);doc.text('Comprobante de salario mensual',18,24);
