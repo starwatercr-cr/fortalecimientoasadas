@@ -8,7 +8,7 @@ export async function operationAPI(api,request,{sb,authorized,sessionToken,body,
  const find=async(id,kind)=>{if(!uuid(id))fail('Seleccione un registro válido.');const r=(await sb('/rest/v1/operation_records?'+scope+'&id=eq.'+id+'&deleted=eq.false&select=*'))[0];if(!r||kind&&r.kind!==kind)fail('El registro no está disponible.',404);return r;};
  if(api==='ops-data'&&request.method==='GET'){
  const start=u.searchParams.get('start'),end=u.searchParams.get('end');if(!validDate(start)||!validDate(end)||end<start)fail('Revise el período de consulta.');
- const filter='&or='+encodeURIComponent('(kind.eq.point,and(date.gte.'+start+',date.lte.'+end+'))');let records=[];
+ const filter=u.searchParams.get('view')==='priorities'?'&kind=in.(log,chlorine)&date=gte.'+start+'&date=lte.'+end:'&or='+encodeURIComponent('(kind.eq.point,and(date.gte.'+start+',date.lte.'+end+'))');let records=[];
  for(let offset=0;offset<20000;offset+=1000){const rows=await sb('/rest/v1/operation_records?'+scope+'&deleted=eq.false'+filter+'&select=*&order=date.asc.nullsfirst,created_at.asc,id.asc&offset='+offset+'&limit=1000');records.push(...rows);if(rows.length<1000)return json({asada,records,canEdit,canManage,user:who.user.id});}fail('Reduzca el período para consultar menos registros.',413);
  }
  if(api==='ops-history'&&request.method==='GET')return json({changes:await sb('/rest/v1/operation_changes?'+scope+'&select=record_id,actor,action,changed_at,current_data&order=changed_at.desc,id.desc&limit=100')});

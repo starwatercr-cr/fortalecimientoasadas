@@ -1,6 +1,6 @@
 import {planReview} from './plans-model.js';
 import {computeWater} from './water-model.js';
-import {followupView} from './morosidad-model.js';
+import {followupView} from './morosidad-model.js?v=priority2';
 import {QUALITY_PARAMS,waterResult} from './water-parameters.js';
 const sum=xs=>xs.reduce((s,n)=>s+Number(n||0),0);
 export function decisionSummary({panel,warehouse,operations,arrears,planning,prevention,year,month,today}){
@@ -18,7 +18,8 @@ export function decisionSummary({panel,warehouse,operations,arrears,planning,pre
  const statement=rows.filter(r=>r.kind==='statement'&&r.payload.date<=end&&r.payload.date>=year+'-01-01').sort((a,b)=>b.payload.date.localeCompare(a.payload.date))[0]||null;
  let finance=null;if(statement){const p=statement.payload,keys=['cash','receivables','fixed','other','liabilities','equity','income','expenses'];if(keys.every(k=>typeof p[k]==='number'&&Number.isFinite(p[k]))){const assets=Math.round((p.cash+p.receivables+p.fixed+p.other)*100)/100;finance={assets,liabilities:p.liabilities,equity:p.equity,income:p.income,expenses:p.expenses,result:Math.round((p.income-p.expenses)*100)/100,date:p.date,balanced:Math.abs(assets-p.liabilities-p.equity)<=.02};}}
  const ar=arrears?.records||[],followup=followupView(ar,today),openCases=followup.cases.filter(r=>r.payload.state!=='Resuelto'),caseIds=new Set(openCases.map(r=>r.id));
- const promises=ar.filter(r=>r.kind==='promise'&&r.payload.state==='Pendiente'&&(caseIds.has(r.parent_id)||ar.some(d=>d.id===r.parent_id&&d.kind==='debt'&&d.payload.balance>0))),latePromises=promises.filter(r=>r.payload.due<today);
+ const debtIds=new Set(ar.filter(r=>r.kind==='debt'&&r.payload.balance>0).map(r=>r.id));
+ const promises=ar.filter(r=>r.kind==='promise'&&r.payload.state==='Pendiente'&&(caseIds.has(r.parent_id)||debtIds.has(r.parent_id))),latePromises=promises.filter(r=>r.payload.due<today);
  const quality=[];for(const r of ops){const p=r.payload||{};const results=r.kind==='log'?p.waterResults||[]:r.kind==='chlorine'&&p.type==='Libre'?[{param:'chlorine',value:String(p.value),unit:'mg/L'}]:[];const context=r.kind==='chlorine'?{stage:'treated'}:p.waterContext||{};
  for(const row of results){if(!QUALITY_PARAMS.some(p=>p.id===row.param))continue;const result=waterResult(row,context);quality.push({record:r,result,row});}}
  const qualityAttention=quality.filter(x=>['urgent','outside','alert'].includes(x.result.status)),qualityIncomplete=quality.filter(x=>['pending','context'].includes(x.result.status));

@@ -49,7 +49,7 @@ $('sw-grid').innerHTML=back+(list.length?list.map(card).join(''):'<p class="sw-e
 let prioritiesActive=false,prioritiesModule=null,prioritiesStarted=false;
 function preparePriorities(){
  if(!who||who.external)return null;
- if(!prioritiesModule){prioritiesModule=import('./decision-center.js?v=79');prioritiesModule.catch(()=>{prioritiesModule=null;});}
+ if(!prioritiesModule){prioritiesModule=import('./decision-center.js?v=80');prioritiesModule.catch(()=>{prioritiesModule=null;});}
  return prioritiesModule;
 }
 // Fetch the protected module on intent only; no ASADA data is requested until the view opens.

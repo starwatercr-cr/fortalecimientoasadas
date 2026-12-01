@@ -22,7 +22,7 @@ export async function arrearsAPI(api,request,{sb,authorized,sessionToken,body,uu
  let asada=who.asada;const requested=input?.asada||url.searchParams.get('asada');
  if(who.admin){if(!uuid(requested))fail('Seleccione una ASADA.');asada=(await sb('/rest/v1/asadas?id=eq.'+requested+'&active=eq.true&select=id,name'))[0];if(!asada)fail('ASADA no disponible.',403);}else if(requested&&requested!==asada.id)fail('No tiene acceso a esta ASADA.',403);
  const scope='asada_id=eq.'+asada.id,canEdit=who.admin||who.role==='Administración';
- if(api==='arrears-data'&&request.method==='GET'){let records=[];for(let offset=0;offset<50000;offset+=1000){const part=await sb('/rest/v1/arrears_records?'+scope+'&select=*&order=created_at.asc,id.asc&limit=1000&offset='+offset);records.push(...part);if(part.length<1000)return json({asada,records,canEdit});}fail('El volumen requiere una consulta por bloques.',413);}
+ if(api==='arrears-data'&&request.method==='GET'){const filter=url.searchParams.get('view')==='priorities'?'&kind=in.(subscriber,collection,promise,debt)':'';let records=[];for(let offset=0;offset<50000;offset+=1000){const part=await sb('/rest/v1/arrears_records?'+scope+filter+'&select=*&order=created_at.asc,id.asc&limit=1000&offset='+offset);records.push(...part);if(part.length<1000)return json({asada,records,canEdit});}fail('El volumen requiere una consulta por bloques.',413);}
  if(api==='arrears-history'&&request.method==='GET')return json({changes:await sb('/rest/v1/arrears_changes?'+scope+'&select=*&order=changed_at.desc&limit=200')});
  if(api==='arrears-notice-file'&&request.method==='GET'){
   const id=url.searchParams.get('id');if(!uuid(id))fail('Respaldo inválido.');

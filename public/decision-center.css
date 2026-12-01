@@ -52,3 +52,10 @@
 .dc-task-stats div{background:#eef5f5;border-radius:8px;padding:10px;display:grid;gap:3px}.dc-task-stats span{font-size:12px;color:#4f6d79}.dc-task-stats strong{font-size:24px;color:#143f4c}
 @media(max-width:480px){.dc-task-actions .button{flex:1 1 auto}.dc-task-tabs{width:100%}.dc-task-tabs button{flex:1 1 auto;justify-content:center}.dc-task-editor{padding:10px}}
 @media print{.dc-task-actions,.dc-task-editor,.dc-agenda-feedback{display:none!important}}
+
+/* Independent sources are visible and actionable while the complete agenda loads. */
+.dc-source-progress{width:min(100%,540px);margin:13px auto 0;display:grid;gap:6px;text-align:left}
+.dc-source-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border:1px solid #d8e6e8;border-radius:9px;background:#fff;color:#173747;font-size:13px}
+.dc-source-ready{color:#08737e;font-weight:650;text-decoration:none;white-space:nowrap}
+.dc-source-ready:hover{text-decoration:underline}.dc-source-wait{color:#647f89;font-size:12px}.dc-source-error{color:#9e4f38;font-size:12px}
+@media(max-width:480px){.dc-source-row{font-size:12px;gap:6px}.dc-source-ready{font-size:12px}}

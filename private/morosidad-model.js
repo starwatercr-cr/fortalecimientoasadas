@@ -45,9 +45,12 @@ export function csv(rows){return '\uFEFF'+rows.map(r=>r.map(v=>{let s=String(v??
 export const caseStates=['Pendiente','En seguimiento','Compromiso de pago','Resuelto'];
 export function followupView(records,today,{search='',state=''}={}){
  const q=search.trim().toLocaleLowerCase();
+ // Index the related records once; large portfolios no longer scan the full history for each subscriber.
+ const contactsByParent=new Map(),commitmentsByParent=new Map();
+ for(const record of records){const index=record.kind==='collection'?contactsByParent:record.kind==='promise'?commitmentsByParent:null;if(!index)continue;if(!index.has(record.parent_id))index.set(record.parent_id,[]);index.get(record.parent_id).push(record);}
  const cases=records.filter(r=>r.kind==='subscriber').map(r=>{
-  const contacts=records.filter(x=>x.kind==='collection'&&x.parent_id===r.id).sort((a,b)=>b.payload.date.localeCompare(a.payload.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
-  const commitments=records.filter(x=>x.kind==='promise'&&x.parent_id===r.id);const pending=commitments.filter(x=>x.payload.state==='Pendiente');
+  const contacts=(contactsByParent.get(r.id)||[]).sort((a,b)=>b.payload.date.localeCompare(a.payload.date)||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  const commitments=commitmentsByParent.get(r.id)||[];const pending=commitments.filter(x=>x.payload.state==='Pendiente');
   const next=contacts[0]?.payload.nextDate||r.payload.nextDate||'';
   const dates=[next,...pending.map(x=>x.payload.due)].filter(Boolean).sort();
   return {...r,lastContact:contacts[0]||null,contacts,commitments,nextDate:dates[0]||'',overdue:r.payload.state!=='Resuelto'&&!!dates[0]&&dates[0]<today};

@@ -1,4 +1,4 @@
-import {decisionSummary} from './decision-model.js';
+import {decisionSummary} from './decision-model.js?v=priority2';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:1}),money=n=>'₡ '+Number(n).toLocaleString('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 let initialized=null,lastLoaded=0;
 let asada='',asadas=[],who=null,s=null,data={},year=Number(today().slice(0,4)),month=Number(today().slice(5,7)),selected=month-1,filter='all',busy=false,agendaView='pending',agendaLimit=6,agendaRecords=new Map(),legacyReviewed=new Set(),storageOK=true,editing=null;
@@ -157,19 +157,27 @@ async function load(){
  if(!asada){$('dc-content').innerHTML='<div class="dc-empty">Seleccione una ASADA para comenzar.</div>';$('dc-status').textContent='';return;}
  if(!Number.isInteger(year)||year<1900||year>2200||!Number.isInteger(month)||month<1||month>12)return;
  busy=true;document.querySelectorAll('#dc-form input,#dc-form select,#dc-form button').forEach(e=>e.disabled=true);
- $('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Consultando los registros de su ASADA…</p><p id="dc-load-progress" class="dc-state" aria-hidden="true">Preparando consultas…</p></div>';
+ $('dc-content').innerHTML='<div class="dc-loading"><div class="dc-bars" aria-hidden="true"><i></i><i></i><i></i></div><p>Consultando los registros de su ASADA…</p><p id="dc-load-progress" class="dc-state" aria-hidden="true">Preparando consultas…</p><div id="dc-source-progress" class="dc-source-progress" aria-label="Disponibilidad de las fuentes"></div></div>';
  try{
   const opsEnd=[new Date(Date.UTC(year,month,0)).toISOString().slice(0,10),today()].sort()[0],start=year+'-01-01';
   const financial=who.admin||['Administración','Junta Directiva'].includes(who.role);
   let total=0,finished=0;
-  const progress=()=>{$('dc-status').textContent='Consultando información · '+finished+' de '+total+' consultas completadas.';const el=$('dc-load-progress');if(el)el.textContent=finished+' de '+total+' consultas completadas';};
-  const request=route=>{total++;const promise=api(route);return promise.finally(()=>{finished++;progress();});};
-  const scope=new URLSearchParams({asada,year}),asadaQuery=new URLSearchParams({asada});
-  const panel=financial?request('panel-data?'+scope):Promise.resolve({records:[]});
-  // panel-data already includes workplan and water records for exactly the same ASADA/year.
-  // If the full panel fails, retain the independent planning query as a fallback.
-  const planning=financial?panel.then(p=>({records:p.records.filter(r=>r.kind==='workplan'||r.kind==='water')}),()=>request('panel-planning?'+scope)):request('panel-planning?'+scope);
-  const queries=[panel,request('warehouse-data?'+asadaQuery),start<=opsEnd?request('ops-data?'+new URLSearchParams({asada,start,end:opsEnd})):Promise.resolve({records:[]}),financial?request('arrears-data?'+asadaQuery):Promise.resolve({records:[]}),planning,request('plans-data?'+asadaQuery)];
+  const sources=new Map();
+  const progress=()=>{
+   $('dc-status').textContent='Consultando información · '+finished+' de '+total+' consultas completadas.';
+   const el=$('dc-load-progress');if(el)el.textContent=finished+' de '+total+' consultas completadas';
+   const list=$('dc-source-progress');if(list)list.innerHTML=[...sources.values()].map(x=>'<div class="dc-source-row"><span>'+esc(x.label)+'</span>'+(x.state==='ready'?'<a class="dc-source-ready" href="'+esc(x.href)+'">Disponible · Abrir</a>':x.state==='error'?'<span class="dc-source-error">No disponible</span>':'<span class="dc-source-wait">Consultando…</span>')+'</div>').join('');
+  };
+  const request=(route,key,label,href)=>{
+   total++;sources.set(key,{label,href,state:'waiting'});
+   return api(route).then(value=>{sources.get(key).state='ready';return value;},error=>{sources.get(key).state='error';throw error;}).finally(()=>{finished++;progress();});
+  };
+  // The view flag narrows only the result set, without changing the authenticated scope.
+  const scope=new URLSearchParams({asada,year,view:'priorities'}),asadaQuery=new URLSearchParams({asada,view:'priorities'});
+  const panel=financial?request('panel-data?'+scope,'panel','Finanzas y acuerdos',link('panel-gestion.html',{module:'home'})):Promise.resolve({records:[]});
+  const getPlanning=()=>request('panel-planning?'+scope,'planning','Planificación y balance hídrico',link('panel-gestion.html',{module:'workplan'}));
+  const planning=financial?panel.then(p=>({records:p.records.filter(r=>r.kind==='workplan'||r.kind==='water')}),getPlanning):getPlanning();
+  const queries=[panel,request('warehouse-data?'+asadaQuery,'warehouse','Existencias de materiales',link('bodega.html',{state:'attention'})),start<=opsEnd?request('ops-data?'+new URLSearchParams({asada,start,end:opsEnd,view:'priorities'}),'operations','Control operativo',link('operacion.html',{start,end:opsEnd,tab:'log'})):Promise.resolve({records:[]}),financial?request('arrears-data?'+asadaQuery,'arrears','Seguimiento de morosidad',link('morosidad.html')):Promise.resolve({records:[]}),planning,request('plans-data?'+asadaQuery,'prevention','Planes y seguimiento',link('planes.html'))];
   progress();
   const result=await Promise.allSettled(queries);data={opsEnd};
   ['panel','warehouse','operations','arrears','planning','prevention'].forEach((k,i)=>{if(result[i].status==='fulfilled')data[k]=result[i].value;else data[k==='operations'?'opsError':k+'Error']=result[i].reason.message;});

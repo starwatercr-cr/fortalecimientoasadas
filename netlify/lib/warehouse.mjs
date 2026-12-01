@@ -40,7 +40,12 @@ export async function warehouseAPI(api,request,{sb,authorized,sessionToken,body,
   const [record]=await (id?sb(tdrPath+'?'+scope+'&id=eq.'+id+'&version=eq.'+version,{method:'PATCH',body:{...row,version:version+1},prefer:'return=representation'}):sb(tdrPath,{method:'POST',body:{...row,asada_id:asada.id,created_by:who.user.id},prefer:'return=representation'}));
   if(!record)fail('El borrador cambió o ya no está disponible. Abra la última versión para continuar.',409);return json({record:{id:record.id,title:record.title,version:record.version,updated_at:record.updated_at}});
  }
- if(api==='warehouse-data'&&request.method==='GET'){const records=await rows('warehouse_records'),moves=await rows('warehouse_moves');return json({asada,records,moves,canManage,canMove,loadedAt:new Date().toISOString()});}
+ if(api==='warehouse-data'&&request.method==='GET'){
+  const priorities=url.searchParams.get('view')==='priorities';
+  const records=await rows('warehouse_records',priorities?'&kind=eq.item':'');
+  const moves=priorities?[]:await rows('warehouse_moves');
+  return json({asada,records,moves,canManage,canMove,loadedAt:new Date().toISOString()});
+ }
  if(api==='warehouse-history'&&request.method==='GET')return json({changes:await sb('/rest/v1/warehouse_changes?'+scope+'&select=*&order=changed_at.desc&limit=200')});
  if(api==='warehouse-save'&&request.method==='POST'){
   if(!canManage)fail('La administración administra proveedores y materiales.',403);
