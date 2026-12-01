@@ -64,7 +64,7 @@ function mount(){
    const observer=new MutationObserver(()=>{if(!protectedAdmin.hidden){observer.disconnect();mount();}});
    observer.observe(protectedAdmin,{attributes:true,attributeFilter:['hidden']});return;
  }
- const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=4';document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/workspace-navigation.css?v=5';document.head.append(style);
  document.body.classList.add('sw-nav-unified');
  const host=makeHost();host.classList.add('sw-navigation-host');
  const home=page==='herramientas.html',target=returnTarget();

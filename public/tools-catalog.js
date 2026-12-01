@@ -21,7 +21,7 @@ export const TOOLS=[
 {id:'minae',name:'Mapa de fuentes · MINAE',desc:'Consulte información geográfica del agua.',href:'https://mapas.da.go.cr/mapnew.php',icon:'map',areas:['agua'],external:true,module:'agua'},
 {id:'atencion',name:'Atención de abonados',desc:'Gestione consultas, solicitudes, reclamos, respuestas y expedientes de servicio.',href:'atencion-abonados.html',icon:'users',areas:['cobros']},
 {id:'disponibilidades',name:'Disponibilidades de agua',desc:'Registre solicitudes, prepare oficios y conserve los respaldos.',href:'disponibilidades.html',icon:'file',areas:['cobros'],module:'abonados'},
-{id:'morosidad',name:'Seguimiento de morosidad',desc:'Organice gestiones de cobro y compromisos.',href:'morosidad.html',icon:'clock',areas:['cobros'],module:'morosidad'},
+{id:'morosidad',name:'Seguimiento de morosidad',desc:'Organice gestiones de cobro y compromisos.',href:'morosidad.html',icon:'clock',areas:['cobros'],module:'morosidad',boardOffice:true},
 {id:'pagos',name:'Acuerdos de pago',desc:'Revise los compromisos de pago para la Junta Directiva.',href:'panel-gestion.html',view:'payments',icon:'wallet',areas:['junta'],module:'panel'},
 
 {id:'acuerdos',name:'Acuerdos de Junta Directiva',desc:'Busque acuerdos y dé seguimiento a sus plazos.',href:'panel-gestion.html',view:'board',icon:'check',areas:['junta'],module:'panel'},

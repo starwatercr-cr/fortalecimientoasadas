@@ -7,7 +7,7 @@ const dateLabel=s=>s?new Date(s+'T12:00:00Z').toLocaleDateString('es-CR',{timeZo
 let asada='',asadaName='',canEdit=false,rows=[],next=null,current=null,editing=null,busy=false,dirty=false;
 async function api(name,body){const r=await fetch('/api/'+name,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'No fue posible completar la operación.');return d;}
 const ep=(name,extra={})=>name+'?'+new URLSearchParams({asada,...extra});
-async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button,select,input,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
+async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),select,input,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
 const discard=()=>!dirty||confirm('Hay cambios sin guardar. ¿Desea descartarlos?');
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 function hideEditor(){dirty=false;editing=null;$('minute-editor').hidden=true;}

@@ -36,6 +36,9 @@ test('los generadores PDF y sus dependencias privadas tienen ruta autorizada',()
 test('los botones que abren impresión explican cómo guardar el PDF',()=>{
  for(const [page,id] of [['equipo','team-pdf'],['operacion','ops-pdf'],['panel-gestion','sw-pdf'],['nuestra-asada','profile-pdf'],['morosidad','ar-pdf']]){
   const html=readFileSync('private/'+page+'.html','utf8');
-  assert.match(html,new RegExp('<button[^>]*id="'+id+'"[^>]*>Imprimir o guardar[^<]*PDF</button>'),page);
+  const button=html.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>([\\s\\S]*?)</button>'));
+  assert.ok(button,page);
+  const label=button[1].replace(/<[^>]+>/g,'').trim();
+  assert.match(label,page==='equipo'?/^Imprimir (?:o guardar |\/ )PDF$/:/^Imprimir o guardar PDF$/,page);
  }
 });

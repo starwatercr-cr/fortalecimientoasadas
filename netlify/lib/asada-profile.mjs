@@ -40,7 +40,30 @@ export async function profileAPI(api,request,{sb,authorized,sessionToken,body,uu
  const visibleProfile=row=>{if(!row||who.admin)return row;const {contract,...payload}=row.payload||{};return {...row,payload};};
  const get=async()=> (await sb('/rest/v1/asada_profiles?'+scope+'&select=*'))[0]||null;
  if(api==='letterhead-data'&&request.method==='GET'){const p=(await get())?.payload||{};return json({asada,letterhead:{name:p.name||asada.name,tax:p.tax||'',phone:p.phone||'',email:p.email||'',address:p.address||'',enabled:p.letterhead?.enabled!==false,logo:p.letterhead?.logo||''}});}
- if(api==='profile-data'&&request.method==='GET')return json({asada,profile:visibleProfile(await get()),canEdit,isPlatformAdmin:who.admin===true,documents:canEdit?await sb('/rest/v1/asada_documents?'+scope+'&select=id,name,category,filename,type,size,start_date,end_date,created_at&order=created_at.desc&limit=200'):[]});
+ // The timestamp and id together give a stable cursor even when files have the same timestamp.
+ const documentPage=async cursor=>{
+  const size=100;
+  const q=new URLSearchParams(scope);
+  q.set('select','id,name,category,filename,type,size,start_date,end_date,created_at');
+  q.set('order','created_at.desc,id.desc');
+  q.set('limit',String(size+1));
+  if(cursor){
+   const [stamp,id,extra]=cursor.split('|');
+   if(extra!==undefined||!uuid(id)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(stamp)||!Number.isFinite(Date.parse(stamp)))fail('Página de documentos no válida.');
+   q.set('or','(created_at.lt.'+stamp+',and(created_at.eq.'+stamp+',id.lt.'+id+'))');
+  }
+  const results=await sb('/rest/v1/asada_documents?'+q);
+  const documents=results.slice(0,size),last=documents.at(-1);
+  return {documents,documentsNext:results.length>size?last.created_at+'|'+last.id:null};
+ };
+ if(api==='profile-data'&&request.method==='GET'){
+  const [profile,files]=await Promise.all([get(),canEdit?documentPage(null):{documents:[],documentsNext:null}]);
+  return json({asada,profile:visibleProfile(profile),canEdit,isPlatformAdmin:who.admin===true,...files});
+ }
+ if(api==='profile-documents'&&request.method==='GET'){
+  if(!canEdit)fail('Los documentos están disponibles para la Junta y la administración.',403);
+  return json(await documentPage(u.searchParams.get('cursor')));
+ }
  if(api==='profile-history'&&request.method==='GET'){if(!canEdit)fail('El historial corresponde a la Junta y la administración.',403);const changes=await sb('/rest/v1/asada_profile_changes?'+scope+'&select=actor,changed_at,current_data&order=changed_at.desc&limit=100');return json({changes:changes.map(c=>({...c,current_data:visibleProfile(c.current_data)}))});}
  if(api==='profile-save'&&request.method==='POST'){
   if(!canEdit)fail('La Junta Directiva y la administración actualizan esta ficha.',403);

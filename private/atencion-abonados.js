@@ -5,7 +5,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 let asada='',name='',canEdit=false,rows=[],next=null,editing=null,current=null,busy=false,dirty=false;
 async function api(route,input){const r=await fetch('/api/'+route,{method:input===undefined?'GET':'POST',headers:input===undefined?{}:{'Content-Type':'application/json'},body:input===undefined?undefined:JSON.stringify(input),credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
 const ep=(route,q={})=>route+'?'+new URLSearchParams({asada,...q});
-async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
+async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
 const discard=()=>!dirty||confirm('Hay cambios sin guardar. ¿Desea descartarlos?');
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 function hideEditor(){editing=null;dirty=false;$('case-editor').hidden=true;}

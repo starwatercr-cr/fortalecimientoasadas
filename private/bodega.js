@@ -11,7 +11,7 @@ if(exploring){
 let asada='',name='',records=[],moves=[],canManage=false,canMove=false,busy=false,tab='items',editing=null,requestId=null,loadedAt='';
 const status=t=>$('wh-status').textContent=t;
 async function api(route,input){if(exploring){if(input)throw Error('El ejemplo es de consulta.');return (await import('./asada-ejemplo.js?v=2')).exampleData(route);}const r=await fetch('/api/'+route,{method:input?'POST':'GET',credentials:'same-origin',headers:input?{'Content-Type':'application/json'}:{},body:input?JSON.stringify(input):undefined});let data;try{data=await r.json();}catch{throw Error('No se pudo leer la respuesta de la plataforma.');}if(!r.ok)throw Error(data.error||'No se pudo completar la operación.');return data;}
-function lock(on){busy=on;root.querySelectorAll('button,input,select,textarea').forEach(x=>x.disabled=on);if(!on)syncTdr();}
+function lock(on){busy=on;root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea').forEach(x=>x.disabled=on);if(!on)syncTdr();}
 function filters(){return {search:$('wh-search').value,category:$('wh-category').value,state:$('wh-state').value,inactive:$('wh-inactive').value==='yes',start:$('wh-start').value,end:$('wh-end').value,item:$('wh-item-filter').value};}
 const view=()=>warehouseView(records,moves,filters()),activeItems=()=>records.filter(r=>r.kind==='item'&&!r.archived),activeSuppliers=()=>records.filter(r=>r.kind==='supplier'&&!r.archived);
 const button=(text,action,id)=>'<button type="button" class="button outline" data-action="'+action+'" data-id="'+esc(id)+'">'+text+'</button>';

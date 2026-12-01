@@ -69,3 +69,30 @@
  @media(prefers-reduced-motion:reduce){.sw-nav-unified .sw-support-float{animation:none!important;transition:none}}
 }
 @media print{.sw-support-float{display:none!important}}
+
+/* Shared type and interaction defaults for the protected workspace. */
+@media screen {
+ .sw-nav-unified,
+ .sw-nav-unified :is(main, #sw-asadas-demo, #sw-tools, #team) {
+  font-family:"DM Sans",Arial,sans-serif!important;
+ }
+ .sw-nav-unified :is(button,input,select,textarea) {font-family:inherit}
+ .sw-nav-unified :is(a,button,input,select,textarea,summary):focus-visible {
+  outline:2px solid #087983;
+  outline-offset:3px;
+ }
+ .sw-nav-unified .sw-navigation-host :focus-visible {outline-color:#66d4cd}
+ .sw-nav-unified #sw-tools:has(#sw-priorities-panel:not([hidden])) .sw-session {
+  display:none!important;
+ }
+ .sw-nav-unified .dc-task-links a {display:inline-flex;align-items:center;gap:6px}
+ .sw-nav-unified .dc-external-icon {flex:none}
+ .sw-nav-unified #sw-asadas-demo .sw-main :is(.sw-head button, .sw-actions button, .sw-summary-views button, button.sw-btn, .sw-fin-toolbar button) {
+  min-height:38px;
+ }
+}
+@media screen and (max-width:700px) {
+ .sw-nav-unified #sw-asadas-demo .sw-main :is(.sw-head button, .sw-actions button, .sw-summary-views button, button.sw-btn, .sw-fin-toolbar button) {
+  min-height:44px;
+ }
+}

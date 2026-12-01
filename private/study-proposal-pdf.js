@@ -109,6 +109,6 @@ export async function makeProposalPDF(p,id,sourceInvitationId=null){
  if(p.bankDetails){block('Datos bancarios para pago',p.bankDetails,{compact:true});}
  ensure(contractHeight+28);text(contractTitle,{size:10.5,bold:true,color:navy,space:1});text(contractText,{size:9.35,space:2,color:ink});text(validityText,{size:9.35,space:1,color:muted});
  ensure(27);y+=3;font(10,false,ink);doc.text('Atentamente,',M,y);y+=12;doc.setDrawColor(...navy);doc.setLineWidth(.45);doc.line(M,y,M+100,y);y+=6;font(11,true,navy);doc.text(SIGNER,M,y);y+=5;font(9.6,false,muted);doc.text(SIGNER_ROLE,M,y);
- const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(...line);doc.setLineWidth(.3);doc.line(M,H-15,W-M,H-15);font(7.8,false,muted);doc.text('STAR WATER Ingeniería S.A. · Cédula jurídica 3 101 797664 · info@starwater.cr · Tel. 7300-6172',M,H-10);font(8,true,teal);doc.text(String(i).padStart(2,'0')+' / '+String(pages).padStart(2,'0'),W-M,H-10,{align:'right'});}
+ const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setDrawColor(...line);doc.setLineWidth(.3);doc.line(M,H-15,W-M,H-15);font(7.8,false,muted);doc.text('STAR WATER Ingeniería S.A. · Cédula jurídica 3 101 797664 · solucionesstarwater.com · Tel. 7300-6172',M,H-10);font(8,true,teal);doc.text(String(i).padStart(2,'0')+' / '+String(pages).padStart(2,'0'),W-M,H-10,{align:'right'});}
  return doc.output('blob');
 }

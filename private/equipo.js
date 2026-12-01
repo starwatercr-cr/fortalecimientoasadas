@@ -19,7 +19,7 @@ const list=k=>records.filter(r=>r.kind===k),worker=id=>list('employee').find(r=>
 const status=s=>$('#team-status').textContent=s;
 async function api(route,data){const res=await fetch('/api/'+route,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});let d;try{d=await res.json();}catch{throw Error('No pudimos conectar con la plataforma.');}if(!res.ok)throw Error(d.error||'No fue posible completar la operación.');return d;}
 const endpoint=name=>name+'?asada='+encodeURIComponent(asada);
-function lock(on){busy=on;root.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=on);}
+function lock(on){busy=on;root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea').forEach(e=>e.disabled=on);}
 function close(){$('#team-editor').hidden=true;$('#team-editor').innerHTML='';}
 async function load(){if(busy)return;lock(true);loaded=false;close();$('#team-content').textContent='Cargando el equipo…';try{if(!asada){records=[];draw();return;}const d=await api(endpoint('team-data'));records=d.records;if(selected&&!worker(selected))selected='';loaded=true;draw();status('Información de '+d.asada.name+' cargada desde la nube.');}catch(e){records=[];$('#team-content').textContent='No se pudieron cargar los expedientes. Pulse Actualizar.';status(e.message);}finally{lock(false);}}
 const laborContext=()=>({root,asada,asadaName:asadas.find(x=>x.id===asada)?.name||'ASADA',selected,worker,api,lock,load,status,today});
@@ -98,9 +98,34 @@ async function saveSalary(){
  try{await api('team-save',{asada,kind:'event',related_id:selected,...(old?{id:old.id,version:old.version}:{}),payload});salaryPeriodState.month=month;salaryPeriodState.half=half;salaryPeriodState.section='archive';lock(false);await load();status('Salario quincenal guardado en la nube. Puede descargar los comprobantes.');}finally{lock(false);}
 }
 async function newSalaryPDF(title){
- await loadLaborPDF();const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+ await loadLaborPDF();
+ if(!globalThis.AsadaDiagnosticFonts)await new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='/assets/diagnostic-fonts.js';
+  script.onload=()=>globalThis.AsadaDiagnosticFonts?resolve():reject(Error('No se pudo cargar la fuente de moneda.'));
+  script.onerror=()=>{script.remove();reject(Error('No se pudo cargar la fuente de moneda.'));};
+  document.head.append(script);
+ });
+ const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
  for(const [style,key]of [['normal','regular'],['bold','semibold']]){const file='Salary-'+style+'.ttf';doc.addFileToVFS(file,globalThis.SWMinutesFonts[key]);doc.addFont(file,'Salary',style);}
+ doc.addFileToVFS('SalaryCurrency.ttf',globalThis.AsadaDiagnosticFonts.bold);doc.addFont('SalaryCurrency.ttf','SalaryCurrency','bold');
  doc.setProperties({title,author:asadas.find(a=>a.id===asada)?.name||'ASADA'});return doc;
+}
+function salaryAmount(doc,value,x,y){
+ const font=doc.getFont(),digits=money(value).slice(1),width=doc.getTextWidth(digits);
+ doc.setFont('SalaryCurrency','bold');
+ doc.text('₡',x-width-.5,y,{align:'right'});
+ doc.setFont(font.fontName,font.fontStyle);
+ doc.text(digits,x,y,{align:'right'});
+}
+function salaryPDFPages(doc){
+ const total=doc.getNumberOfPages();
+ for(let n=1;n<=total;n++){
+  doc.setPage(n);doc.setDrawColor(209,224,227);doc.line(17,279,193,279);
+  doc.setFont('Salary','normal');doc.setFontSize(8);doc.setTextColor(70,99,110);
+  doc.text('Recurso Humano · Uso interno',17,284);
+  doc.text('Página '+n+' de '+total,193,284,{align:'right'});
+ }
 }
 function salaryPDFHeader(doc,title,sub,employer){
  doc.setFillColor(13,54,67);doc.rect(0,0,210,37,'F');doc.setTextColor(255,255,255);doc.setFont('Salary','bold');doc.setFontSize(18);doc.text(title,17,17);doc.setFontSize(10);doc.setFont('Salary','normal');doc.text(doc.splitTextToSize(employer+' · '+sub,175),17,25);doc.setTextColor(18,49,61);
@@ -110,17 +135,17 @@ function receiptPage(doc,record){
  salaryPDFHeader(doc,'Comprobante de salario',sub,employer);
  let y=48;const line=(label,value)=>{doc.setFont('Salary','bold');doc.setFontSize(10);doc.text(label,17,y);doc.setFont('Salary','normal');const lines=doc.splitTextToSize(String(value||'No registrado'),126);doc.text(lines,67,y);y+=Math.max(7,lines.length*5+2)};
  line('Trabajador',p.workerName);line('Identificación',p.workerIdentity);line('Puesto',p.workerPosition);line('Fecha de pago',p.paidDate||'Sin confirmar');if(p.reference)line('Referencia',p.reference);
- y+=4;doc.setFillColor(231,243,244);doc.rect(17,y-5,176,9,'F');doc.setFont('Salary','bold');doc.text('Concepto',20,y+1);doc.text('Monto',190,y+1,{align:'right'});y+=13;
+ y+=4;doc.setFillColor(231,243,244);doc.rect(17,y-5,176,9,'F');doc.setFont('Salary','bold');doc.text('Concepto',20,y+1);doc.text('Monto (CRC)',190,y+1,{align:'right'});y+=13;
  const rows=[['Salario bruto',gross],['Seguro de enfermedad y maternidad',r.sem],['Invalidez, vejez y muerte',r.ivm],['Banco Popular',r.bp],...(r.incomeTax>0?[['Impuesto sobre la renta',r.incomeTax]]:[]),['Total deducciones',r.contributions+r.incomeTax]];
- for(const [label,val]of rows){doc.setFont('Salary','normal');doc.text(label,20,y);doc.text(money(val),190,y,{align:'right'});doc.setDrawColor(218,231,233);doc.line(17,y+3,193,y+3);y+=9;}
- doc.setFillColor(221,245,242);doc.rect(17,y-4,176,16,'F');doc.setFont('Salary','bold');doc.setFontSize(12);doc.text('Salario neto',20,y+6);doc.text(money(r.net),190,y+6,{align:'right'});
+ for(const [label,val]of rows){doc.setFont('Salary','normal');doc.text(label,20,y);salaryAmount(doc,val,190,y);doc.setDrawColor(218,231,233);doc.line(17,y+3,193,y+3);y+=9;}
+ doc.setFillColor(221,245,242);doc.rect(17,y-4,176,16,'F');doc.setFont('Salary','bold');doc.setFontSize(12);doc.text('Salario neto',20,y+6);salaryAmount(doc,r.net,190,y+6);
  y+=25;doc.setFontSize(9);doc.setFont('Salary','normal');doc.text(doc.splitTextToSize('Registro administrativo. La fecha y referencia, si constan, fueron declaradas por la Administración. No acredita por sí solo una transferencia ni la recepción del pago.',176),17,y);
  y+=22;doc.setDrawColor(116,145,151);doc.line(17,y,95,y);doc.line(115,y,193,y);doc.text('Administración',17,y+6);doc.text('Firma del trabajador (opcional)',115,y+6);
 }
 const safeName=s=>String(s).replace(/[^a-zA-Z0-9_-]/g,'_');
 async function salaryPDF(id){
  const record=records.find(r=>r.id===id&&salaryRecord(r));if(!record)throw Error('Salario no disponible.');
- const doc=await newSalaryPDF('Comprobante de salario');receiptPage(doc,record);doc.save('Comprobante-'+record.payload.month+'-'+(record.payload.half||'mensual')+'-'+safeName(record.payload.workerName)+'.pdf');status('Comprobante PDF descargado.');
+ const doc=await newSalaryPDF('Comprobante de salario');receiptPage(doc,record);salaryPDFPages(doc);doc.save('Comprobante-'+record.payload.month+'-'+(record.payload.half||'mensual')+'-'+safeName(record.payload.workerName)+'.pdf');status('Comprobante PDF descargado.');
 }
 async function salaryBatch(board){
  const ids=new Set([...root.querySelectorAll('.salary-export-check:checked')].map(x=>x.value)),rows=payRows().filter(r=>ids.has(r.id));if(!rows.length)throw Error('Seleccione al menos un salario.');
@@ -128,11 +153,11 @@ async function salaryBatch(board){
  if(!board){rows.forEach((r,i)=>{if(i)doc.addPage();receiptPage(doc,r)});}
  else{
  const total=rows.reduce((a,r)=>[a[0]+cents(recordGross(r.payload)),a[1]+cents(r.payload.result.contributions)+cents(r.payload.result.incomeTax),a[2]+cents(r.payload.result.net)],[0,0,0]);
- let y=0;const page=()=>{salaryPDFHeader(doc,'Resumen de planilla',sub,employer);doc.setFontSize(9);doc.setFont('Salary','normal');doc.text('Documento para Junta Directiva · '+rows.length+(rows.length===1?' registro seleccionado':' registros seleccionados'),17,47);doc.setFillColor(231,243,244);doc.rect(17,53,176,9,'F');doc.setFont('Salary','bold');doc.text('Trabajador',19,59);for(const [l,x]of [['Bruto',118],['Rebajos',155],['Neto',191]])doc.text(l,x,59,{align:'right'});y=70;};page();
- for(const r of rows){const p=r.payload,lines=doc.splitTextToSize(p.workerName,72),height=Math.max(14,lines.length*4+8);if(y+height>262){doc.addPage();page();}doc.setFont('Salary','normal');doc.text(lines,19,y);doc.setFontSize(8);doc.text('Pago: '+(p.paidDate||'sin confirmar'),19,y+lines.length*4);doc.setFontSize(9);doc.text(money(recordGross(p)),118,y,{align:'right'});doc.text(money(p.result.contributions+p.result.incomeTax),155,y,{align:'right'});doc.text(money(p.result.net),191,y,{align:'right'});doc.setDrawColor(218,231,233);doc.line(17,y+height-4,193,y+height-4);y+=height;}
- if(y>245){doc.addPage();page();}doc.setFillColor(221,245,242);doc.rect(17,y-5,176,12,'F');doc.setFont('Salary','bold');doc.text('Totales',19,y+2);[118,155,191].forEach((x,i)=>doc.text(money(amount(total[i])),x,y+2,{align:'right'}));doc.setFont('Salary','normal');doc.text(doc.splitTextToSize('Importes registrados; no constituyen evidencia de pago. La Administración debe verificar la planilla y sus respaldos.',176),17,y+17);
+ let y=0;const page=()=>{salaryPDFHeader(doc,'Resumen de planilla',sub,employer);doc.setFontSize(9);doc.setFont('Salary','normal');doc.text('Documento para Junta Directiva · '+rows.length+(rows.length===1?' registro seleccionado':' registros seleccionados'),17,47);doc.setFillColor(231,243,244);doc.rect(17,53,176,9,'F');doc.setFont('Salary','bold');doc.text('Trabajador',19,59);for(const [l,x]of [['Bruto (CRC)',118],['Rebajos (CRC)',155],['Neto (CRC)',191]])doc.text(l,x,59,{align:'right'});y=70;};page();
+ for(const r of rows){const p=r.payload,lines=doc.splitTextToSize(p.workerName,72),height=Math.max(14,lines.length*4+8);if(y+height>262){doc.addPage();page();}doc.setFont('Salary','normal');doc.text(lines,19,y);doc.setFontSize(8);doc.text('Pago: '+(p.paidDate||'sin confirmar'),19,y+lines.length*4);doc.setFontSize(9);salaryAmount(doc,recordGross(p),118,y);salaryAmount(doc,p.result.contributions+p.result.incomeTax,155,y);salaryAmount(doc,p.result.net,191,y);doc.setDrawColor(218,231,233);doc.line(17,y+height-4,193,y+height-4);y+=height;}
+ if(y>245){doc.addPage();page();}doc.setFillColor(221,245,242);doc.rect(17,y-5,176,12,'F');doc.setFont('Salary','bold');doc.text('Totales',19,y+2);[118,155,191].forEach((x,i)=>salaryAmount(doc,amount(total[i]),x,y+2));doc.setFont('Salary','normal');doc.text(doc.splitTextToSize('Importes registrados; no constituyen evidencia de pago. La Administración debe verificar la planilla y sus respaldos.',176),17,y+17);
  }
- doc.save((board?'Planilla-Junta-':'Comprobantes-')+salaryPeriodState.month+'-'+(salaryPeriodState.half||'mensual')+'.pdf');status('PDF descargado.');
+ salaryPDFPages(doc);doc.save((board?'Planilla-Junta-':'Comprobantes-')+salaryPeriodState.month+'-'+(salaryPeriodState.half||'mensual')+'.pdf');status('PDF descargado.');
 }
 function draw(){historyView=false;$('#team-pdf').hidden=['salary','contracts'].includes(tab);root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));let h='';if(!asada){$('#team-content').innerHTML='<section class="team-card">Seleccione una ASADA para comenzar. Si aún no está registrada, utilice Administrar accesos desde Herramientas.</section>';return;}
 if(tab==='contracts')h=contractsView({records,selected,worker,picker});

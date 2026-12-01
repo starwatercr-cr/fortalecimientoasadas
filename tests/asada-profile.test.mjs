@@ -29,3 +29,27 @@ test('PDF contable puede archivarse independientemente de cifras y con fecha de 
  const init=await f.call('profile-upload-init',data);f.uploaded(size);
  const completed=await f.call('profile-upload-complete',{asada:A,receipt:init.receipt});assert.equal(completed.document.category,'Estado financiero');assert.equal(completed.document.start_date,'2026-12-31');
 });
+
+test('archivo institucional pagina por fecha e ID y mantiene el alcance de ASADA',async()=>{
+ const f=fixture(),seen=[];
+ const created_at='2026-11-24T12:00:00.000123+00:00';
+ const rows=Array.from({length:101},(_,i)=>({created_at,id:'11111111-1111-4111-8111-'+String(101-i).padStart(12,'0')}));
+ f.deps.sb=async path=>{
+  const url=new URL(path,'https://test');
+  assert.equal(url.searchParams.get('asada_id'),'eq.'+A);
+  if(url.pathname.endsWith('asada_profiles'))return [];
+  assert.ok(url.pathname.endsWith('asada_documents'));
+  assert.equal(url.searchParams.get('order'),'created_at.desc,id.desc');
+  assert.equal(url.searchParams.get('limit'),'101');
+  seen.push(url);
+  return seen.length===1?rows:rows.slice(100);
+ };
+ const first=await f.call('profile-data',{asada:A},'GET');
+ assert.equal(first.documents.length,100);
+ const next=await f.call('profile-documents',{asada:A,cursor:first.documentsNext},'GET');
+ assert.deepEqual(next,{documents:rows.slice(100),documentsNext:null});
+ assert.equal(seen[1].searchParams.get('or'),'(created_at.lt.'+created_at+',and(created_at.eq.'+created_at+',id.lt.'+rows[99].id+'))');
+ await assert.rejects(f.call('profile-documents',{asada:A,cursor:'otro cursor'},'GET'),e=>e.status===400);
+ await assert.rejects(f.call('profile-documents',{asada:B,cursor:first.documentsNext},'GET'),e=>e.status===403);
+ await assert.rejects(fixture('Operación').call('profile-documents',{asada:A,cursor:first.documentsNext},'GET'),e=>e.status===403);
+});

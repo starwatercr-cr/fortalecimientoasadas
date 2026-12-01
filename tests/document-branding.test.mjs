@@ -14,10 +14,11 @@ test('ASADA document generators do not inject the platform brand',()=>{
  assert.match(source('public/app.js'),/a\.download='Diagnostico_ASADA\.txt'/);
 });
 
-test('service contract has neutral document branding, but retains its contractual parties',()=>{
+test('service contract identifies Star Water as issuer and names the ASADA',()=>{
  const script=source('private/contract-pdf.js');
- const render=script.slice(script.indexOf('export function buildContractPDF'));
- assert.doesNotMatch(render,promotional);
- assert.match(render,/author:data\.c\.legalName/);
- assert.match(script,/Comparecen STAR WATER/);
+ const render=script.slice(script.indexOf('export async function buildContractPDF'));
+ assert.match(render,/doc\.text\('STAR WATER'/);
+ assert.match(render,/data\.c\.legalName/);
+ assert.match(render,/author:'Star Water'/);
+ assert.match(script,/STAR WATER/);
 });

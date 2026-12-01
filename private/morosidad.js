@@ -10,7 +10,7 @@ if(exploring){
 
 let asada='',name='',records=[],canEdit=false,busy=false,tab='cases',editing=null,parent='';const status=s=>$('ar-status').textContent=s;
 async function api(route,input){if(exploring){if(input)throw Error('El ejemplo es de consulta.');return (await import('./asada-ejemplo.js?v=2')).exampleData(route);}const r=await fetch('/api/'+route,{method:input?'POST':'GET',credentials:'same-origin',headers:input?{'Content-Type':'application/json'}:{},body:input?JSON.stringify(input):undefined});let d;try{d=await r.json();}catch{throw Error('No se pudo leer la respuesta de la plataforma.');}if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
-function lock(on){busy=on;root.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=on);}
+function lock(on){busy=on;root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea').forEach(el=>el.disabled=on);}
 const button=(label,action,id)=>'<button class="button outline" type="button" data-action="'+action+'" data-id="'+id+'">'+label+'</button>';
 const table=(heads,rows)=>'<table><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+heads.length+'">No hay registros con estos filtros.</td></tr>')+'</tbody></table>';
 const view=()=>followupView(records,today(),{search:$('ar-search').value,state:$('ar-state').value});
