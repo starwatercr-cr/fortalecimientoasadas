@@ -2,6 +2,7 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 const table='/rest/v1/subscriber_cases',invites='/rest/v1/subscriber_case_invites',mime={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'},maxFile=4*1048576;
 export const caseTypes=['Consulta','Solicitud de servicio','Reclamo de consumo o facturación','Calidad del agua','Falla o interrupción','Cambio de titular o medidor','Otro'];
 const states=['Recibido','En trámite','Pendiente de información','Resuelto','Cerrado'],channels=['Presencial','Teléfono','WhatsApp','Correo','Formulario web','Otro'];
+const closedStates=['Resuelto','Cerrado'],signerRoles=['Presidencia de Junta Directiva','Administración'];
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date());
 const hash=v=>createHash('sha256').update(v).digest('hex'),validToken=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
@@ -16,8 +17,11 @@ export function validateCase(p,fail,{publicIntake=false}={}){
  if(!states.includes(p.state)||!channels.includes(p.channel))fail('Revise el estado y canal.');
  const due=p.due||'',responseDate=p.responseDate||'',response=str(p.response??'',8000);
  if(due&&(!validDate(due)||due<date)||responseDate&&(!validDate(responseDate)||responseDate<date))fail('Revise las fechas de seguimiento y respuesta.');
- if(['Resuelto','Cerrado'].includes(p.state)&&(!response||!responseDate))fail('Registre la respuesta y su fecha antes de resolver o cerrar.');
- return {date,type:p.type,name,subscriber,contact,subject,description,channel:p.channel,state:p.state,responsible:str(p.responsible??'',160),due,response,responseDate};
+ if(closedStates.includes(p.state)&&(!response||!responseDate))fail('Registre la respuesta y su fecha antes de resolver o cerrar.');
+ const signer=str(p.signer??'',160),signerRole=p.signerRole??'',sentDate=p.sentDate??'';
+ if((signer||signerRole)&&(!signer||!signerRoles.includes(signerRole)))fail('Indique el nombre y el cargo de quien firma el oficio.');
+ if(sentDate&&(!closedStates.includes(p.state)||!validDate(sentDate)||sentDate<responseDate))fail('La fecha de envío debe ser igual o posterior a la fecha del oficio.');
+ return {date,type:p.type,name,subscriber,contact,subject,description,channel:p.channel,state:p.state,responsible:str(p.responsible??'',160),due,response,responseDate,...(signer?{signer,signerRole}:{}),...(sentDate?{sentDate}:{})};
 }
 export async function casesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage}){
  const fail=(m,s=400)=>{throw new PublicError(s,m);},url=new URL(request.url),method=request.method,now=new Date().toISOString();
@@ -66,8 +70,27 @@ export async function casesAPI(api,request,{sb,authorized,sessionToken,body,uuid
   return json({url:'https://solucionesstarwater.com/solicitud-abonado.html#'+token,expires_at},201);
  }
  if(api==='cases-save'&&method==='POST'){
-  const p=validateCase(input.payload,fail),old=input.id?await get(input.id):null;
-  if(old&&(input.version!==old.version||Number(p.date.slice(0,4))!==old.case_year))fail('El expediente cambió o la fecha corresponde a otro año. Actualice antes de guardar.',409);
+  const old=input.id?await get(input.id):null,operation=input.operation;
+  if(old&&input.version!==old.version)fail('El expediente cambió. Actualice antes de guardar.',409);
+  if(operation!==undefined&&!['new','followup','letter'].includes(operation))fail('Operación no disponible.');
+  if(operation!==undefined&&(operation==='new')===Boolean(old))fail('Revise el expediente.');
+  const changes=input.payload;
+  if(!changes||typeof changes!=='object'||Array.isArray(changes))fail('Revise los datos del expediente.');
+  let draft=changes;
+  if(operation==='new')draft={...changes,state:'Recibido',responsible:'',due:'',response:'',responseDate:'',signer:'',signerRole:'',sentDate:''};
+  if(old&&closedStates.includes(old.payload.state)){
+   if(operation!=='followup')fail('El expediente ya está cerrado. Puede registrar un seguimiento.',409);
+   draft={...old.payload,due:changes.due??old.payload.due,sentDate:changes.sentDate??old.payload.sentDate};
+  }else if(operation==='followup'){
+   draft={...old.payload,...changes};
+   for(const key of ['response','responseDate','signer','signerRole','sentDate'])draft[key]=old.payload[key];
+   if(closedStates.includes(draft.state))fail('Use Preparar oficio de respuesta para cerrar el expediente.');
+  }else if(operation==='letter'){
+   draft={...old.payload,state:'Cerrado',response:changes.response,responseDate:changes.responseDate,signer:changes.signer,signerRole:changes.signerRole};
+   if(typeof draft.signer!=='string'||!draft.signer.trim()||!signerRoles.includes(draft.signerRole))fail('Indique el nombre y el cargo de quien firma el oficio.');
+  }
+  const p=validateCase(draft,fail);
+  if(old&&Number(p.date.slice(0,4))!==old.case_year)fail('La fecha corresponde a otro año.',409);
   const note=typeof input.followup==='string'?input.followup.trim():'';
   if(note.length>1500)fail('La nota de seguimiento admite hasta 1500 caracteres.');
   const log=[...(old?.payload.log||[])];if(note)log.push({date:now,note,by:who.fullName||who.role||'Administración'});

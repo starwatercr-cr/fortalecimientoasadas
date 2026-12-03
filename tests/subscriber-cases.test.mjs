@@ -32,6 +32,30 @@ test('case records preserve tracking and scope, reject stale update and unsafe a
  assert.equal((await call('cases-file?id='+ID+'&file='+row.attachments[0].id)).status,302);
  await assert.rejects(casesAPI('cases-save',req('cases-save',{payload:base}),deps({...who,role:'Operación'},()=>{throw Error('no DB');})),e=>e.status===403);
 });
+test('issuing an oficio closes the case once and preserves it during email follow-up',async()=>{
+ let row={id:ID,case_year:2026,version:1,payload:{...base,origin:'web',log:[]},attachments:[]};
+ const d=deps(who,async(route,options)=>{
+  if(options?.method==='PATCH')row={...row,...options.body};
+  return [row];
+ });
+ const save=(operation,payload,followup)=>casesAPI('cases-save',req('cases-save',{id:ID,version:row.version,operation,payload,followup}),d);
+ const letter={response:'Se revisó el consumo.',responseDate:'2026-12-03',signer:'Ana Rodríguez',signerRole:'Administración'};
+ await assert.rejects(save('letter',{...letter,signer:''}),e=>e.status===400);
+ await save('followup',{state:'En trámite',response:'Texto no autorizado'},'Revisión');
+ assert.equal(row.payload.response,'');
+ await save('letter',letter);
+ assert.equal(row.payload.state,'Cerrado');
+ assert.equal(row.payload.signer,letter.signer);
+ await assert.rejects(save('letter',{...letter,response:'Otra respuesta'}),e=>e.status===409);
+ await assert.rejects(save('followup',{sentDate:'2026-12-02'}),e=>e.status===400);
+ await save('followup',{sentDate:'2026-12-03',due:'2026-12-10',state:'Recibido',response:'Otra respuesta'},'Correo enviado');
+ assert.equal(row.payload.sentDate,'2026-12-03');
+ assert.equal(row.payload.due,'2026-12-10');
+ assert.equal(row.payload.state,'Cerrado');
+ assert.equal(row.payload.response,letter.response);
+ assert.equal(row.payload.origin,'web');
+ assert.equal(row.payload.log.at(-1).note,'Correo enviado');
+});
 test('public invitation is hashed, cannot submit twice, and never exposes case details',async()=>{
  let invite,used=false;const sb=async(route,opts)=>{if(route.includes('subscriber_case_invites')&&opts?.method==='POST'){invite=opts.body;return null;}if(route.includes('rpc/submit_subscriber_case')){assert.equal(opts.body.p_hash,invite.token_hash);assert.equal(opts.body.p_payload.state,'Recibido');if(used)return [];used=true;return [{case_year:2026,case_no:2,id:ID}];}throw Error(route);};
  const d=deps(who,sb),r=await (await casesAPI('cases-invite',req('cases-invite',{asada:A}),d)).json(),token=new URL(r.url).hash.slice(1);assert.equal(token.length,43);assert.equal(invite.token_hash.length,64);assert.notEqual(token,invite.token_hash);
@@ -43,7 +67,7 @@ test('response generates actual unbranded PDF with recipient, case number and re
  const c={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Intl,Date};c.window=c;c.self=c;vm.createContext(c);
  for(const file of ['jspdf.umd.min.js','minutes-fonts.js'])vm.runInContext(readFileSync('private/assets/'+file,'utf8'),c);
  c.asada=A;c.name='ASADA Ejemplo';let generated,lines=[];const C=c.jspdf.jsPDF;c.jspdf.jsPDF=function(opts){const doc=new C(opts),original=doc.text;doc.text=function(v,...a){lines.push(String(v));return original.call(this,v,...a);};doc.save=()=>{generated=Buffer.from(doc.output('arraybuffer'));};return doc;};
- c.r={id:ID,case_year:2026,case_no:1,payload:{...base,response:'Oficio de respuesta a la solicitud.',responseDate:'2026-11-29',log:[{note:'Nota interna'}]}};
+ c.r={id:ID,case_year:2026,case_no:1,payload:{...base,response:'Oficio de respuesta a la solicitud.',responseDate:'2026-11-29',signer:'Ana Rodríguez',signerRole:'Presidencia de Junta Directiva',log:[{note:'Nota interna'}]}};
  const js=readFileSync('private/atencion-abonados.js','utf8');vm.runInContext("const dateLabel=s=>s;const reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');"+js.slice(js.indexOf('async function pdf('),js.indexOf("$('new-case').onclick")),c);
- await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert(lines.some(x=>x.includes('AT-2026-0001')));assert(lines.some(x=>x.includes('Persona de prueba')));assert(lines.some(x=>x.includes('Oficio de respuesta')));assert(!lines.some(x=>/Star Water|Nota interna|Revisión del servicio/i.test(x)));
+ await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert(lines.some(x=>x.includes('AT-2026-0001')));assert(lines.some(x=>x.includes('Persona de prueba')));assert(lines.some(x=>x.includes('Oficio de respuesta')));assert(lines.includes('Ana Rodríguez'));assert(lines.includes('Presidencia de Junta Directiva'));assert(!lines.some(x=>/Star Water|Nota interna|Revisión del servicio/i.test(x)));
 });

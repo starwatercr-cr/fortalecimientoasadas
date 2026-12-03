@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),root=$('cases-workspace'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),status=s=>{$('case-status').textContent=s;};
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date()),dateLabel=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—',reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),closed=p=>['Resuelto','Cerrado'].includes(p.state);
-let asada='',name='',canEdit=false,rows=[],next=null,editing=null,current=null,busy=false,dirty=false;
+let asada='',name='',canEdit=false,rows=[],next=null,editing=null,current=null,busy=false,dirty=false,mode='new';
 async function api(route,input){const r=await fetch('/api/'+route,{method:input===undefined?'GET':'POST',headers:input===undefined?{}:{'Content-Type':'application/json'},body:input===undefined?undefined:JSON.stringify(input),credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
 const ep=(route,q={})=>route+'?'+new URLSearchParams({asada,...q});
 async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
@@ -10,15 +10,44 @@ const discard=()=>!dirty||confirm('Hay cambios sin guardar. ¿Desea descartarlos
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 function hideEditor(){editing=null;dirty=false;$('case-editor').hidden=true;}
 function hideDetail(){current=null;$('case-detail').hidden=true;}
-function edit(r=null){if(!canEdit||!asada||!discard())return;hideDetail();editing=r;dirty=false;const f=$('case-form');f.reset();const p=r?.payload||{date:today(),state:'Recibido',channel:'Presencial'};for(const k of ['date','type','name','subscriber','contact','channel','subject','description','state','responsible','due','response','responseDate'])f.elements[k].value=p[k]||'';f.elements.date.min=r?r.case_year+'-01-01':'';f.elements.date.max=r?r.case_year+'-12-31':'';$('editor-title').textContent=r?'Editar '+reference(r):'Nuevo expediente';$('case-editor').hidden=false;$('case-editor').scrollIntoView({behavior:'smooth',block:'start'});}
+function edit(r=null,view='new'){
+ if(!canEdit||!asada||!discard())return;
+ hideDetail();editing=r;mode=view;dirty=false;
+ const f=$('case-form'),isClosed=r&&closed(r.payload),isNew=view==='new',isFollowup=view==='followup';
+ const p=r?.payload||{date:today(),state:'Recibido',channel:'Presencial'};
+ f.reset();
+ for(const k of ['date','type','name','subscriber','contact','channel','subject','description','state','responsible','due','response','responseDate','signer','signerRole','sentDate'])f.elements[k].value=p[k]||'';
+ if(view==='letter'&&!p.responseDate)f.elements.responseDate.value=today();
+ f.elements.responseDate.min=p.date;
+ f.elements.sentDate.min=p.responseDate||p.date;
+ f.elements.due.min=p.date;
+ f.elements.date.min=r?r.case_year+'-01-01':'';
+ f.elements.date.max=r?r.case_year+'-12-31':'';
+ const show=(id,visible)=>{const group=$(id);group.hidden=!visible;group.disabled=!visible;};
+ const showField=(id,key,visible)=>{$(id).hidden=!visible;f.elements[key].disabled=!visible;};
+ const showData=isNew||(isFollowup&&!isClosed);
+ $('case-info').hidden=!showData;
+ $('case-info').open=isNew;
+ $('case-info-summary').hidden=isNew;
+ show('case-data',showData);
+ show('case-followup',isFollowup);
+ show('case-letter',view==='letter');
+ showField('case-state','state',isFollowup&&!isClosed);
+ showField('case-responsible','responsible',isFollowup&&!isClosed);
+ showField('case-sent-date','sentDate',isFollowup&&isClosed);
+ $('editor-title').textContent=isNew?'Nuevo expediente':(isFollowup?'Dar seguimiento · ':'Preparar oficio de respuesta · ')+reference(r);
+ $('case-submit').textContent=isNew?'Guardar expediente':isFollowup?'Guardar seguimiento':'Guardar oficio y cerrar expediente';
+ $('case-editor').hidden=false;
+ $('case-editor').scrollIntoView({behavior:'smooth',block:'start'});
+}
 const info=(label,v)=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(v||'—')+'</dd></div>';
-function detail(r){hideEditor();current=r;const p=r.payload,a=r.attachments||[],log=p.log||[];const overdue=!closed(p)&&p.due&&p.due<today();
- $('case-detail').innerHTML='<div class="minutes-section-head"><div><span class="minutes-tag">'+esc(reference(r))+' · '+esc(p.state)+'</span><h2>'+esc(p.subject)+'</h2><p class="minutes-help">'+esc(p.type)+'</p></div><div class="minutes-actions">'+(p.response&&p.responseDate?'<button type="button" class="primary" data-pdf>Descargar respuesta en PDF</button>':'')+(canEdit?'<button type="button" data-edit>Editar / dar seguimiento</button>':'')+'<button type="button" data-close>Volver al registro</button></div></div><dl class="minutes-info">'+info('Solicitante',p.name)+info('Abonado / paja',p.subscriber)+info('Contacto',p.contact)+info('Fecha de recepción',dateLabel(p.date))+info('Canal',p.channel)+info('Responsable',p.responsible)+info('Próximo seguimiento',p.due?dateLabel(p.due)+(overdue?' · Vencido':''):'')+info('Fecha de respuesta',p.responseDate?dateLabel(p.responseDate):'')+'</dl><h3>Descripción de la solicitud</h3><div class="minutes-notes">'+esc(p.description)+'</div><h3>Historial de seguimientos</h3><div class="case-log">'+(log.length?log.map(l=>'<article><small>'+esc(new Date(l.date).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'}))+' · '+esc(l.by)+'</small><p>'+esc(l.note)+'</p></article>').join(''):'<p>Sin notas de seguimiento.</p>')+'</div><h3>Respuesta oficial</h3><div class="case-response">'+esc(p.response||'Pendiente de respuesta.')+'</div><div class="minutes-attachments"><h3>Documentos de respaldo</h3>'+a.map(x=>'<div class="minutes-attachment-row"><strong>'+esc(x.name)+'</strong><a class="minutes-button" href="/api/'+esc(ep('cases-file',{id:r.id,file:x.id}))+'">Descargar ↓</a></div>').join('')+(a.length?'':'<p>Sin archivos adjuntos.</p>')+(canEdit&&a.length<8?'<form id="case-upload" class="minutes-upload"><label>Nombre del respaldo<input name="label" maxlength="120" required placeholder="Ej. Respuesta firmada"></label><label>PDF, JPG o PNG (hasta 4 MB)<input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required></label><button class="primary" type="submit">Adjuntar</button></form>':'')+'</div>';
+function detail(r){hideEditor();current=r;const p=r.payload,a=r.attachments||[],log=p.log||[];const overdue=p.due&&p.due<today();
+ $('case-detail').innerHTML='<div class="minutes-section-head"><div><span class="minutes-tag">'+esc(reference(r))+' · '+esc(p.state)+'</span><h2>'+esc(p.subject)+'</h2><p class="minutes-help">'+esc(p.type)+'</p></div><div class="minutes-actions">'+(p.response&&p.responseDate?'<button type="button" class="primary" data-pdf>Descargar respuesta en PDF</button>':'')+(canEdit?'<button type="button" data-followup>Dar seguimiento</button>':'')+(canEdit&&!closed(p)?'<button type="button" class="primary" data-letter>Preparar oficio de respuesta</button>':'')+'<button type="button" data-close>Volver al registro</button></div></div><dl class="minutes-info">'+info('Solicitante',p.name)+info('Abonado / paja',p.subscriber)+info('Contacto',p.contact)+info('Fecha de recepción',dateLabel(p.date))+info('Canal',p.channel)+info('Responsable',p.responsible)+info('Próximo seguimiento',p.due?dateLabel(p.due)+(overdue?' · Vencido':''):'')+info('Fecha del oficio',p.responseDate?dateLabel(p.responseDate):'')+info('Enviada por correo',p.sentDate?dateLabel(p.sentDate):'')+'</dl><h3>Descripción de la solicitud</h3><div class="minutes-notes">'+esc(p.description)+'</div><h3>Historial de seguimientos</h3><div class="case-log">'+(log.length?log.map(l=>'<article><small>'+esc(new Date(l.date).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'}))+' · '+esc(l.by)+'</small><p>'+esc(l.note)+'</p></article>').join(''):'<p>Sin notas de seguimiento.</p>')+'</div><h3>Respuesta oficial</h3><div class="case-response">'+esc(p.response||'Pendiente de respuesta.')+'</div><div class="minutes-attachments"><h3>Documentos de respaldo</h3>'+a.map(x=>'<div class="minutes-attachment-row"><strong>'+esc(x.name)+'</strong><a class="minutes-button" href="/api/'+esc(ep('cases-file',{id:r.id,file:x.id}))+'">Descargar ↓</a></div>').join('')+(a.length?'':'<p>Sin archivos adjuntos.</p>')+(canEdit&&a.length<8?'<form id="case-upload" class="minutes-upload"><label>Nombre del respaldo<input name="label" maxlength="120" required placeholder="Ej. Respuesta firmada"></label><label>PDF, JPG o PNG (hasta 4 MB)<input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required></label><button class="primary" type="submit">Adjuntar</button></form>':'')+'</div>';
  $('case-detail').hidden=false;$('case-detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function draw(){const q=norm($('search').value),state=$('filter-state').value,visible=rows.filter(r=>(!state||r.payload.state===state)&&norm([reference(r),r.payload.name,r.payload.subscriber,r.payload.subject,r.payload.type].join(' ')).includes(q));
- $('case-summary').innerHTML='<span>'+rows.length+' expedientes cargados</span><span>'+rows.filter(r=>!closed(r.payload)).length+' abiertos</span><span>'+rows.filter(r=>!closed(r.payload)&&r.payload.due&&r.payload.due<today()).length+' con seguimiento vencido</span>';
- $('rows').innerHTML=visible.length?visible.map(r=>{const p=r.payload,late=!closed(p)&&p.due&&p.due<today();return '<article class="minutes-list-row"><div><span class="minutes-tag '+(late?'case-tag-late':'')+'">'+esc(reference(r))+' · '+esc(p.state)+(late?' · Vencido':'')+'</span><h3>'+esc(p.subject)+'</h3><small>'+esc(p.name)+' · '+esc(p.type)+' · '+dateLabel(p.date)+(p.subscriber?' · Paja '+esc(p.subscriber):'')+'</small></div><button type="button" data-open="'+esc(r.id)+'">Abrir expediente →</button></article>';}).join(''):'<p>No hay expedientes que coincidan.</p>';$('more').hidden=next===null;
+ $('case-summary').innerHTML='<span>'+rows.length+' expedientes cargados</span><span>'+rows.filter(r=>!closed(r.payload)).length+' abiertos</span><span>'+rows.filter(r=>r.payload.due&&r.payload.due<today()).length+' con seguimiento vencido</span>';
+ $('rows').innerHTML=visible.length?visible.map(r=>{const p=r.payload,late=p.due&&p.due<today();return '<article class="minutes-list-row"><div><span class="minutes-tag '+(late?'case-tag-late':'')+'">'+esc(reference(r))+' · '+esc(p.state)+(late?' · Vencido':'')+'</span><h3>'+esc(p.subject)+'</h3><small>'+esc(p.name)+' · '+esc(p.type)+' · '+dateLabel(p.date)+(p.subscriber?' · Paja '+esc(p.subscriber):'')+'</small></div><button type="button" data-open="'+esc(r.id)+'">Abrir expediente →</button></article>';}).join(''):'<p>No hay expedientes que coincidan.</p>';$('more').hidden=next===null;
 }
 async function invitations(){if(!canEdit)return;const d=await api(ep('cases-invites'));$('invite-list').innerHTML=d.rows.length?d.rows.map(r=>'<div class="minutes-attachment-row"><span>Generado '+dateLabel(r.created_at)+' · Vence '+dateLabel(r.expires_at)+'</span><button type="button" data-revoke="'+esc(r.id)+'">Revocar</button></div>').join(''):'<p>No hay enlaces pendientes.</p>';}
 async function load(append=false){if(!asada){$('case-list').hidden=true;$('new-case').hidden=true;$('case-invite').hidden=true;return;}const d=await api(ep('cases-list',{year:$('filter-year').value,offset:append?next||0:0}));name=d.asada.name;canEdit=d.canEdit;rows=append?[...rows,...d.rows]:d.rows;next=d.next;$('new-case').hidden=!canEdit;$('case-invite').hidden=!canEdit;$('case-list').hidden=false;draw();if(!append&&canEdit)try{await invitations();}catch{$('invite-list').textContent='No se pudieron consultar los enlaces pendientes.';}}
@@ -37,15 +66,25 @@ async function pdf(r){
  doc.setProperties({title:'Respuesta a solicitud '+reference(r),author:nm});
  style(19,true);doc.text('Respuesta a solicitud de atención',x,y);y+=11;style(9.5,false,muted);doc.text(reference(r)+'  |  Fecha: '+dateLabel(p.responseDate),x,y);y+=9;
  text('Destinatario: '+p.name,11,true);if(p.subscriber)text('Número de abonado / paja: '+p.subscriber);text('Asunto: '+p.subject,11,true);text('Fecha de recepción: '+dateLabel(p.date),9.5,false,muted);y+=6;line(y-3);
- text(p.response,10.7,false);y+=9;ensure(35);style(10.5);doc.text('Atentamente,',x,y);y+=20;doc.setDrawColor(140,158,165);doc.line(x,y,x+90,y);y+=5;text(p.responsible||'Representante autorizado de la ASADA',10,true);text(nm,9.5,false,muted);
+ text(p.response,10.7,false);y+=9;ensure(45);style(10.5);doc.text('Atentamente,',x,y);y+=20;doc.setDrawColor(140,158,165);doc.line(x,y,x+90,y);y+=5;text(p.signer||p.responsible||'Representante autorizado de la ASADA',10,true);if(p.signerRole)text(p.signerRole,9.5,false,muted);text(nm,9.5,false,muted);
  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);line(282);style(8,false,muted);doc.text('Página '+i+' de '+pages,right,287,{align:'right'});}
  doc.save('Respuesta_'+reference(r)+'.pdf');
 }
-$('new-case').onclick=()=>edit();$('cancel-editor').onclick=()=>{if(discard())hideEditor();};
+$('new-case').onclick=()=>edit();$('cancel-editor').onclick=()=>{if(!discard())return;if(editing)detail(editing);else hideEditor();};
 $('case-form').addEventListener('input',()=>{dirty=true;});
-$('case-form').onsubmit=e=>{e.preventDefault();if(busy)return;const p=Object.fromEntries(new FormData(e.currentTarget)),followup=p.followup;delete p.followup;const r=editing;action(async()=>{const d=await api('cases-save',{asada,payload:p,followup,...(r?{id:r.id,version:r.version}:{})});hideEditor();detail(d.record);try{await load();status('Expediente guardado: '+reference(d.record));}catch{status('Expediente guardado. Pulse Actualizar para refrescar el registro.');}});};
+$('case-form').onsubmit=e=>{
+ e.preventDefault();if(busy)return;
+ const {followup,...payload}=Object.fromEntries(new FormData(e.currentTarget));
+ const r=editing,operation=mode;
+ action(async()=>{
+  const d=await api('cases-save',{asada,payload,followup,operation,...(r?{id:r.id,version:r.version}:{})});
+  detail(d.record);
+  const message=operation==='letter'?'Oficio guardado. El expediente se cerró y el PDF está listo para descargar.':operation==='followup'?'Seguimiento guardado.':'Expediente guardado: '+reference(d.record);
+  try{await load();status(message);}catch{status(message+' Pulse Actualizar para refrescar el registro.');}
+ });
+};
 $('rows').onclick=e=>{const b=e.target.closest('[data-open]');if(b&&discard()){const r=rows.find(x=>x.id===b.dataset.open);if(r)detail(r);}};
-$('case-detail').onclick=e=>{const b=e.target.closest('button');if(!b||!current)return;if(b.hasAttribute('data-close'))hideDetail();else if(b.hasAttribute('data-edit'))edit(current);else if(b.hasAttribute('data-pdf'))action(async()=>{await pdf(current);status('Respuesta descargada.');});};
+$('case-detail').onclick=e=>{const b=e.target.closest('button');if(!b||!current)return;if(b.hasAttribute('data-close'))hideDetail();else if(b.hasAttribute('data-followup'))edit(current,'followup');else if(b.hasAttribute('data-letter')&&!closed(current.payload))edit(current,'letter');else if(b.hasAttribute('data-pdf'))action(async()=>{await pdf(current);status('Respuesta descargada.');});};
 $('case-detail').onsubmit=e=>{if(e.target.id!=='case-upload'||!current)return;e.preventDefault();const file=e.target.elements.file.files[0],label=e.target.elements.label.value,r=current;action(async()=>{if(!file?.size||file.size>4*1048576||!['application/pdf','image/jpeg','image/png'].includes(file.type))throw Error('Seleccione PDF, JPG o PNG de hasta 4 MB.');const response=await fetch('/api/'+ep('cases-upload',{id:r.id,version:r.version,name:label}),{method:'POST',headers:{'Content-Type':file.type},body:file,credentials:'same-origin'}),d=await response.json();if(!response.ok)throw Error(d.error||'No se pudo adjuntar.');detail(d.record);try{await load();status('Respaldo guardado.');}catch{status('Respaldo guardado. Pulse Actualizar.');}});};
 $('new-invite').onclick=()=>action(async()=>{const d=await api('cases-invite',{asada});$('invite-url').value=d.url;$('invite-result').hidden=false;await invitations();status('Enlace privado válido por siete días y un solo envío.');});
 $('copy-invite').onclick=()=>action(async()=>{await navigator.clipboard.writeText($('invite-url').value);status('Enlace copiado.');});
