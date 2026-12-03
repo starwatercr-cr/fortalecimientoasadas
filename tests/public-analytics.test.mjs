@@ -21,8 +21,24 @@ function init({page='/tienda/ak410.html',choice=null,hostname='solucionesstarwat
   const choose=value=>elements.find(el=>el.className==='sw-analytics-consent').listeners.click({target:{closest:()=>({dataset:{consent:value}})}});
   const click=(href,cls='')=>listeners.click({target:{closest:()=>({href,closest:()=>null,classList:{contains:n=>n===cls}})}});
   const events=()=>Array.from(win.dataLayer||[],arg=>Array.from(arg)).filter(arg=>arg[0]==='event');
-  return {calls,win,events,click,choose,saved,reloads:()=>reloaded};
+  const panel = elements.find(el=>el.className==='sw-analytics-consent');
+  const settings = elements.find(el=>el.className==='sw-analytics-settings');
+  return {calls,win,events,click,choose,saved,panel,settings,reloads:()=>reloaded};
 }
+test('measurement preferences stay hidden until the visitor opens them',()=>{
+  const a=init();
+  assert.equal(a.panel.hidden,true);
+  assert.equal(a.calls.length,0);
+  a.settings.listeners.click();
+  assert.equal(a.panel.hidden,false);
+  assert.equal(a.calls.length,0);
+  a.settings.listeners.click();
+  assert.equal(a.panel.hidden,true);
+  a.settings.listeners.click();
+  a.choose('accepted');
+  assert.equal(a.panel.hidden,true);
+  assert.equal(a.calls.length,1);
+});
 test('no Google tag or events before consent or after rejection',()=>{
   const a=init();assert.equal(a.calls.length,0);a.click('https://wa.me/50673006172');assert.equal(a.events().length,0);
   a.choose('declined');assert.equal(a.calls.length,0);assert.equal(a.events().length,0);

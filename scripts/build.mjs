@@ -41,7 +41,7 @@ for (const match of publicSitemap.matchAll(/<loc>(https:\/\/solucionesstarwater\
   const file=path.join('build',page==='/'?'index.html':page.slice(1)+(page.endsWith('.html')?'':'.html'));
   const html=await readFile(file,'utf8');
   if (!html.includes('</head>')) throw new Error('No head found for public analytics: '+file);
-  const snippet='<link rel="stylesheet" href="/analytics-public.css"><script defer src="/analytics-public.js" data-page="'+page+'"></script>';
+  const snippet='<link rel="stylesheet" href="/analytics-public.css?v=2"><script defer src="/analytics-public.js?v=2" data-page="'+page+'"></script>';
   await writeFile(file,html.replace('</head>',snippet+'</head>'));
 }
 console.log('Archivos públicos preparados. Las herramientas se sirven con autorización.');

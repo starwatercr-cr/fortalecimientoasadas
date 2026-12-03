@@ -77,6 +77,7 @@
   }
   const panel = document.createElement('section');
   panel.className = 'sw-analytics-consent';
+  panel.id = 'sw-analytics-consent';
   panel.setAttribute('aria-label', 'Preferencias de medición');
   panel.hidden = true;
   panel.innerHTML = '<p class="sw-consent-heading">Preferencias de medición</p><p>Usamos Google Analytics, solo si lo acepta, para entender cómo se utiliza nuestro sitio público. No es necesario para navegar ni acceder a la plataforma.</p><div class="sw-consent-actions"><button type="button" data-consent="declined">No aceptar</button><button type="button" data-consent="accepted">Aceptar medición</button></div><a href="https://policies.google.com/privacy?hl=es" target="_blank" rel="noopener noreferrer">Privacidad de Google</a>';
@@ -84,14 +85,20 @@
   button.type = 'button';
   button.className = 'sw-analytics-settings';
   button.textContent = 'Preferencias de medición';
+  button.setAttribute('aria-controls', panel.id);
+  button.setAttribute('aria-expanded', 'false');
+  function showPreferences(open) {
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  }
   button.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) panel.querySelector('button')?.focus();
+    showPreferences(panel.hidden);
+    if (!panel.hidden) panel.querySelector('button:not([disabled])')?.focus();
   });
   const setChoice = value => {
     choice = value;
     saveChoice(value);
-    panel.hidden = true;
+    showPreferences(false);
     if (value === 'accepted' && !privacySignal) start();
     else if (active) {
       active = false;
@@ -105,14 +112,15 @@
     const value = e.target.closest('[data-consent]')?.dataset.consent;
     if (value === 'accepted' || value === 'declined') setChoice(value);
   });
-  document.body.append(panel);
-  (document.querySelector('footer .footer-about') || document.querySelector('footer .wrap') || document.querySelector('footer') || document.body).append(button);
+  const settings = document.createElement('div');
+  settings.className = 'sw-analytics-controls';
+  settings.append(button, panel);
+  (document.querySelector('footer .footer-about') || document.querySelector('footer .wrap') || document.querySelector('footer') || document.body).append(settings);
   if (privacySignal) {
     panel.querySelector('[data-consent="accepted"]').disabled = true;
     panel.querySelector('.sw-consent-heading').textContent = 'Medición desactivada por su preferencia de privacidad';
     clearAnalyticsCookies();
   } else if (choice === 'accepted') start();
-  else if (choice !== 'declined') panel.hidden = false;
   document.addEventListener('click', e => {
     if (!active) return;
     const a = e.target.closest?.('a[href]');
