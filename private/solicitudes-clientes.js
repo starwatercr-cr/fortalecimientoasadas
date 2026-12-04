@@ -1,7 +1,13 @@
-const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión'};
-const labels={name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
+const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión',poa:'POA y presupuesto para ASADAS'};
+const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
-const requested=new URLSearchParams(location.search).get('caso');
+const params=new URLSearchParams(location.search);
+const requested=params.get('caso');
+const poaInbox=!requested && params.get('servicio')==='poa';
+if(poaInbox){
+  document.getElementById('requests-title').textContent='Solicitudes de POA y presupuesto';
+  document.getElementById('all-requests').hidden=false;
+}
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
 const placeholder=document.getElementById('request-placeholder');
@@ -35,7 +41,7 @@ function add(row){
   button.type='button';
   button.className='requests-entry';
   const title=document.createElement('strong'), meta=document.createElement('span'), badge=document.createElement('span');
-  title.textContent=row.details?.name||types[row.kind];
+  title.textContent=row.details?.asadaName||row.details?.name||types[row.kind];
   meta.className='requests-entry-meta';
   meta.textContent='6009-'+row.case_number+' · '+types[row.kind];
   badge.className='requests-badge';
@@ -43,7 +49,7 @@ function add(row){
   button.append(title,meta,badge);
   item.append(button);
   list.append(item);
-  const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent)};
+  const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||''))};
   entries.push(entry);
   button.addEventListener('click',()=>select(entry,true));
 }
@@ -122,7 +128,7 @@ async function load(){
   more.disabled=true;
   notice.textContent='Cargando solicitudes…';
   try{
-    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset;
+    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(poaInbox?'&kind=poa':'');
     const result=await api('list?'+query);
     for(const row of result.rows) add(row);
     const found=filter();

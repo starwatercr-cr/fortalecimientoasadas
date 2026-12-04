@@ -1,0 +1,27 @@
+.poa-hero { background: linear-gradient(130deg, #0e3540, #12606a); color: #fff; padding-block: clamp(2.75rem, 8vw, 6.5rem); }
+.poa-hero-grid, .poa-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
+.poa-hero-grid { align-items: center; }
+.poa-hero h1 { color: inherit; font-size: clamp(2.25rem, 5vw, 4.5rem); line-height: 1.04; margin: .75rem 0 1rem; }
+.poa-hero p { color: #e1f1f2; max-width: 56ch; }
+.poa-back { color: #b7efec; font-weight: 700; }
+.poa-hero .button { margin-top: .75rem; }
+.poa-deadline, .poa-docs, .poa-note { padding: clamp(1.2rem, 3vw, 2rem); border-radius: 1rem; }
+.poa-deadline { border: 1px solid #6a969b; background: #0e3540; }
+.poa-deadline p { margin: 0 0 .4rem; font-weight: 700; }
+.poa-deadline strong { display: block; font-size: clamp(1.45rem, 2.4vw, 2rem); margin-bottom: .6rem; line-height: 1.15; }
+.poa-deadline span { color: #e1f1f2; display: block; }
+.poa-layout h2 { margin-top: 0; line-height: 1.15; }
+.poa-checklist { padding-left: 1.3rem; }
+.poa-checklist li { padding: .55rem 0 .55rem .35rem; }
+.poa-checklist li::marker { font-weight: 700; color: #075866; }
+.poa-checklist p { margin: .25rem 0 0; }
+.poa-docs, .poa-note { background: #ecf6f6; border: 1px solid #c6dfdf; }
+.poa-note h3 { margin-top: 0; }
+.poa-docs a { display: block; padding: .8rem 0; border-top: 1px solid #c6dfdf; color: #075866; }
+.poa-docs a span { display: block; color: #254854; }
+.poa-form-card { margin: 0; }
+.poa-consent { display: flex; gap: .65rem; align-items: start; }
+.poa-consent input { width: auto; flex: none; margin-top: .25rem; }
+#poa-result:empty { display: none; }
+#cotizar { scroll-margin-top: 8rem; }
+@media (max-width: 820px) { .poa-hero-grid, .poa-layout { grid-template-columns: 1fr; } }

@@ -1,5 +1,5 @@
 const route = '/rest/v1/client_requests';
-const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión'};
+const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
 const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
@@ -7,6 +7,7 @@ const fields = {
   disponibilidad: ['use','operator'],
   negativa: ['operator','responseDate','reason'],
   proyecto: ['projectType','stage','units'],
+  poa: ['asadaName','subscribers','financialStatements'],
   fuente: ['sourceProcedure','sourceType','sourceName','sourceLocation','sourceUse','sourceFlow','hasMeasurements','interestedIdentification','sourceDemand']
 };
 const required = {disponibilidad:'use', negativa:'operator', proyecto:'projectType'};
@@ -19,7 +20,17 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     if (!uuid(id) || !Object.hasOwn(kinds,kind) || input.accept!==true || clean('website',150)) throw new PublicError(400,'Revise los datos de la consulta.');
     const details={name:clean('name',140),email:clean('email',254),phone:clean('phone',35),location:clean('location',250),ownerName:clean('ownerName',140),ownerIdentification:clean('ownerIdentification',40),description:clean('description',3000)};
     for (const field of fields[kind]) details[field]=clean(field,500);
-    if (!details.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) || details.phone.replace(/\D/g,'').length<8 || !details.location || !details.description || (required[kind] && !details[required[kind]])) throw new PublicError(400,'Complete los datos de contacto y del caso.');
+    const validContact=details.name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) && details.location;
+    const validPhone=details.phone.replace(/\D/g,'').length>=8;
+    if (kind==='poa') {
+      if (!validContact || (details.phone && !validPhone) || !details.asadaName ||
+          !/^[1-9]\d{0,6}$/.test(details.subscribers) ||
+          !['Sí','No','En preparación','No lo sé'].includes(details.financialStatements)) {
+        throw new PublicError(400,'Revise el nombre de la ASADA, la cantidad de usuarios, la ubicación, los estados financieros y los datos de contacto.');
+      }
+    } else if (!validContact || !validPhone || !details.description || (required[kind] && !details[required[kind]])) {
+      throw new PublicError(400,'Complete los datos de contacto y del caso.');
+    }
     if (kind==='fuente' && (!details.sourceProcedure || !details.sourceType || !details.sourceUse || !details.sourceDemand || !['Sí','No'].includes(details.hasMeasurements) || (details.sourceFlow && (!Number.isFinite(Number(details.sourceFlow)) || Number(details.sourceFlow)<=0)))) throw new PublicError(400,'Complete el trámite, el tipo de fuente, el uso y la información de aforos. El caudal debe ser mayor que cero.');
     const magic={'application/pdf':'JVBERi0','image/png':'iVBORw0KGgo','image/jpeg':'/9j/'};
     const recordFiles={};
@@ -65,10 +76,12 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   }
   const id=new URL(request.url).searchParams.get('id');
   if (api==='client-request-list' && request.method==='GET') {
+    const kind=new URL(request.url).searchParams.get('kind');
+    if (kind!==null && !Object.hasOwn(kinds,kind)) throw new PublicError(400,'Servicio inválido.');
     const limit=30, offset=Math.max(0,Math.min(100000,parseInt(new URL(request.url).searchParams.get('offset'),10)||0));
     if (id!==null && !uuid(id)) throw new PublicError(400,'Número de caso inválido.');
     const filter=id?'&id=eq.'+id:'&order=created_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset;
-    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,details,identification,appointment,attachment_type,source_plan_type'+filter);
+    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,details,identification,appointment,attachment_type,source_plan_type'+(kind?'&kind=eq.'+kind:'')+filter);
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
