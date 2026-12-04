@@ -9,8 +9,9 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/star-water.css">
   <link rel="stylesheet" href="/consulta-agua.css">
-  <link rel="stylesheet" href="/poa-presupuesto-asadas/servicio.css">
+  <link rel="stylesheet" href="/poa-presupuesto-asadas/servicio.css?v=2">
   <script defer src="/app.js"></script>
+  <script defer src="/hero-water.js"></script>
   <script defer src="/poa-presupuesto-asadas/solicitud.js"></script>
 </head>
 <body>
@@ -30,7 +31,12 @@
 </header>
 
 <main id="contenido">
-  <section class="poa-hero">
+  <section class="poa-hero hero-water">
+    <div class="hero-water-background" aria-hidden="true">
+      <video id="hero-water-video" muted loop playsinline preload="none" poster="/assets/agua-starwater.jpg" tabindex="-1">
+        <source src="/assets/agua-starwater.mp4" type="video/mp4">
+      </video>
+    </div>
     <div class="wrap poa-hero-grid">
       <div>
         <a class="poa-back" href="/servicios-generales">Volver a Soluciones Integrales</a>

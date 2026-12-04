@@ -1,4 +1,6 @@
-.poa-hero { background: linear-gradient(130deg, #0e3540, #12606a); color: #fff; padding-block: clamp(2.75rem, 8vw, 6.5rem); }
+.poa-hero { background: #0e3540; color: #fff; padding-block: clamp(2.75rem, 8vw, 6.5rem); }
+.poa-hero.hero-water::before { background: linear-gradient(90deg, #082e38db 0%, #082e38a6 48%, #082e3840 100%); }
+@media (max-width: 760px) { .poa-hero.hero-water::before { background: linear-gradient(180deg, #082e38d9, #082e389c); } }
 .poa-hero-grid, .poa-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
 .poa-hero-grid { align-items: center; }
 .poa-hero h1 { color: inherit; font-size: clamp(2.25rem, 5vw, 4.5rem); line-height: 1.04; margin: .75rem 0 1rem; }
