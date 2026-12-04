@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solicitudes de clientes | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=2"><script defer src="/solicitudes-clientes.js?v=8"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
+<title>Solicitudes de clientes | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=2"><script defer src="/solicitudes-clientes.js?v=9"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
 <body class="intake-page">
 <header class="site-header"><div class="wrap nav"><a class="brand" href="/herramientas.html" aria-label="Ir a Mi espacio de trabajo"><img src="assets/logo.png" alt="Star Water Soluciones Innovadoras" width="452" height="128"></a><nav class="workspace-header-nav" aria-label="Navegación de la plataforma"><a class="platform-entry" href="/herramientas.html">Mi espacio de trabajo</a></nav></div></header>
 <main>
@@ -11,7 +11,6 @@
   <div class="requests-inbox">
     <aside class="intake-card requests-sidebar" aria-labelledby="inbox-title">
       <h2 id="inbox-title">Bandeja</h2>
-      <p id="poa-proposal" hidden><a class="button outline" href="/assets/propuesta-poa-presupuesto-2027.pdf" download>Descargar propuesta PDF</a></p>
       <a id="all-requests" href="/solicitudes-clientes.html" hidden>Ver todos los servicios</a>
       <label for="request-search">Buscar en la lista
         <input id="request-search" type="search" placeholder="Caso, nombre o servicio" autocomplete="off">
@@ -31,7 +30,7 @@
   <span class="requests-badge" data-detail-status></span>
 </header>
 <section class="requests-detail-section"><h3>Datos de la solicitud</h3><dl></dl></section>
-<p data-poa-proposal hidden><a class="button outline" href="/assets/propuesta-poa-presupuesto-2027.pdf" download>Descargar propuesta PDF</a></p>
+<p data-poa-proposal hidden><button type="button" class="button primary">Descargar propuesta PDF ↓</button><span role="status"></span></p>
 <div class="requests-documents" hidden><h3>Documentos adjuntos</h3>
 <a data-file hidden>Descargar respuesta del operador</a>
 <a data-plan hidden>Descargar plano</a>

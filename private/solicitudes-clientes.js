@@ -7,7 +7,6 @@ const poaInbox=!requested && params.get('servicio')==='poa';
 if(poaInbox){
   document.getElementById('requests-title').textContent='Solicitudes de POA y presupuesto';
   document.getElementById('all-requests').hidden=false;
-  document.getElementById('poa-proposal').hidden=false;
 }
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
@@ -66,6 +65,160 @@ async function api(action, input){
   return result;
 }
 
+let poaAssets;
+
+function loadPoaScript(url, ready){
+  if(ready())return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=url;
+    script.onload=()=>ready()?resolve():reject(Error('El generador del PDF no está disponible.'));
+    script.onerror=()=>{script.remove();reject(Error('No se pudo cargar el generador del PDF.'));};
+    document.head.append(script);
+  });
+}
+
+function enablePoaDownload(section,row){
+  section.hidden=false;
+  const button=section.querySelector('button'), message=section.querySelector('[role="status"]');
+  button.addEventListener('click',async()=>{
+    button.disabled=true;
+    message.textContent=' Preparando propuesta…';
+    try{
+      poaAssets ||= Promise.all([
+        loadPoaScript('/assets/jspdf.umd.min.js',()=>window.jspdf?.jsPDF),
+        loadPoaScript('/assets/minutes-fonts.js',()=>window.SWMinutesFonts),
+        loadPoaScript('/assets/diagnostic-fonts.js',()=>window.AsadaDiagnosticFonts),
+        fetch('/assets/logo.png').then(async response=>{
+          if(!response.ok)throw Error('No se pudo cargar el logo de Star Water.');
+          const blob=await response.blob();
+          return new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(reader.result);
+            reader.onerror=()=>reject(Error('No se pudo leer el logo de Star Water.'));
+            reader.readAsDataURL(blob);
+          });
+        })
+      ]).catch(error=>{poaAssets=undefined;throw error;});
+      const [,,,logo]=await poaAssets;
+      const doc=makePoaProposal(row,{
+        jsPDF:window.jspdf.jsPDF,fonts:window.SWMinutesFonts,
+        currencyFont:window.AsadaDiagnosticFonts.bold,logo
+      });
+      const name=row.details.asadaName.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,80);
+      doc.save('Propuesta_POA_2027_'+(name||'ASADA')+'_6009-'+row.case_number+'.pdf');
+      message.textContent=' Propuesta descargada.';
+    }catch(error){message.textContent=' '+error.message;}
+    finally{button.disabled=false;}
+  });
+}
+
+function makePoaProposal(row,{jsPDF,fonts,currencyFont,logo}){
+  const data=row.details;
+  if(!data?.asadaName)throw Error('Esta solicitud no tiene el nombre de la ASADA.');
+  const ref='6009-'+row.case_number,doc=new jsPDF({format:'a4',unit:'mm',compress:true,putOnlyUsedFonts:true});
+  for(const [style,key] of [['normal','regular'],['bold','semibold']]){
+    const file='Poa-'+style+'.ttf';
+    doc.addFileToVFS(file,fonts[key]);
+    doc.addFont(file,'Poa',style);
+  }
+  doc.addFileToVFS('PoaCurrency.ttf',currencyFont);
+  doc.addFont('PoaCurrency.ttf','PoaCurrency','bold');
+  const W=210,H=297,M=16,AW=W-2*M;
+  const navy=[14,53,64],ink=[21,54,66],muted=[71,97,106],teal=[8,113,123],mint=[113,221,208],pale=[234,245,244],line=[212,227,230];
+  const value=input=>String(input??'').normalize('NFC').replace(/[\s\p{Cc}]+/gu,' ').trim();
+  let y=42;
+  const font=(size,bold=false,color=ink)=>{
+    doc.setFont('Poa',bold?'bold':'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+  };
+  const header=()=>{
+    doc.setFillColor(...navy);
+    doc.rect(0,0,W,30,'F');
+    doc.addImage(logo,'PNG',M,8,49,49*128/452);
+    font(8.2,true,mint);
+    doc.text('PROPUESTA DE SERVICIOS',W-M,16,{align:'right'});
+  };
+  const ensure=height=>{
+    if(y+height<=H-23)return;
+    doc.addPage();
+    header();
+    y=42;
+  };
+  const text=(content,{size=9.5,bold=false,color=ink,gap=1.5}={})=>{
+    font(size,bold,color);
+    const lines=doc.splitTextToSize(content,AW),step=size*.44;
+    ensure(lines.length*step+gap);
+    font(size,bold,color);
+    doc.text(lines,M,y,{lineHeightFactor:step*doc.internal.scaleFactor/size});
+    y+=lines.length*step+gap;
+  };
+  header();
+  text('Plan Operativo Anual y presupuesto 2027',{size:20,bold:true,gap:4});
+  text('Propuesta para '+value(data.asadaName),{size:13,bold:true,color:teal,gap:2});
+  const details=[
+    'Solicitud '+ref,
+    data.location&&'Ubicación: '+value(data.location),
+    data.subscribers&&'Usuarios o abonados: '+value(data.subscribers),
+    data.financialStatements&&'Estados financieros actualizados: '+value(data.financialStatements),
+    data.name&&'Contacto: '+value(data.name),
+    data.email&&'Correo: '+value(data.email),
+    data.phone&&'Teléfono o WhatsApp: '+value(data.phone)
+  ].filter(Boolean);
+  for(const detail of details)text(detail,{size:8.7,color:muted,gap:.45});
+  y+=2;
+  text('Star Water propone elaborar el plan de trabajo, el plan de inversiones y el presupuesto de la ASADA para revisión de su Junta Directiva y presentación ante el AyA.',{gap:1});
+  ensure(21);
+  const top=y-1;
+  doc.setFillColor(...pale);
+  doc.roundedRect(M,top,AW,19,3,3,'F');
+  doc.setDrawColor(...line);
+  doc.line(W/2,top+4,W/2,top+15);
+  font(8,true,teal);
+  doc.text('HONORARIOS DEL SERVICIO',M+5,top+6);
+  doc.text('PLAZO MÁXIMO DE ENTREGA',W/2+5,top+6);
+  doc.setFont('PoaCurrency','bold');
+  doc.setFontSize(15);
+  doc.setTextColor(...ink);
+  doc.text('₡65.000',M+5,top+14);
+  font(15,true);
+  doc.text('7 días hábiles',W/2+5,top+14);
+  y=top+24;
+  text('El plazo se cuenta desde la aceptación del servicio y la recepción de la información necesaria para iniciar.',{size:8.7,color:muted,gap:3});
+  text('Alcance y entregables',{size:12.5,bold:true,gap:2});
+  const scope=[
+    ['Revisión de la información de partida','Revisión de estados financieros o registros disponibles, ejecución presupuestaria, ingresos previstos, gastos recurrentes y necesidades de operación e inversión.'],
+    ['Elaboración del Plan Operativo Anual','Preparación del Plan Anual de Trabajo y del Plan de Inversiones, con metas, responsables, plazos y partidas. Se incorporan las prioridades de la ASADA, como aforos, calidad del agua, lavado de tanques, mantenimiento y sustitución de medidores o tuberías.'],
+    ['Presupuesto en Excel y consolidado en PDF','Estimación de ingresos, gastos e inversiones, y revisión de su correspondencia con el POA. Incluye el consolidado para firma de Presidencia y Tesorería.'],
+    ['Expediente para revisión de la Junta Directiva','Lista de documentos requeridos y borrador de acuerdo de aprobación. La ASADA aprueba, firma y presenta el expediente ante el AyA.']
+  ];
+  scope.forEach(([title,description],index)=>{
+    font(9.1);
+    ensure(8+doc.splitTextToSize(description,AW).length*4);
+    text((index+1)+'. '+title,{size:9.8,bold:true,gap:.2});
+    text(description,{size:9.1,gap:1.6});
+  });
+  text('Información para iniciar',{size:11,bold:true,gap:1});
+  text('La ASADA facilitará los registros financieros disponibles, las estimaciones de ingresos y gastos y las prioridades de trabajo e inversión. Si los estados financieros están en preparación, se identificará qué información requiere confirmación.',{size:9.1,gap:2});
+  ensure(26);
+  y+=16;
+  doc.setDrawColor(...teal);
+  doc.line(M,y,M+76,y);
+  y+=5;
+  text('MBA. Starlen Hidalgo Castro',{size:10,bold:true,gap:0});
+  for(let page=1;page<=doc.getNumberOfPages();page++){
+    doc.setPage(page);
+    doc.setDrawColor(...line);
+    doc.line(M,H-18,W-M,H-18);
+    font(8,false,muted);
+    doc.text('Star Water',M,H-12);
+    doc.text('solucionesstarwater.com',W-M,H-12,{align:'right'});
+  }
+  doc.setProperties({title:'Propuesta POA 2027 - '+value(data.asadaName),author:'Star Water'});
+  return doc;
+}
+
 function render(entry){
   const {row}=entry;
   const article=document.getElementById('request').content.firstElementChild.cloneNode(true);
@@ -73,7 +226,7 @@ function render(entry){
   article.querySelector('[data-case]').textContent='Caso 6009-'+row.case_number+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'});
   const badge=article.querySelector('[data-detail-status]');
   setBadge(badge,row.status);
-  article.querySelector('[data-poa-proposal]').hidden=row.kind!=='poa';
+  if(row.kind==='poa') enablePoaDownload(article.querySelector('[data-poa-proposal]'),row);
   article.querySelector('.requests-documents').hidden=!row.attachment_type&&!row.source_plan_type;
   const details=article.querySelector('dl');
   const values={...row.details,legacyIdentification:row.identification};

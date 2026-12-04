@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import { clientRequests } from '../netlify/lib/client-requests.mjs';
 
 class PublicError extends Error {
@@ -71,4 +73,33 @@ test('POA accepts a blank or formatted phone and explains incomplete numbers', a
 test('the existing service requests keep their contact and description requirements', async () => {
   await assert.rejects(submit({...payload, kind: 'proyecto', projectType: 'Urbanización'},
     deps(() => assert.fail('Incomplete request must not reach storage'))), {status: 400});
+});
+
+
+test('the proposal PDF uses the selected ASADA and preserves price, term and signing line',()=>{
+  const ctx={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer};
+  ctx.window=ctx;
+  ctx.self=ctx;
+  vm.createContext(ctx);
+  for(const file of ['jspdf.umd.min.js','minutes-fonts.js','diagnostic-fonts.js']){
+    vm.runInContext(readFileSync('private/assets/'+file,'utf8'),ctx);
+  }
+  const source=readFileSync('private/solicitudes-clientes.js','utf8');
+  vm.runInContext(source.slice(source.indexOf('function makePoaProposal('),source.indexOf('function render(entry)')),ctx);
+  const written=[],C=ctx.jspdf.jsPDF;
+  function jsPDF(options){
+    const doc=new C(options),original=doc.text;
+    doc.text=function(text,...args){written.push(String(text));return original.call(this,text,...args);};
+    return doc;
+  }
+  const doc=ctx.makePoaProposal({case_number:12,details:{...payload,phone:'8888-1234'}},{
+    jsPDF,fonts:ctx.SWMinutesFonts,currencyFont:ctx.AsadaDiagnosticFonts.bold,
+    logo:'data:image/png;base64,'+readFileSync('public/assets/logo.png').toString('base64')
+  });
+  const content=written.join('\n');
+  for(const text of ['ASADA de prueba','Florencia, San Carlos','325','En preparación','contacto@example.test','8888-1234','6009-12','₡65.000','7 días hábiles','MBA. Starlen Hidalgo Castro']){
+    assert(content.includes(text),text);
+  }
+  assert.equal(Buffer.from(doc.output('arraybuffer')).subarray(0,4).toString(),'%PDF');
+  assert.equal(doc.getNumberOfPages(),1);
 });
