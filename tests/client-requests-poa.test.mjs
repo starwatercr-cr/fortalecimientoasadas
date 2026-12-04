@@ -140,3 +140,35 @@ test('archiving moves a request out of the inbox without changing the case or it
     method:'POST',body:JSON.stringify({archived:true})
   }),deps(()=>assert.fail('Only Star Water can archive'),async()=>{throw new PublicError(403,'Acceso restringido');})),{status:403});
 });
+
+test('permanent deletion requires an archived case, its reference and Star Water authorization',async()=>{
+  let row={id,case_number:12,archived_at:null,attachment:'stored-with-case'};
+  const sb=async(route,options)=>{
+    const filters=new URL('https://example.test'+route).searchParams;
+    assert.equal(options.method,'DELETE');
+    assert.equal(options.prefer,'return=representation');
+    assert.equal(filters.get('id'),'eq.'+id);
+    assert.equal(filters.get('archived_at'),'not.is.null');
+    if(!row?.archived_at||filters.get('case_number')!=='eq.'+row.case_number)return [];
+    const confirmed=row;
+    row=null;
+    return [{id:confirmed.id}];
+  };
+  const request=reference=>new Request('https://example.test/api/client-request-delete?id='+id,{
+    method:'POST',body:JSON.stringify({reference})
+  });
+  const remove=(reference,d=deps(sb))=>clientRequests('client-request-delete',request(reference),d);
+  await assert.rejects(remove('6009-12'),{status:409});
+  assert.equal(row.attachment,'stored-with-case');
+  row.archived_at='2026-12-04T04:00:00Z';
+  await assert.rejects(remove('6009-15'),{status:409});
+  await assert.rejects(remove('12'),{status:400});
+  await assert.rejects(remove('6009-12',deps(()=>assert.fail('Unauthorized deletion reached storage'),async()=>{
+    throw new PublicError(403,'Acceso restringido');
+  })),{status:403});
+  assert(row);
+  const result=await remove('6009-12');
+  assert.deepEqual(await result.json(),{ok:true});
+  assert.equal(row,null);
+  await assert.rejects(remove('6009-12'),{status:409});
+});

@@ -274,27 +274,42 @@ function render(entry){
     plan.href='/api/client-request-file?document=plano&id='+encodeURIComponent(row.id);
   }
   const form=article.querySelector('form');
-  const archive=form.querySelector('[data-archive]'), save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
+  const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
+  const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
+  const setBusy=busy=>{save.disabled=archive.disabled=remove.disabled=busy;};
   archive.textContent=row.archived_at?'Devolver a la bandeja':'Archivar solicitud';
   archive.addEventListener('click',async()=>{
-    archive.disabled=true;
-    save.disabled=true;
+    setBusy(true);
     message.textContent='Moviendo solicitud…';
     try{
       await api('archive?id='+encodeURIComponent(row.id),{archived:!row.archived_at});
       location.assign(folderLink(requested?Boolean(row.archived_at):archiveFolder));
     }catch(error){
       message.textContent=error.message;
-      archive.disabled=false;
-      save.disabled=false;
+      setBusy(false);
     }
   });
+  if(row.archived_at){
+    remove.hidden=false;
+    remove.addEventListener('click',async()=>{
+      const reference='6009-'+row.case_number;
+      if(!window.confirm('¿Eliminar definitivamente la solicitud '+reference+'? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
+      setBusy(true);
+      message.textContent='Eliminando solicitud…';
+      try{
+        await api('delete?id='+encodeURIComponent(row.id),{reference});
+        location.assign(folderLink(true));
+      }catch(error){
+        message.textContent=error.message;
+        setBusy(false);
+      }
+    });
+  }
   form.elements.status.value=row.status;
   if(row.appointment) form.elements.appointment.value=new Date(Date.parse(row.appointment)-21600000).toISOString().slice(0,16);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
-    save.disabled=true;
-    archive.disabled=true;
+    setBusy(true);
     message.textContent='Guardando…';
     try{
       const data=Object.fromEntries(new FormData(form));
@@ -304,7 +319,7 @@ function render(entry){
       setBadge(badge,data.status);
       message.textContent='Cambios guardados.';
     }catch(error){message.textContent=error.message;}
-    finally{save.disabled=false;archive.disabled=false;}
+    finally{setBusy(false);}
   });
   detail.append(article);
   return article;

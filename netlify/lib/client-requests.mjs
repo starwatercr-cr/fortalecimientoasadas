@@ -101,6 +101,16 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     if (!record) throw new PublicError(404,'Caso no encontrado.');
     return json({archived:record.archived_at!==null});
   }
+  if (api==='client-request-delete' && request.method==='POST') {
+    const input=await body(request);
+    const reference=typeof input?.reference==='string' && /^6009-([1-9][0-9]{0,17})$/.exec(input.reference);
+    if (!reference) throw new PublicError(400,'Confirme el número de la solicitud que desea eliminar.');
+    const rows=await sb(route+'?id=eq.'+id+'&case_number=eq.'+reference[1]+'&archived_at=not.is.null&select=id',{
+      method:'DELETE',prefer:'return=representation'
+    });
+    if (!rows?.length) throw new PublicError(409,'La solicitud ya no existe, no coincide o no está archivada. Actualice la bandeja.');
+    return json({ok:true});
+  }
   if (api==='client-request-update' && request.method==='POST') {
     const input=await body(request);
     const appointment=input.appointment ? new Date(input.appointment) : null;

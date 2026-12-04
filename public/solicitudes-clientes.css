@@ -89,3 +89,13 @@
   background: #def0ef;
   font-weight: 700;
 }
+
+.requests-case-actions .requests-delete {
+  border-color: #d9a8a5;
+  color: #912b26;
+}
+.requests-case-actions .requests-delete:hover {
+  background: #fff0ef;
+  border-color: #912b26;
+  color: #78231f;
+}
