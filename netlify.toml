@@ -665,6 +665,12 @@
   force = true
 
 [[redirects]]
+  from = "/assets/propuesta-poa-presupuesto-2027.pdf"
+  to = "/.netlify/functions/gateway?file=assets/propuesta-poa-presupuesto-2027.pdf"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/solicitudes-clientes.js"
   to = "/.netlify/functions/gateway?file=solicitudes-clientes.js"
   status = 200

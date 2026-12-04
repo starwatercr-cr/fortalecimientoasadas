@@ -7,6 +7,7 @@ const poaInbox=!requested && params.get('servicio')==='poa';
 if(poaInbox){
   document.getElementById('requests-title').textContent='Solicitudes de POA y presupuesto';
   document.getElementById('all-requests').hidden=false;
+  document.getElementById('poa-proposal').hidden=false;
 }
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
@@ -72,6 +73,7 @@ function render(entry){
   article.querySelector('[data-case]').textContent='Caso 6009-'+row.case_number+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'});
   const badge=article.querySelector('[data-detail-status]');
   setBadge(badge,row.status);
+  article.querySelector('[data-poa-proposal]').hidden=row.kind!=='poa';
   article.querySelector('.requests-documents').hidden=!row.attachment_type&&!row.source_plan_type;
   const details=article.querySelector('dl');
   const values={...row.details,legacyIdentification:row.identification};

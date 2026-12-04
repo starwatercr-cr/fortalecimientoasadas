@@ -27,6 +27,19 @@ test('una persona ajena no hereda la membresía de otra ASADA',async()=>{mock({f
 test('un miembro accede solo a su identidad y ASADA',async()=>{mock();const r=await handler(req('api=me'));assert.equal(r.status,200);const d=await r.json();assert.equal(d.asada.name,'ASADA A');assert.equal(d.admin,false);});
 test('miembros no pueden listar ni modificar permisos administrativos',async()=>{mock();assert.equal((await handler(req('api=admin-list'))).status,403);assert.equal((await handler(req('api=admin-toggle',{kind:'asada',id:memberID,active:false}))).status,403);});
 test('sesión autorizada sirve las herramientas desde el directorio privado',async()=>{mock();const r=await handler(req('file=herramientas.html'));assert.equal(r.status,200);assert((await r.text()).includes('Mi espacio de trabajo'));});
+test('solo la cuenta de Star Water puede descargar la propuesta de POA',async()=>{
+ const file='assets/propuesta-poa-presupuesto-2027.pdf';
+ assert(protectedFiles.has(file));
+ assert.equal((await handler(req('file='+file,undefined,''))).status,401);
+ mock();
+ assert.equal((await handler(req('file='+file))).status,403);
+ mock({admin:true});
+ const response=await handler(req('file='+file));
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('content-type'),'application/pdf');
+ assert.match(response.headers.get('content-disposition'),/^attachment;/);
+ assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0,4).toString(),'%PDF');
+});
 test('la presentación queda reservada a la cuenta principal de Star Water',async()=>{
  assert(protectedFiles.has('presentacion-plataforma.html'));
  assert(!fs.existsSync('build/presentacion-plataforma.html'));
