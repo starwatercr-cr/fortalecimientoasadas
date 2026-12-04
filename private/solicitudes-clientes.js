@@ -3,15 +3,31 @@ const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',f
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
 const params=new URLSearchParams(location.search);
 const requested=params.get('caso');
-const poaInbox=!requested && params.get('servicio')==='poa';
+const poaInbox=params.get('servicio')==='poa';
+const archiveFolder=params.get('carpeta')==='archivadas';
+function folderLink(archived,allServices=false){
+  const query=new URLSearchParams();
+  if(poaInbox&&!allServices)query.set('servicio','poa');
+  if(archived)query.set('carpeta','archivadas');
+  return '/solicitudes-clientes.html'+(query.size?'?'+query:'');
+}
+const inboxLink=document.getElementById('requests-inbox-link');
+const archiveLink=document.getElementById('requests-archive-link');
+inboxLink.href=folderLink(false);
+archiveLink.href=folderLink(true);
+(archiveFolder?archiveLink:inboxLink).setAttribute('aria-current','page');
+if(archiveFolder)document.getElementById('inbox-title').textContent='Archivadas';
 if(poaInbox){
   document.getElementById('requests-title').textContent='Solicitudes de POA y presupuesto';
-  document.getElementById('all-requests').hidden=false;
+  const allRequests=document.getElementById('all-requests');
+  allRequests.href=folderLink(archiveFolder,true);
+  allRequests.hidden=false;
 }
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
 const placeholder=document.getElementById('request-placeholder');
 const entries=[];
+const emptyNotice=archiveFolder?'No hay solicitudes archivadas.':'No hay solicitudes en la bandeja.';
 let offset=0, selected=null;
 
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -55,7 +71,7 @@ function add(row){
 }
 search.addEventListener('input',()=>{
   const found=filter();
-  notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':'No hay solicitudes para mostrar.';
+  notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':emptyNotice;
 });
 
 async function api(action, input){
@@ -223,7 +239,7 @@ function render(entry){
   const {row}=entry;
   const article=document.getElementById('request').content.firstElementChild.cloneNode(true);
   article.querySelector('h2').textContent=types[row.kind];
-  article.querySelector('[data-case]').textContent='Caso 6009-'+row.case_number+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'});
+  article.querySelector('[data-case]').textContent='Caso 6009-'+row.case_number+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'})+(row.archived_at?' · Archivada':'');
   const badge=article.querySelector('[data-detail-status]');
   setBadge(badge,row.status);
   if(row.kind==='poa') enablePoaDownload(article.querySelector('[data-poa-proposal]'),row);
@@ -258,12 +274,27 @@ function render(entry){
     plan.href='/api/client-request-file?document=plano&id='+encodeURIComponent(row.id);
   }
   const form=article.querySelector('form');
+  const archive=form.querySelector('[data-archive]'), save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
+  archive.textContent=row.archived_at?'Devolver a la bandeja':'Archivar solicitud';
+  archive.addEventListener('click',async()=>{
+    archive.disabled=true;
+    save.disabled=true;
+    message.textContent='Moviendo solicitud…';
+    try{
+      await api('archive?id='+encodeURIComponent(row.id),{archived:!row.archived_at});
+      location.assign(folderLink(requested?Boolean(row.archived_at):archiveFolder));
+    }catch(error){
+      message.textContent=error.message;
+      archive.disabled=false;
+      save.disabled=false;
+    }
+  });
   form.elements.status.value=row.status;
   if(row.appointment) form.elements.appointment.value=new Date(Date.parse(row.appointment)-21600000).toISOString().slice(0,16);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
-    const button=form.querySelector('button'), message=form.querySelector('[role=status]');
-    button.disabled=true;
+    save.disabled=true;
+    archive.disabled=true;
     message.textContent='Guardando…';
     try{
       const data=Object.fromEntries(new FormData(form));
@@ -273,7 +304,7 @@ function render(entry){
       setBadge(badge,data.status);
       message.textContent='Cambios guardados.';
     }catch(error){message.textContent=error.message;}
-    finally{button.disabled=false;}
+    finally{save.disabled=false;archive.disabled=false;}
   });
   detail.append(article);
   return article;
@@ -283,12 +314,12 @@ async function load(){
   more.disabled=true;
   notice.textContent='Cargando solicitudes…';
   try{
-    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(poaInbox?'&kind=poa':'');
+    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(poaInbox?'&kind=poa':'')+(archiveFolder?'&folder=archive':'');
     const result=await api('list?'+query);
     for(const row of result.rows) add(row);
     const found=filter();
     if(!selected && found) select(entries.find(entry=>!entry.item.hidden));
-    notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':'No hay solicitudes para mostrar.';
+    notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':emptyNotice;
     more.hidden=result.next===null;
     offset=result.next;
   }catch(error){notice.textContent=error.message;}

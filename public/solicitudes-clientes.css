@@ -72,3 +72,20 @@
 @media (max-width: 740px) {
   .requests-inbox { grid-template-columns: 1fr; }
 }
+
+.requests-folders, .requests-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.requests-folders { margin: 0 0 1rem; }
+.requests-folders a {
+  padding: .42rem .65rem;
+  border-radius: .5rem;
+  color: #075b65;
+  text-decoration: none;
+}
+.requests-folders a[aria-current="page"] {
+  background: #def0ef;
+  font-weight: 700;
+}

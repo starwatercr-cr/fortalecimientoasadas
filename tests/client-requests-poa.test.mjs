@@ -103,3 +103,40 @@ test('the proposal PDF uses the selected ASADA and preserves price, term and sig
   assert.equal(Buffer.from(doc.output('arraybuffer')).subarray(0,4).toString(),'%PDF');
   assert.equal(doc.getNumberOfPages(),1);
 });
+
+test('archiving moves a request out of the inbox without changing the case or its documents',async()=>{
+  const record={id,kind:'poa',status:'Nuevo',archived_at:null,attachment_type:'application/pdf',details:{asadaName:'ASADA de prueba'}};
+  const d=deps(async(route,options)=>{
+    const filters=new URL('https://example.test'+route).searchParams;
+    if(options?.method==='PATCH'){
+      assert.equal(filters.get('id'),'eq.'+id);
+      assert.deepEqual(Object.keys(options.body),['archived_at']);
+      Object.assign(record,options.body);
+      return [{id,archived_at:record.archived_at}];
+    }
+    const archived=filters.get('archived_at');
+    if(options?.count){
+      assert.equal(archived,'is.null');
+      return record.archived_at ? 0 : 1;
+    }
+    if(filters.has('id'))return [record];
+    assert.ok(['not.is.null','is.null'].includes(archived));
+    return Boolean(record.archived_at)===(archived==='not.is.null') ? [record] : [];
+  });
+  const call=async(action,params='',body)=>clientRequests('client-request-'+action,new Request('https://example.test/api/client-request-'+action+params,
+    body===undefined?{}:{method:'POST',body:JSON.stringify(body)}),d);
+  assert.equal((await (await call('new-count')).json()).count,1);
+  assert.deepEqual(await (await call('archive','?id='+id,{archived:true})).json(),{archived:true});
+  assert.equal((await (await call('new-count')).json()).count,0);
+  assert.equal((await (await call('list')).json()).rows.length,0);
+  assert.equal((await (await call('list','?folder=archive&kind=poa')).json()).rows[0].id,id);
+  assert.equal((await (await call('list','?id='+id)).json()).rows[0].status,'Nuevo');
+  assert.equal(record.attachment_type,'application/pdf');
+  assert.deepEqual(await (await call('archive','?id='+id,{archived:false})).json(),{archived:false});
+  assert.equal((await (await call('list')).json()).rows[0].id,id);
+  await assert.rejects(call('archive','?id='+id,{archived:'true'}),{status:400});
+  await assert.rejects(call('list','?folder=unknown'),{status:400});
+  await assert.rejects(clientRequests('client-request-archive',new Request('https://example.test/api/client-request-archive?id='+id,{
+    method:'POST',body:JSON.stringify({archived:true})
+  }),deps(()=>assert.fail('Only Star Water can archive'),async()=>{throw new PublicError(403,'Acceso restringido');})),{status:403});
+});

@@ -74,20 +74,33 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   }
   await owner();
   if (api==='client-request-new-count' && request.method==='GET') {
-    const count=await sb(route+'?status=eq.Nuevo&select=id&limit=1',{prefer:'count=exact',count:true});
+    const count=await sb(route+'?status=eq.Nuevo&archived_at=is.null&select=id&limit=1',{prefer:'count=exact',count:true});
     return json({count});
   }
-  const id=new URL(request.url).searchParams.get('id');
+  const params=new URL(request.url).searchParams;
+  const id=params.get('id');
   if (api==='client-request-list' && request.method==='GET') {
-    const kind=new URL(request.url).searchParams.get('kind');
+    const kind=params.get('kind'), folder=params.get('folder') ?? 'inbox';
+    if (!['inbox','archive'].includes(folder)) throw new PublicError(400,'Carpeta inválida.');
     if (kind!==null && !Object.hasOwn(kinds,kind)) throw new PublicError(400,'Servicio inválido.');
-    const limit=30, offset=Math.max(0,Math.min(100000,parseInt(new URL(request.url).searchParams.get('offset'),10)||0));
+    const limit=30, offset=Math.max(0,Math.min(100000,parseInt(params.get('offset'),10)||0));
     if (id!==null && !uuid(id)) throw new PublicError(400,'Número de caso inválido.');
-    const filter=id?'&id=eq.'+id:'&order=created_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset;
-    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,details,identification,appointment,attachment_type,source_plan_type'+(kind?'&kind=eq.'+kind:'')+filter);
+    const filter=id?'&id=eq.'+id:'&archived_at='+(folder==='archive'?'not.is.null':'is.null')+
+      '&order=created_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset;
+    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,details,identification,appointment,attachment_type,source_plan_type,archived_at'+(kind?'&kind=eq.'+kind:'')+filter);
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if (api==='client-request-archive' && request.method==='POST') {
+    const input=await body(request);
+    if (typeof input.archived!=='boolean') throw new PublicError(400,'Indique si desea archivar o devolver la solicitud.');
+    const [record]=await sb(route+'?id=eq.'+id+'&select=id,archived_at',{
+      method:'PATCH',prefer:'return=representation',
+      body:{archived_at:input.archived?new Date().toISOString():null}
+    });
+    if (!record) throw new PublicError(404,'Caso no encontrado.');
+    return json({archived:record.archived_at!==null});
+  }
   if (api==='client-request-update' && request.method==='POST') {
     const input=await body(request);
     const appointment=input.appointment ? new Date(input.appointment) : null;
