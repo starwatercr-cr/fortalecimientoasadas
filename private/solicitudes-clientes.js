@@ -168,7 +168,7 @@ function makePoaProposal(row,{jsPDF,fonts,currencyFont,logo}){
   ].filter(Boolean);
   for(const detail of details)text(detail,{size:8.7,color:muted,gap:.45});
   y+=2;
-  text('Star Water propone elaborar el plan de trabajo, el plan de inversiones y el presupuesto de la ASADA para revisión de su Junta Directiva y presentación ante el AyA.',{gap:1});
+  text('Soy Starlen, de Star Water. Gracias por compartir la información de su ASADA. Me gustaría trabajar con ustedes en el POA y el presupuesto 2027. Podemos partir de lo que ya tienen y ordenar juntos las prioridades del acueducto, para que la Junta Directiva cuente con un plan claro y acorde con sus recursos.',{gap:1});
   ensure(21);
   const top=y-1;
   doc.setFillColor(...pale);
