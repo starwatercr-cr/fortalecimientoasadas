@@ -57,6 +57,17 @@ test('POA submissions require valid data and only Star Water can read the inbox'
   await assert.rejects(clientRequests('client-request-list', inbox, deps(noDb, notOwner)), {status: 403});
 });
 
+test('POA accepts a blank or formatted phone and explains incomplete numbers', async () => {
+  const d = deps(async (_route, options) => {
+    assert.ok(['', '+506 8888-8888'].includes(options.body.details.phone));
+    return [{case_number: 12}];
+  });
+  await assert.rejects(submit({...payload, phone: '12345'}, deps(() => assert.fail('Invalid phone must not reach storage'))),
+    {status: 400, message: /al menos 8 dígitos.*dejarlo en blanco/});
+  assert.equal((await submit({...payload, phone: ''}, d)).status, 201);
+  assert.equal((await submit({...payload, phone: '+506 8888-8888'}, d)).status, 201);
+});
+
 test('the existing service requests keep their contact and description requirements', async () => {
   await assert.rejects(submit({...payload, kind: 'proyecto', projectType: 'Urbanización'},
     deps(() => assert.fail('Incomplete request must not reach storage'))), {status: 400});

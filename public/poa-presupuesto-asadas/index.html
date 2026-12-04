@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/poa-presupuesto-asadas/servicio.css?v=2">
   <script defer src="/app.js"></script>
   <script defer src="/hero-water.js"></script>
-  <script defer src="/poa-presupuesto-asadas/solicitud.js"></script>
+  <script defer src="/poa-presupuesto-asadas/solicitud.js?v=2"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Ir al contenido</a>
@@ -110,7 +110,7 @@
             <label>Nombre de contacto<input name="name" maxlength="140" autocomplete="name" required></label>
             <label>Correo de contacto<input type="email" name="email" maxlength="254" autocomplete="email" required></label>
           </div>
-          <label>Teléfono o WhatsApp (opcional)<input type="tel" name="phone" maxlength="35" autocomplete="tel"></label>
+          <label>Teléfono o WhatsApp (opcional)<input type="tel" name="phone" maxlength="35" autocomplete="tel" aria-describedby="poa-phone-help"><small id="poa-phone-help">Si lo indica, debe tener al menos 8 dígitos. También puede dejarlo en blanco.</small></label>
           <div hidden><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"></label></div>
           <label class="poa-consent"><input type="checkbox" name="accept" required><span>Autorizo a Star Water a usar estos datos para atender mi solicitud de cotización.</span></label>
           <button type="submit" class="button primary">Enviar solicitud</button>

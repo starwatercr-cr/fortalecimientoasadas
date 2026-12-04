@@ -23,7 +23,10 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const validContact=details.name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) && details.location;
     const validPhone=details.phone.replace(/\D/g,'').length>=8;
     if (kind==='poa') {
-      if (!validContact || (details.phone && !validPhone) || !details.asadaName ||
+      if (details.phone && !validPhone) {
+        throw new PublicError(400,'El teléfono o WhatsApp debe tener al menos 8 dígitos. También puede dejarlo en blanco.');
+      }
+      if (!validContact || !details.asadaName ||
           !/^[1-9]\d{0,6}$/.test(details.subscribers) ||
           !['Sí','No','En preparación','No lo sé'].includes(details.financialStatements)) {
         throw new PublicError(400,'Revise el nombre de la ASADA, la cantidad de usuarios, la ubicación, los estados financieros y los datos de contacto.');

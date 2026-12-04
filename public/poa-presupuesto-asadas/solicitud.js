@@ -1,12 +1,21 @@
 const form = document.querySelector('#poa-request');
 const result = document.querySelector('#poa-result');
 const submit = form.querySelector('button[type=submit]');
+const phone = form.elements.phone;
 let requestId;
+
+phone.addEventListener('input', () => phone.setCustomValidity(''));
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
   const details = Object.fromEntries(new FormData(form));
+  const number = details.phone.trim();
+  if (number && number.replace(/\D/g, '').length < 8) {
+    phone.setCustomValidity('Ingrese al menos 8 dígitos o deje el teléfono en blanco.');
+    phone.reportValidity();
+    return;
+  }
   submit.disabled = true;
   result.textContent = 'Enviando solicitud…';
   try {
