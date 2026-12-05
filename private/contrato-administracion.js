@@ -1,0 +1,235 @@
+const crc=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const clean=value=>String(value??'').normalize('NFC').trim();
+const field=(input,key)=>clean(input[key])||'[Por completar]';
+const date=(input,key)=>/^\d{4}-\d{2}-\d{2}$/.test(clean(input[key]))
+  ? input[key].split('-').reverse().join('/') : '[Por completar]';
+const money=value=>Number(value)>0?'₡'+crc.format(Number(value)):'[Por completar]';
+const limits=[
+  {name:'Compras ordinarias',event:'ordinaryEvent',month:'ordinaryMonth',rules:'ordinaryRules'},
+  {name:'Compras urgentes',event:'urgentEvent',month:'urgentMonth',rules:'urgentRules'}
+];
+
+export function checkAdministrationContract(input){
+  for(const key of ['asada','taxId','representative','representativeId','authority','asadaEmail','minutes','agreement',
+    'agreementDate','reference','fee','start','end','payDay','place','signDate','need','scope','deliverables','schedule',
+    'liaison','backup','incidents','providerEmail']){
+    if(!clean(input[key]))return {key,message:'Completá este campo para preparar el contrato para firma.'};
+  }
+  if(input.end<input.start)return {key:'end',message:'El fin debe ser igual o posterior al inicio.'};
+  if(input.agreementDate>input.signDate)return {key:'agreementDate',message:'El acuerdo debe ser de fecha igual o anterior a la firma.'};
+  for(const {name,event,month,rules} of limits){
+    if(![event,month,rules].some(key=>clean(input[key])))continue;
+    if(!(Number(input[event])>0))return {key:event,message:name+'. Indicá el tope por operación o evento.'};
+    if(!(Number(input[month])>=Number(input[event])))return {key:month,message:name+'. El tope mensual no puede ser menor al tope por operación o evento.'};
+    if(!clean(input[rules]))return {key:rules,message:name+'. Indicá los rubros y el procedimiento aprobado.'};
+  }
+  if(input.reviewed!=='on')return {key:'reviewed',message:'Confirmá la revisión y la autorización de la Junta para preparar el contrato para firma.'};
+  return null;
+}
+
+export function buildAdministrationContract(input,{jsPDF,fonts,logo},draft=false){
+  const doc=new jsPDF({unit:'mm',format:'letter',compress:true,putOnlyUsedFonts:true});
+  for(const [style,key] of [['normal','regular'],['bold','bold']]){
+    const name='AdminContract-'+key+'.ttf';
+    doc.addFileToVFS(name,fonts[key]);
+    doc.addFont(name,'AdminContract',style);
+  }
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),x=18,width=W-2*x,bottom=H-21;
+  const navy=[13,50,61],teal=[8,107,116],ink=[24,49,60],muted=[71,97,106],line=[209,225,227],pale=[234,245,244];
+  const v=key=>field(input,key),d=key=>date(input,key),reference=v('reference');
+  const headingLabel=draft?'BORRADOR · PARA REVISIÓN':'CONTRATO DE SERVICIOS';
+  let y;
+  const font=(size,bold=false,color=ink)=>{
+    doc.setFont('AdminContract',bold?'bold':'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+  };
+  const header=()=>{
+    doc.setFillColor(...navy);
+    doc.rect(0,0,W,26,'F');
+    if(logo)doc.addImage(logo,'PNG',x,7,39,39*128/452);
+    else {font(11,true,[255,255,255]);doc.text('STAR WATER',x,15);}
+    font(8.5,true,[173,232,227]);
+    doc.text(headingLabel,W-x,15,{align:'right'});
+    y=36;
+  };
+  const page=()=>{doc.addPage();header();};
+  const reserve=height=>{if(y+height>bottom)page();};
+  function paragraph(content,{size=9.7,bold=false,color=ink,gap=2.5}={}){
+    font(size,bold,color);
+    const lines=doc.splitTextToSize(String(content),width),step=size*.42;
+    for(let at=0;at<lines.length;){
+      if(y+step>bottom)page();
+      const count=Math.min(lines.length-at,Math.floor((bottom-y)/step));
+      font(size,bold,color);
+      doc.text(lines.slice(at,at+count),x,y,{lineHeightFactor:step*doc.internal.scaleFactor/size});
+      y+=count*step;
+      at+=count;
+    }
+    y+=gap;
+  }
+  function section(title){
+    font(11,true,teal);
+    reserve(doc.splitTextToSize(title,width).length*4.7+12);
+    y+=2.4;
+    paragraph(title,{size:11,bold:true,color:teal,gap:1});
+  }
+  function paragraphs(key){
+    const content=v(key);
+    for(const row of content.split(/\r?\n/).map(clean).filter(Boolean))paragraph(row);
+  }
+  function rule(label,allowed,reserved){
+    reserve(22);
+    paragraph(label,{bold:true,gap:1});
+    paragraph('Actuaciones permitidas. '+allowed,{gap:1});
+    paragraph('Decisión o firma reservada. '+reserved);
+  }
+
+  header();
+  paragraph('Contrato de servicios profesionales de apoyo a la administración',{size:18,bold:true,gap:3});
+  paragraph(v('asada'),{size:12,bold:true,color:teal,gap:3});
+  doc.setFillColor(...pale);
+  doc.roundedRect(x,y-4,width,11,2,2,'F');
+  font(9.5,true,navy);
+  doc.text('Honorarios '+money(input.fee)+' por mes',x+4,y+2);
+  doc.text('Vigencia '+d('start')+' al '+d('end'),W-x-4,y+2,{align:'right'});
+  y+=15;
+  paragraph('Contrato n.º '+reference,{size:9,color:muted});
+
+  section('1. Partes y autorización');
+  paragraph('La ASADA. '+v('asada')+', cédula jurídica '+v('taxId')+', representada por '+v('representative')+', cédula '+v('representativeId')+', según '+v('authority')+'. Acta n.º '+v('minutes')+', acuerdo n.º '+v('agreement')+', del '+d('agreementDate')+'.');
+  paragraph('La prestadora. Star Water Ingeniería S.A. (Star Water), cédula jurídica 3-101-797664, representada por MBA. Starlen Hidalgo Castro, cédula de identidad 7-0221-0136, en calidad de representante legal y responsable del servicio.');
+
+  section('2. Objeto y modalidad');
+  paragraph('Las partes acuerdan un servicio profesional de apoyo con actividades y entregables definidos. La necesidad que motiva la contratación es la siguiente.');
+  paragraphs('need');
+  paragraph('La Junta Directiva conserva la dirección institucional y la ASADA mantiene sus responsabilidades como operadora del servicio delegado por el AyA. El alcance se ejecutará dentro del convenio de delegación, el estatuto y los procedimientos vigentes. Este instrumento se aplica a servicios externos contratables conforme al artículo 55 del Reglamento de ASADAS. La ASADA verificará la cobertura del puesto de administración o asistencia administrativa que regula el artículo 54, sin trasladarlo por este contrato.');
+  paragraph('Las partes coordinarán el acceso, las visitas y los resultados a entregar. La prestadora organizará los medios para cumplir el alcance y aportará su propio equipo de cómputo. Conforme al artículo 18 del Código de Trabajo, la calificación del vínculo depende de cómo se ejecuta en la práctica. Si concurren los elementos de una relación laboral, se aplicará el régimen laboral correspondiente.');
+
+  section('3. Vigencia, honorarios y gastos');
+  const taxes={
+    applicable:'A los honorarios se adicionará el IVA que legalmente corresponda.',
+    included:'Los honorarios indicados incluyen el IVA, en la medida en que resulte aplicable.',
+    exempt:'La exoneración se aplicará únicamente cuando corresponda y exista respaldo suficiente para facturar. La ASADA facilitará ese respaldo. Si no procede, se aplicará el IVA que corresponda.'
+  };
+  paragraph('La vigencia se extiende del '+d('start')+' al '+d('end')+'. Toda prórroga deberá aprobarse y formalizarse por escrito antes del vencimiento.');
+  paragraph('Los honorarios son de '+money(input.fee)+' por mes, contra factura electrónica, pagaderos el día '+v('payDay')+' de cada mes o su último día natural si el mes es más corto. '+(taxes[input.tax]||taxes.applicable)+' Los meses parciales de inicio y cierre se liquidarán proporcionalmente a los días de vigencia del servicio en el mes, salvo acuerdo escrito distinto.');
+  paragraph('Materiales, repuestos, análisis de laboratorio y servicios de terceros serán cubiertos por la ASADA conforme a su procedimiento de aprobación. El alcance, el precio y la autorización de visitas adicionales o servicios extraordinarios se acordarán por escrito antes de realizarlos.');
+
+  section('4. Alcance, entregables y coordinación');
+  paragraphs('scope');
+  paragraph('Entregables acordados',{bold:true,gap:1});
+  paragraphs('deliverables');
+  paragraph('La Junta comunicará por escrito al personal quién es el enlace y cómo se tramitarán las decisiones. La ASADA facilitará los expedientes, acuerdos y registros necesarios. Star Water registrará dependencias, avances y riesgos de plazo y elevará las decisiones reservadas al órgano competente.');
+  paragraph('Las labores de campo corresponden al personal operativo de la ASADA. Los estudios, diagnósticos o criterios que legalmente requieran un profesional habilitado deberán quedar a cargo de quien corresponda. La elaboración y firma de los estados financieros se mantienen a cargo de la persona profesional en contabilidad contratada por la ASADA.');
+
+  section('5. Atribuciones y decisiones reservadas');
+  paragraph('Cada autorización específica deberá constar en el Anexo A y en el acuerdo correspondiente. Una autorización solo surtirá efectos si es jurídicamente delegable y se otorga por el órgano competente. Los campos sin completar no otorgan facultades.');
+  rule('Personal y operación','Proponer prioridades, coordinar con el enlace y verificar el avance de los trabajos ordinarios autorizados.','La ASADA dirige a su personal. Contrataciones, despidos, sanciones, salarios, horas extra y cambios laborales requieren decisión de la autoridad competente.');
+  rule('Abonados y desarrolladores','Revisar expedientes, pedir documentos, dar seguimiento y comunicar el estado de trámites.','Disponibilidades, negativas, nuevos servicios, recursos y convenios se resuelven y firman por quien tenga competencia.');
+  rule('Cobro y facturación','Verificar datos y apoyar correcciones y arreglos estándar dentro de los procedimientos expresamente autorizados. Coordinar con el enlace los cortes y reconexiones ya autorizados.','Tarifas, excepciones, controversias, condonaciones y descuentos se tramitan ante el órgano competente y conforme al marco aplicable.');
+  rule('Compras e inventario','Solicitar cotizaciones y preparar el expediente. Tramitar compras específicas únicamente cuando exista habilitación expresa y válida, presupuesto disponible y ambos topes aplicables.','Obras, compras sin delegación o fuera de tope, compromisos recurrentes y contratos requieren la aprobación y firma correspondientes.');
+  rule('Pagos, fondos y activos','Verificar respaldos, preparar solicitudes de pago y actualizar inventarios.','Los firmantes habilitados autorizan y ejecutan pagos. El servicio no otorga firma bancaria ni faculta para manejar efectivo, endeudar, gravar o disponer de bienes.');
+  rule('Comunicaciones y representación','Emitir comunicaciones ordinarias previstas en el Anexo A, como acuses y avisos logísticos.','Los contratos, convenios, actuaciones legales y oficios que comprometan a la ASADA corresponden a la persona con facultad suficiente.');
+  paragraph('Antes de tramitar un gasto se verificará la partida, el saldo, el costo total con impuestos y el procedimiento aplicable. Se conservarán cotizaciones, autorizaciones, comprobantes y evidencia de recepción. El fraccionamiento para eludir topes queda prohibido. Las partes verificarán las prohibiciones del artículo 55 e informarán cualquier conflicto de interés para gestionar la abstención que corresponda.');
+
+  section('6. Incidencias y continuidad del servicio');
+  paragraph('Ante una avería o posible riesgo sanitario, Star Water avisará de inmediato al enlace y coordinará las actuaciones previstas en el protocolo vigente dentro de su alcance. Dejará constancia de los hechos, las medidas adoptadas y los pendientes. La ASADA asignará la cobertura fuera del horario acordado y coordinará con las personas competentes las medidas y notificaciones obligatorias.');
+  paragraph('Toda actuación fuera de las atribuciones asignadas requerirá autorización expresa del órgano competente. El silencio y las instrucciones verbales de integrantes de la Junta no equivalen a un acuerdo. Las compras urgentes se sujetarán al procedimiento y límites del Anexo A.');
+
+  section('7. Confidencialidad, registros y entrega');
+  if(input.platform==='on')paragraph('Durante la vigencia se incluye el acceso a ASADA 360° Star Water para las tareas acordadas.');
+  paragraph('Los expedientes y registros institucionales permanecen bajo control de la ASADA. Star Water utilizará la información para ejecutar este servicio, mantendrá accesos individuales según las funciones asignadas y comunicará a la ASADA cualquier incidente que afecte sus datos. Ambas partes observarán la normativa de protección de datos personales.');
+  paragraph('Al cierre, Star Water entregará a la persona designada los expedientes y archivos bajo su control, junto con los asuntos pendientes, vencimientos y accesos institucionales que corresponda transferir. La ASADA verificará la entrega y revocará los accesos que procedan. El deber de confidencialidad continúa después del cierre.');
+
+  section('8. Cambios, terminación y notificaciones');
+  paragraph('Los cambios de alcance, honorarios o atribuciones se formalizarán por escrito. El contrato puede concluir por vencimiento, mutuo acuerdo o aviso escrito con treinta días naturales de anticipación, sujeto al régimen aplicable. Ante un incumplimiento subsanable, la parte afectada comunicará los hechos y concederá diez días hábiles para corregirlos. Al cierre se documentarán los trabajos realizados, los pagos devengados y la entrega de información.');
+
+  if(y>100)page();
+  section('Anexo A · Atribuciones y condiciones de ejecución');
+  paragraph('El Anexo forma parte del contrato. Acta n.º '+v('minutes')+', acuerdo n.º '+v('agreement')+', del '+d('agreementDate')+'.');
+  if(clean(input.reviewReference))paragraph('Referencia de revisión de la modalidad. '+clean(input.reviewReference));
+  for(const {name,event,month,rules} of limits){
+    section(name);
+    const enabled=[event,month,rules].every(key=>clean(input[key]));
+    paragraph(enabled?'Tope por operación o evento '+money(input[event])+'. Tope mensual acumulado '+money(input[month])+'. Ambos incluyen los impuestos aplicables.':'Sin autorización específica. Se elevará la compra al órgano competente.');
+    if(enabled)paragraphs(rules);
+  }
+  section('Facturación, cobro, comunicaciones y firmas');
+  paragraph(clean(input.billing)?'Actuaciones aprobadas en facturación y cobro. '+clean(input.billing):'No se habilitan actuaciones especiales en facturación o cobro.');
+  paragraph(clean(input.signing)?'Comunicaciones y personas habilitadas. '+clean(input.signing):'Se aplican las reservas de firma del contrato, sin delegación adicional.');
+  section('Calendario, responsables y canales');
+  paragraphs('schedule');
+  paragraph('Enlace titular '+v('liaison')+'. Suplente '+v('backup')+'. Canal de incidencias '+v('incidents')+'.');
+  paragraph('Correo ASADA '+v('asadaEmail')+'. Correo Star Water '+v('providerEmail')+'.');
+  if(clean(input.extra)){section('Condiciones adicionales');paragraphs('extra');}
+  section('Texto de referencia para el acuerdo de Junta');
+  paragraph('Una vez verificados la modalidad aplicable, las prohibiciones, el respaldo presupuestario y las facultades delegables, la Junta Directiva acuerda aprobar este contrato y su Anexo A. Autoriza su firma a la persona con representación suficiente y dispone que se comuniquen al personal las atribuciones aprobadas. Secretaría incorporará el acuerdo y el anexo al expediente.');
+  section('Referencias normativas');
+  paragraph('Reglamento de ASADAS, Decreto Ejecutivo n.º 42582-S-MINAE, arts. 53 a 55, 57 y 62. Código de Trabajo, art. 18. Ley del Impuesto al Valor Agregado, art. 9, inciso 34, cuando corresponda. Ley n.º 8968, Protección de la Persona frente al Tratamiento de sus Datos Personales.',{size:9,gap:3});
+
+  font(9.5,true);
+  const half=(width-12)/2;
+  const signerLines=doc.splitTextToSize(v('representative'),half);
+  font(8.7,false,muted);
+  const asadaLines=doc.splitTextToSize(v('asada'),half);
+  reserve(51+signerLines.length*4+asadaLines.length*4);
+  section('Firmas');
+  paragraph('Lugar y fecha de firma. '+v('place')+', '+d('signDate')+'.');
+  y+=18;
+  doc.setDrawColor(...line);
+  doc.line(x,y,x+half,y);
+  doc.line(W-x-half,y,W-x,y);
+  y+=5;
+  font(9.5,true);
+  doc.text(signerLines,x,y,{lineHeightFactor:1.18});
+  doc.text('MBA. Starlen Hidalgo Castro',W-x-half,y);
+  font(8.7,false,muted);
+  doc.text(asadaLines,x,y+signerLines.length*4,{lineHeightFactor:1.18});
+  doc.text('Por Star Water Ingeniería S.A.',W-x-half,y+4);
+  for(let n=1;n<=doc.getNumberOfPages();n++){
+    doc.setPage(n);
+    doc.setDrawColor(...line);
+    doc.line(x,H-16,W-x,H-16);
+    font(8,false,muted);
+    doc.text(draft?'Star Water · Borrador para revisión':'Star Water · '+reference,x,H-10);
+    doc.text('Página '+n+' de '+doc.getNumberOfPages(),W-x,H-10,{align:'right'});
+  }
+  doc.setProperties({title:'Contrato de servicios · '+v('asada'),author:'Star Water'});
+  return doc;
+}
+
+const form=typeof document==='undefined'?null:document.querySelector('#administration-contract');
+if(form){
+  const message=document.querySelector('#contract-status'),draftButton=document.querySelector('#contract-draft');
+  const finalButton=form.querySelector('[type="submit"]');
+  function download(draft){
+    const input=Object.fromEntries(new FormData(form));
+    if(!draft){
+      const error=checkAdministrationContract(input);
+      if(error){
+        message.textContent=error.message;
+        form.elements[error.key].focus();
+        return;
+      }
+    }
+    if(!window.jspdf?.jsPDF||!window.AsadaDiagnosticFonts){message.textContent='No se pudo cargar el generador del PDF. Actualizá la página e intentá de nuevo.';return;}
+    finalButton.disabled=draftButton.disabled=true;
+    message.textContent='Preparando el PDF…';
+    const loadLogo=new Promise(resolve=>{
+      const logo=new Image();
+      logo.onload=()=>resolve(logo);
+      logo.onerror=()=>resolve(null);
+      logo.src='/assets/logo.png';
+    });
+    loadLogo.then(logo=>{
+      const doc=buildAdministrationContract(input,{jsPDF:window.jspdf.jsPDF,fonts:window.AsadaDiagnosticFonts,logo},draft);
+      const token=value=>clean(value).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70);
+      doc.save((draft?'Borrador_':'')+'Contrato_'+(token(input.reference)||'administracion')+'_'+(token(input.asada)||'ASADA')+'.pdf');
+      message.textContent='PDF descargado.';
+    }).catch(()=>{message.textContent='No se pudo preparar el PDF. Revisá los campos e intentá de nuevo.';})
+      .finally(()=>{finalButton.disabled=draftButton.disabled=false;});
+  }
+  form.addEventListener('submit',event=>{event.preventDefault();download(false);});
+  draftButton.addEventListener('click',()=>download(true));
+}

@@ -440,6 +440,18 @@
   force = true
 
 [[redirects]]
+  from = "/contrato-administracion.html"
+  to = "/.netlify/functions/gateway?file=contrato-administracion.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/contrato-administracion.js"
+  to = "/.netlify/functions/gateway?file=contrato-administracion.js"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/contract-pdf.js"
   to = "/.netlify/functions/gateway?file=contract-pdf.js"
   status = 200
