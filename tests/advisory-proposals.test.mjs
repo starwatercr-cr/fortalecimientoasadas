@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {advisoryProposals} from '../netlify/lib/advisory-proposals.mjs';
 import {readFileSync} from 'node:fs';
+import {normalizeCommercial,totals} from '../private/commercial-quote-model.js';
 const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
 const uuid=v=>typeof v==='string'&&/^[0-9a-f-]{36}$/.test(v),json=(d,status=200)=>Response.json(d,{status});
@@ -67,4 +68,55 @@ test('platform proposal uses the existing administrator-only route, keeps price 
  assert(!('kind' in normalizeAdvisory(proposal)));
  const html=readFileSync('private/herramientas.html','utf8');
  assert.match(html,/<div id="sw-admin-home" hidden>[\s\S]*?href="\/propuestas-asesoria\.html\?tipo=plataforma"/);
+});
+
+test('el catálogo comercial usa códigos únicos y protege la edición por revisión',async()=>{
+ const catalog=new Map();
+ const sb=async(route,options)=>{
+  const {pathname,searchParams}=new URL('https://example.test'+route);
+  assert.equal(pathname,'/rest/v1/commercial_catalog');
+  const code=searchParams.get('code')?.slice(3);
+  if(options?.method==='POST'){
+   assert.equal(searchParams.get('on_conflict'),'code');
+   assert.match(options.prefer,/ignore-duplicates/);
+   if(catalog.has(options.body.code))return [];
+   const item={...options.body,revision:1};catalog.set(item.code,item);return [item];
+  }
+  const current=catalog.get(code);
+  if(options?.method==='PATCH'){
+   if(!current||searchParams.get('revision')!=='eq.'+current.revision)return [];
+   catalog.set(code,options.body);return [options.body];
+  }
+  return current?[current]:[];
+ };
+ const item={code:'med-001',name:'Medidor de ½″ para agua potable',type:'Producto',unit:'unidad',price:20000,tax:13};
+ const admin=deps({admin:true},sb);
+ const save='catalog?kind=commercial',lookup=save+'&code=med-001';
+ const input={item,revision:null};
+ for(const who of [{admin:false,role:'Administración'},{admin:true,external:true}]){
+  const unauthorized=deps(who,()=>{throw Error('El catálogo es privado.');});
+  await assert.rejects(call(lookup,undefined,unauthorized),e=>e.status===403);
+  await assert.rejects(call(save,input,unauthorized),e=>e.status===403);
+ }
+ await assert.rejects(call(lookup,undefined,admin),e=>e.status===404);
+ assert.equal((await call(save,input,admin)).status,201);
+ await assert.rejects(call(save,input,admin),e=>e.status===409);
+ const {item:saved}=await (await call(lookup,undefined,admin)).json();
+ assert.equal(saved.code,'MED-001');assert.equal(saved.price,20000);
+ assert.equal(saved.revision,1);
+ const edit={item:{...item,price:21500,tax:0},revision:1};
+ assert.equal((await call(save,edit,admin)).status,200);
+ await assert.rejects(call(save,edit,admin),e=>e.status===409);
+ const {item:updated}=await (await call(lookup,undefined,admin)).json();
+ assert.equal(updated.revision,2);assert.equal(updated.price,21500);assert.equal(updated.tax,0);
+});
+
+test('la cotización conserva el código y aplica el IVA por línea, incluidas las líneas antiguas',()=>{
+ const item={name:'Medidor de agua',type:'Producto',unit:'unidad',price:20000,quantity:1,tax:13};
+ const quote={name:'Cliente de prueba',date:'2026-12-05',validity:15,items:[item,{...item,code:'med-001',tax:0}]};
+ const result=normalizeCommercial(quote,'SW-1000');
+ assert.equal(Object.hasOwn(result.items[0],'code'),false);
+ assert.equal(result.items[1].code,'MED-001');
+ assert.deepEqual(totals(result.items),{subtotal:40000,tax:2600,total:42600});
+ assert.deepEqual(normalizeCommercial(result,result.reference),result);
 });

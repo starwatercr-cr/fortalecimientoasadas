@@ -1,9 +1,11 @@
 import {createHash} from 'node:crypto';
-import {normalizeCommercial,commercialFilename,validReference} from '../../private/commercial-quote-model.js';
+import {normalizeCommercial,commercialFilename,validReference,normalizeCatalogItem,productCode} from '../../private/commercial-quote-model.js';
 import {isDeepStrictEqual} from 'node:util';
 import {normalizeAdvisory} from '../../private/advisory-proposal-pdf.js';
 const table='/rest/v1/advisory_proposals';
 const select='id,payload,revision,created_at,updated_at';
+const catalog='/rest/v1/commercial_catalog';
+const catalogSelect='code,type,name,description,unit,price,tax,revision';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 export async function advisoryProposals(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError}){
  const fail=(message,status=400)=>{throw new PublicError(status,message);};
@@ -15,6 +17,29 @@ export async function advisoryProposals(api,request,{sb,authorized,sessionToken,
  const platform=kind==='platform',commercial=kind==='commercial',filter='&payload-%3E%3Ekind='+(commercial?'eq.commercial':platform?'eq.platform':'is.null');
  const numbers='/rest/v1/commercial_quote_numbers';
  async function getNumber(id){const row=(await sb(numbers+'?quote_id=eq.'+id+'&select=number'))?.[0];return row?'SW-'+String(row.number):'';}
+ if(api==='advisory-proposal-catalog'&&commercial){
+  if(method==='GET'){
+   let code;try{code=productCode(u.searchParams.get('code'));}catch(e){fail(e.message);}
+   const [item]=await sb(catalog+'?'+new URLSearchParams({code:'eq.'+code,select:catalogSelect}));
+   if(!item)fail('No se encontró ese código en el catálogo.',404);
+   return json({item});
+  }
+  if(method==='POST'){
+   const input=await body(request,5000);
+   const revision=input?.revision;
+   if(revision!==null&&(!Number.isSafeInteger(revision)||revision<1))fail('Volvé a cargar el producto para editarlo.');
+   let item;try{item=normalizeCatalogItem(input.item);}catch(e){fail(e.message);}
+   if(revision===null){
+    const [created]=await sb(catalog+'?on_conflict=code&select='+catalogSelect,{method:'POST',body:item,prefer:'resolution=ignore-duplicates,return=representation'});
+    if(!created)fail('Ese código ya existe. Cargalo para editarlo.',409);
+    return json({item:created},201);
+   }
+   const q=new URLSearchParams({code:'eq.'+item.code,revision:'eq.'+revision,select:catalogSelect});
+   const [updated]=await sb(catalog+'?'+q,{method:'PATCH',body:{...item,revision:revision+1},prefer:'return=representation'});
+   if(!updated)fail('El producto cambió. Volvé a cargarlo antes de guardar.',409);
+   return json({item:updated});
+  }
+ }
  if(api==='advisory-proposal-number'&&method==='POST'&&commercial){
   const input=await body(request,1000);if(!uuid(input?.id))fail('Revise la referencia de la cotización.');
   let reference=await getNumber(input.id);

@@ -35,7 +35,8 @@ export async function makeCommercialPDF(input,reference){
  const head=()=>{ensure(12);doc.setFillColor(...navy);doc.rect(M,y,AW,9,'F');font(8.3,true,white);['Descripción','Cantidad','Unidad','P. unit. (CRC)','IVA','Total (CRC)'].forEach((v,i)=>doc.text(v,i===0?starts[i]+2:starts[i]+widths[i]-2,y+5.8,{align:i===0?'left':'right'}));y+=9;};
  head();
  for(let i=0;i<p.items.length;i++){
-  const item=p.items[i],a=lineAmounts(item),name=wrap(item.name,widths[0]-4,9.3,true),detail=item.description?wrap(item.description,widths[0]-4,8.8):[],kind=item.type;
+  const item=p.items[i],a=lineAmounts(item),name=wrap(item.name,widths[0]-4,9.3,true),kind=item.type;
+  const detail=[item.code&&'Código: '+item.code,item.description].filter(Boolean).flatMap(value=>wrap(value,widths[0]-4,8.8));
   const qty=wrap(quantity(item.quantity),widths[1]-4,8.7),unit=wrap(item.unit,widths[2]-4,8.7),price=wrap(amount(item.price),widths[3]-4,8.7),tax=wrap(item.tax+' %',widths[4]-4,8.7),total=wrap(amount(a.total),widths[5]-4,8.7);
   const rh=Math.max(name.length*3.9+detail.length*3.65+3.4,Math.max(qty.length,unit.length,price.length,tax.length,total.length)*3.8)+6;
   if(y+rh>B){page();head();}
