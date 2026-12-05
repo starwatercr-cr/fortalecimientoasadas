@@ -31,7 +31,7 @@ test('Star Water abre su espacio comercial y las cuentas de ASADA conservan su d
  ];
  for(const {user,query,commercial} of cases){
   const elements=Object.fromEntries(fields.map(([tag,id])=>[id,{
-   hidden:/\shidden\b/.test(tag),addEventListener(){},setAttribute(){},querySelectorAll(){return [];},
+   hidden:/\shidden\b/.test(tag),addEventListener(){},setAttribute(name,value){this[name]=value;},querySelectorAll(){return [];},
   }]));
   const storage=mem();
   const context=vm.createContext({
@@ -43,13 +43,18 @@ test('Star Water abre su espacio comercial y las cuentas de ASADA conservan su d
   vm.runInContext(source,context);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(elements['sw-admin-home'].hidden,!commercial);
-  assert.equal(elements['sw-admin-nav'].hidden,!commercial);
+  assert.equal(elements['sw-admin-nav'].hidden,!user.admin);
   assert.equal(elements['sw-content'].hidden,commercial);
   assert.equal(elements['sw-nav'].hidden,commercial);
-  assert.equal(elements['sw-admin-home-link'].hidden,commercial||!user.admin);
+  assert.equal(elements['sw-admin-commercial-link']['aria-current'],commercial?'page':undefined);
+  assert.equal(elements['sw-admin-asadas-link']['aria-current'],user.admin&&!commercial?'page':undefined);
+  if(commercial)assert.equal(elements['sw-status'].textContent,'');
  }
+ const menu=html.match(/<div class="sw-nav-section" id="sw-admin-nav" hidden>[\s\S]*?<\/div>/)[0];
+ assert.equal((menu.match(/<a /g)||[]).length,2);
+ assert.match(menu,/href="\/herramientas\.html\?perfil=asadas"[^>]*>Gestión de ASADAS<\/a>/);
+ assert.match(menu,/href="\/herramientas\.html"[^>]*><span>Propuestas\/Cotizaciones<\/span><\/a>/);
  for(const id of ['cotizaciones','propuestas','contratos','solicitudes']){
-  assert(html.includes('href="#sw-'+id+'"'));
   assert(html.includes('id="sw-'+id+'"'));
  }
 });

@@ -132,9 +132,8 @@
 #sw-tools.workspace-home .sw-empty { padding: 22px 12px; }
 
 /* Star Water administration */
-#sw-admin-nav .sw-nav[aria-current=location] { background: #23505e; color: #fff; }
-#sw-admin-nav .sw-nav[aria-current=location] svg { color: var(--sw-aqua); }
-#sw-admin-nav .sw-admin-switch { border-top: 1px solid #345562; border-radius: 0 0 8px 8px; margin-top: 16px; }
+#sw-admin-nav .sw-nav span { min-width: 0; overflow-wrap: anywhere; }
+#sw-admin-nav:not([hidden]) + #sw-nav { border-top: 1px solid #345562; padding-top: 16px; }
 #sw-admin-home .sw-admin-group { margin-bottom: 24px; scroll-margin-top: 20px; }
 #sw-admin-home .sw-admin-group h2 { margin: 0 0 10px; font-size: 1.15rem; }
 #sw-admin-home .sw-admin-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }

@@ -83,31 +83,6 @@ bookingClose.addEventListener('click',()=>bookingDialog.close());
 bookingDialog.addEventListener('click',event=>{if(event.target===bookingDialog)bookingDialog.close();});
 bookingDialog.addEventListener('close',()=>bookingOpen.focus());
 $('sw-search').addEventListener('input',e=>{search=e.target.value;render();});$('sw-mobile').addEventListener('click',()=>{$('sw-mobile').setAttribute('aria-expanded',String(root.querySelector('.sw-side').classList.toggle('sw-expanded')));});
-function openAdminHome(){
- const navigation=$('sw-admin-nav');
- const items=[...navigation.querySelectorAll('a[href^="#"]')];
- function highlightSection(){
-  const hash=new URL(location.href).hash||items[0]?.hash;
-  for(const item of items){
-   if(item.hash===hash)item.setAttribute('aria-current','location');
-   else item.removeAttribute('aria-current');
-  }
- }
- for(const node of root.querySelectorAll('[data-admin-icon]'))node.insertAdjacentHTML('afterbegin',icon(node.dataset.adminIcon));
- for(const item of items)item.addEventListener('click',()=>{
-  root.querySelector('.sw-side').classList.remove('sw-expanded');
-  $('sw-mobile').setAttribute('aria-expanded','false');
- });
- $('sw-mobile').textContent='Menú';
- $('sw-asada-help').hidden=true;
- navigation.hidden=false;
- $('sw-admin-home').hidden=false;
- highlightSection();
- globalThis.addEventListener('hashchange',highlightSection);
- const section=items.find(item=>item.hash===new URL(location.href).hash);
- if(section)$(section.hash.slice(1))?.scrollIntoView();
-}
-
 (async()=>{try{
  const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
  const d=await r.json();
@@ -122,10 +97,21 @@ function openAdminHome(){
  $('sw-avatar').textContent=(who.fullName||who.email||'').slice(0,2).toUpperCase();
  const showAsadaTools=workspaceQuery.get('perfil')==='asadas'||
   AREAS.some(a=>a.id===requestedArea)||workspaceQuery.get('vista')==='prioridades';
- if(admin&&!showAsadaTools){
-  openAdminHome();
-  $('sw-status').textContent='';
-  return;
+ if(admin){
+  $('sw-admin-nav').hidden=false;
+  $('sw-mobile').textContent='Menú';
+  $(showAsadaTools?'sw-admin-asadas-link':'sw-admin-commercial-link').setAttribute('aria-current','page');
+  for(const node of root.querySelectorAll('[data-admin-icon]')){
+   node.insertAdjacentHTML('afterbegin',icon(node.dataset.adminIcon));
+  }
+  if(!showAsadaTools){
+   $('sw-asada-help').hidden=true;
+   $('sw-admin-home').hidden=false;
+   $('sw-status').textContent='';
+   const section=location.hash?$(location.hash.slice(1)):null;
+   if(section?.classList.contains('sw-admin-group'))section.scrollIntoView();
+   return;
+  }
  }
  const asadaNavigation=$('sw-nav'),asadaHeading=$('sw-asada-heading');
  if(asadaNavigation)asadaNavigation.hidden=false;
@@ -138,7 +124,7 @@ function openAdminHome(){
   }
   $('sw-asada-heading-title').textContent='Gestión de ASADAS';
   bookingOpen.hidden=true;
-  $('sw-admin-home-link').hidden=false;
+  $('sw-asada-nav-label').textContent='Áreas de trabajo';
  }
  prefs=readPreferences(who);
  $('sw-decision').hidden=who.external===true;
