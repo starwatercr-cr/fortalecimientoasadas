@@ -19,6 +19,18 @@ export async function advisoryProposals(api,request,{sb,authorized,sessionToken,
  async function getNumber(id){const row=(await sb(numbers+'?quote_id=eq.'+id+'&select=number'))?.[0];return row?'SW-'+String(row.number):'';}
  if(api==='advisory-proposal-catalog'&&commercial){
   if(method==='GET'){
+   if(!u.searchParams.has('code')){
+    const offset=Number(u.searchParams.get('offset')??0);
+    const search=(u.searchParams.get('q')??'').trim();
+    if(!Number.isSafeInteger(offset)||offset<0||offset>50000||search.length>100||/[\x00-\x1F\x7F]/.test(search))fail('Revise la búsqueda del catálogo.');
+    const q=new URLSearchParams({select:catalogSelect,order:'code.asc',limit:'31',offset:String(offset)});
+    if(search){
+     const pattern='"%'+search.replace(/["\\%_*]/g,'\\$&')+'%"';
+     q.set('or','(code.ilike.'+pattern+',name.ilike.'+pattern+')');
+    }
+    const items=await sb(catalog+'?'+q);
+    return json({items:items.slice(0,30),hasMore:items.length>30});
+   }
    let code;try{code=productCode(u.searchParams.get('code'));}catch(e){fail(e.message);}
    const [item]=await sb(catalog+'?'+new URLSearchParams({code:'eq.'+code,select:catalogSelect}));
    if(!item)fail('No se encontró ese código en el catálogo.',404);

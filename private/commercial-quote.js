@@ -55,13 +55,83 @@ $('cq-add').addEventListener('click',()=>{
 const catalogForm=$('cq-catalog-form'),catalogFields=catalogForm.elements;
 const catalogStatus=$('cq-catalog-status'),codeInput=$('cq-code'),codeStatus=$('cq-code-status');
 const catalogFieldset=catalogForm.querySelector('fieldset');
+const productList=$('cq-product-list'),productStatus=$('cq-product-status'),productMore=$('cq-product-more');
+const productQuery=$('cq-product-query'),catalogDetails=$('cq-catalog');
 const itemFields=['code','name','type','description','unit','price','tax'];
 let catalogRevision=null;
+let products=[],productSearch='',productRequest=0,productOffset=0,productsLoaded=false;
 catalogFields.unit.innerHTML=options(units,'unidad');
+function showView(isProducts){
+ $('cq-view-quote').setAttribute('aria-pressed',String(!isProducts));
+ $('cq-view-products').setAttribute('aria-pressed',String(isProducts));
+ $('cq-quote-panel').hidden=isProducts;
+ $('cq-product-panel').hidden=!isProducts;
+ $('cq-ref').hidden=isProducts;
+ if(isProducts&&!productsLoaded)refreshProducts();
+}
+function drawProducts(){
+ productList.innerHTML=products.map(item=>{
+  const code=esc(item.code),name=esc(item.name);
+  return `<article class="cq-record">
+   <div><span class="cq-product-code">${code}</span><h3>${name}</h3>
+   <p><strong>${money(item.price)}</strong> por ${esc(item.unit)} sin IVA · IVA ${item.tax} %</p></div>
+   <div class="cq-record-actions">
+    <button type="button" class="cq-primary" data-catalog-use="${code}">Agregar al cotizador</button>
+    <button type="button" data-catalog-edit="${code}" aria-label="Editar ${name}">Editar</button>
+   </div>
+  </article>`;
+ }).join('');
+}
+async function refreshProducts(search=productSearch,more=false){
+ const request=++productRequest;
+ productSearch=search;
+ if(!more){products=[];productOffset=0;productsLoaded=false;drawProducts();productMore.hidden=true;}
+ productMore.disabled=true;
+ productStatus.textContent='Cargando productos…';
+ try{
+  const query=new URLSearchParams({q:search,offset:String(productOffset)});
+  const result=await api('catalog?'+query);
+  if(request!==productRequest)return;
+  productOffset+=result.items.length;
+  products=more?[...new Map([...products,...result.items].map(item=>[item.code,item])).values()]:result.items;
+  productsLoaded=true;
+  productMore.hidden=!result.hasMore;
+  drawProducts();
+  productStatus.textContent=products.length
+   ? products.length+(products.length===1?' producto mostrado.':' productos mostrados.')
+   : search?'No hay productos con ese código o nombre.':'Todavía no hay productos registrados.';
+ }catch(e){if(request===productRequest)productStatus.textContent=e.message;}
+ finally{if(request===productRequest)productMore.disabled=false;}
+}
+$('cq-view-quote').addEventListener('click',()=>showView(false));
+$('cq-view-products').addEventListener('click',()=>showView(true));
+$('cq-open-products').addEventListener('click',()=>{showView(true);productQuery.focus();});
+$('cq-product-search-form').addEventListener('submit',e=>{e.preventDefault();refreshProducts(productQuery.value.trim());});
+productQuery.addEventListener('input',()=>{if(!productQuery.value.trim()&&productSearch)refreshProducts('');});
+productMore.addEventListener('click',()=>refreshProducts(productSearch,true));
+productList.addEventListener('click',e=>{
+ const button=e.target.closest('[data-catalog-use],[data-catalog-edit]');
+ if(!button)return;
+ const item=products.find(row=>row.code===(button.dataset.catalogUse||button.dataset.catalogEdit));
+ if(!item)return;
+ if(button.dataset.catalogEdit){
+  if(catalogFieldset.disabled)return;
+  showCatalogItem(item);
+  catalogDetails.open=true;
+  catalogStatus.textContent='';
+  catalogFields.name.focus();
+  return;
+ }
+ if(busy){productStatus.textContent='Esperá a que termine la operación de la cotización.';return;}
+ if(lines.children.length>=25){productStatus.textContent='La cotización ya tiene 25 líneas.';return;}
+ showView(false);
+ if(addQuoteItem({...empty,...item},'quantity'))codeStatus.textContent=item.code+' · '+item.name+' se agregó a la cotización.';
+});
 function showCatalogItem(item){
  for(const name of itemFields)catalogFields[name].value=item[name];
  catalogFields.code.readOnly=true;
  catalogRevision=item.revision;
+ $('cq-catalog-title').textContent='Editar producto o servicio';
  $('cq-catalog-save').textContent='Guardar cambios';
 }
 async function lookup(code){
@@ -74,15 +144,11 @@ async function catalogAction(action){
  try{await action();}catch(e){catalogStatus.textContent=e.message;}
  finally{catalogFieldset.disabled=false;}
 }
-$('cq-catalog-load').addEventListener('click',()=>catalogAction(async()=>{
- const item=await lookup(catalogFields.code.value);
- showCatalogItem(item);
- catalogStatus.textContent='Editando '+item.code+' · '+item.name+'.';
-}));
 $('cq-catalog-new').addEventListener('click',()=>{
  catalogForm.reset();
  catalogFields.code.readOnly=false;
  catalogRevision=null;
+ $('cq-catalog-title').textContent='Nuevo producto o servicio';
  $('cq-catalog-save').textContent='Guardar en el catálogo';
  catalogStatus.textContent='';
  catalogFields.code.focus();
@@ -95,6 +161,7 @@ catalogForm.addEventListener('submit',e=>{
   const saved=await api('catalog',{item:normalized,revision:catalogRevision});
   showCatalogItem(saved.item);
   catalogStatus.textContent=saved.item.code+' · '+saved.item.name+' se guardó en el catálogo.';
+  refreshProducts();
  });
 });
 async function addByCode(){

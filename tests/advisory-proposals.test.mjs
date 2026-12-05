@@ -120,3 +120,23 @@ test('la cotización conserva el código y aplica el IVA por línea, incluidas l
  assert.deepEqual(totals(result.items),{subtotal:40000,tax:2600,total:42600});
  assert.deepEqual(normalizeCommercial(result,result.reference),result);
 });
+
+test('la lista comercial filtra por código o nombre y pagina dentro del acceso administrador',async()=>{
+ const route='catalog?kind=commercial&q='+encodeURIComponent('MED-001, ½″')+'&offset=30';
+ const check=async path=>{
+  const {pathname,searchParams:q}=new URL('https://example.test'+path);
+  assert.equal(pathname,'/rest/v1/commercial_catalog');
+  assert.equal(q.get('order'),'code.asc');
+  assert.equal(q.get('offset'),'30');
+  assert.equal(q.get('limit'),'31');
+  assert.equal(q.get('or'),'(code.ilike."%MED-001, ½″%",name.ilike."%MED-001, ½″%")');
+  return Array.from({length:31},(_,i)=>({code:'MED-'+String(i).padStart(3,'0')}));
+ };
+ const admin=deps({admin:true},check);
+ const response=await call(route,undefined,admin);
+ const result=await response.json();
+ assert.equal(result.items.length,30);
+ assert.equal(result.hasMore,true);
+ await assert.rejects(call(route,undefined,deps({admin:false},()=>assert.fail('El catálogo es privado.'))),e=>e.status===403);
+ await assert.rejects(call('catalog?kind=commercial&offset=-1',undefined,admin),e=>e.status===400);
+});
