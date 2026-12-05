@@ -9,20 +9,25 @@ function rawItem(el){const v=k=>el.querySelector('[data-field="'+k+'"]').value;r
 function add(item=empty){
  if(lines.children.length>=25){notice('Máximo 25 líneas por cotización.',true);return;}
  const el=document.createElement('article');el.className='cq-line';
- el.innerHTML=`<div class="cq-line-head"><strong>Línea</strong><button type="button" class="cq-danger" data-remove>Quitar</button></div>
+ el.innerHTML=`<div class="cq-line-head"><span class="cq-line-number"></span><button type="button" class="cq-danger" data-remove>Quitar</button></div>
  <div class="cq-line-fields">
   <label class="cq-item-name">Producto o servicio<input data-field="name" maxlength="130" required value="${esc(item.name)}"></label>
-  <label>Código<input data-field="code" maxlength="40" value="${esc(item.code)}"></label>
-  <label>Tipo<select data-field="type">${options(['Producto','Servicio'],item.type)}</select></label>
-  <label class="cq-item-description">Detalle / especificación<textarea data-field="description" maxlength="250" placeholder="Dimensiones, modelo, alcance u observaciones">${esc(item.description)}</textarea></label>
   <label>Cantidad<input data-field="quantity" type="number" min=".001" max="100000" step=".001" required value="${esc(item.quantity)}"></label>
-  <label>Unidad<select data-field="unit">${options(units,item.unit)}</select></label>
   <label>Precio unitario sin IVA (₡)<input data-field="price" type="number" min=".01" max="1000000000" step=".01" required value="${esc(item.price)}"></label>
   <label>IVA<select data-field="tax">
    <option value="13"${item.tax===13?' selected':''}>13 %</option>
-   <option value="0"${item.tax===0?' selected':''}>0 % · Exonerado / no sujeto</option>
+   <option value="0"${item.tax===0?' selected':''}>0 %</option>
   </select></label>
-  <p class="cq-line-total"></p>
+  <p class="cq-line-total">Total de línea <strong></strong></p>
+  <details class="cq-disclosure cq-line-extra">
+   <summary>Detalles de la línea<span class="cq-line-code"></span></summary>
+   <div class="cq-form-grid">
+    <label>Código<input data-field="code" maxlength="40" value="${esc(item.code)}"></label>
+    <label>Unidad<select data-field="unit">${options(units,item.unit)}</select></label>
+    <label>Tipo<select data-field="type">${options(['Producto','Servicio'],item.type)}</select></label>
+    <label class="cq-item-description">Especificación<textarea data-field="description" maxlength="250">${esc(item.description)}</textarea></label>
+   </div>
+  </details>
  </div>`;
  lines.append(el);update();return el;
 }
@@ -38,9 +43,30 @@ function addQuoteItem(item,focusField){
  added.querySelector('[data-field="'+focusField+'"]').focus();
  return true;
 }
-function update(){const items=[...lines.children].map(rawItem),valid=items.map(r=>({...r,quantity:Math.max(0,Math.min(Number.isFinite(r.quantity)?r.quantity:0,100000)),price:Math.max(0,Math.min(Number.isFinite(r.price)?r.price:0,1000000000))}));valid.forEach((r,i)=>{lines.children[i].querySelector('strong').textContent='Línea '+(i+1);lines.children[i].querySelector('.cq-line-total').textContent='Total de la línea: '+money(lineAmounts(r).total);});const t=totals(valid);$('cq-client').textContent=form.elements.name.value.trim()||'Cliente por indicar';$('cq-count').textContent=items.length+' línea(s)';$('cq-subtotal').textContent=money(t.subtotal);$('cq-tax').textContent=money(t.tax);$('cq-total').textContent=money(t.total);$('cq-ref').textContent=reference||'Número asignado al emitir';$('cq-add').disabled=busy||items.length>=25;$('cq-code-add').disabled=busy||lookingUp||items.length>=25;}
+function update(){
+ const items=[...lines.children].map(rawItem);
+ const valid=items.map(item=>({
+  ...item,
+  quantity:Math.max(0,Math.min(Number.isFinite(item.quantity)?item.quantity:0,100000)),
+  price:Math.max(0,Math.min(Number.isFinite(item.price)?item.price:0,1000000000)),
+ }));
+ valid.forEach((item,i)=>{
+  const line=lines.children[i];
+  line.querySelector('.cq-line-number').textContent='Línea '+(i+1);
+  line.querySelector('.cq-line-total strong').textContent=money(lineAmounts(item).total);
+  line.querySelector('.cq-line-code').textContent=item.code?' · '+item.code:'';
+ });
+ const total=totals(valid),full=items.length>=25;
+ $('cq-subtotal').textContent=money(total.subtotal);
+ $('cq-tax').textContent=money(total.tax);
+ $('cq-total').textContent=money(total.total);
+ $('cq-ref').textContent=reference;
+ $('cq-add').disabled=busy||full;
+ $('cq-template-add').disabled=busy||full;
+ $('cq-code-add').disabled=busy||lookingUp||full;
+}
 function notice(s,error=false){$('cq-status').textContent=s;$('cq-status').setAttribute('role',error?'alert':'status');}
-function reset(){editing=null;id=crypto.randomUUID();reference='';form.reset();form.elements.date.value=today();$('cq-code-status').textContent='';lines.replaceChildren();add();$('cq-save').textContent='Guardar cotización';notice('');dirty=false;update();}
+function reset(){editing=null;id=crypto.randomUUID();reference='';form.reset();form.elements.date.value=today();$('cq-code-status').textContent='';lines.replaceChildren();form.querySelectorAll('details').forEach(details=>details.open=false);$('cq-save').textContent='Guardar cotización';notice('');dirty=false;update();}
 function read(){const fields=['name','taxId','contact','email','phone','location','date','delivery','payment','terms'],p=Object.fromEntries(fields.map(k=>[k,form.elements[k].value]));p.validity=Number(form.elements.validity.value);p.items=[...lines.children].map(rawItem);return normalizeCommercial(p,reference);}
 function lock(on){busy=on;form.querySelectorAll('button,input,select,textarea').forEach(x=>x.disabled=on);list.querySelectorAll('button').forEach(b=>b.disabled=on);if(!on)update();}
 async function api(route,p){const r=await fetch('/api/advisory-proposal-'+route+(route.includes('?')?'&':'?')+'kind=commercial',{method:p?'POST':'GET',headers:p?{'Content-Type':'application/json'}:{},body:p?JSON.stringify(p):undefined,credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
@@ -48,7 +74,8 @@ function draw(){const q=$('cq-search').value.trim().toLocaleLowerCase('es');cons
 async function refresh(first=true){if(loading)return;loading=true;$('cq-refresh').disabled=true;$('cq-more').disabled=true;$('cq-list-status').textContent='Cargando cotizaciones…';try{const d=await api('list?offset='+(first?0:offset));rows=first?d.rows:[...rows,...d.rows];offset=rows.length;$('cq-more').hidden=!d.hasMore;draw();$('cq-list-status').textContent=rows.length+' cotización(es) cargadas.';}catch(e){$('cq-list-status').textContent=e.message;}finally{loading=false;$('cq-refresh').disabled=false;$('cq-more').disabled=false;}}
 function edit(row){if(dirty&&!confirm('Hay cambios sin guardar. ¿Desea descartarlos?'))return;id=row.id;editing=row;const p=row.payload;reference=validReference(p.reference)?p.reference:'';for(const k of ['name','taxId','contact','email','phone','location','date','delivery','payment','terms','validity'])form.elements[k].value=p[k]??'';lines.replaceChildren();p.items.forEach(add);$('cq-save').textContent='Guardar cambios';notice('Edición de una cotización guardada. Guardar sustituye su PDF y datos.');dirty=false;update();window.scrollTo({top:0,behavior:'smooth'});}
 $('cq-template').innerHTML=templates.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('');
-$('cq-add').addEventListener('click',()=>{
+$('cq-add').addEventListener('click',()=>addQuoteItem(empty,'name'));
+$('cq-template-add').addEventListener('click',()=>{
  const [name,type,unit]=templates[Number($('cq-template').value)];
  addQuoteItem({...empty,name:name==='Otro producto o servicio'?'':name,type,unit},'name');
 });
@@ -66,7 +93,6 @@ function showView(isProducts){
  $('cq-view-products').setAttribute('aria-pressed',String(isProducts));
  $('cq-quote-panel').hidden=isProducts;
  $('cq-product-panel').hidden=!isProducts;
- $('cq-ref').hidden=isProducts;
  if(isProducts&&!productsLoaded)refreshProducts();
 }
 function drawProducts(){
@@ -185,8 +211,15 @@ $('cq-code-add').addEventListener('click',addByCode);
 codeInput.addEventListener('keydown',e=>{
  if(e.key==='Enter'){e.preventDefault();addByCode();}
 });
-lines.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;b.closest('.cq-line').remove();if(!lines.children.length)add();dirty=true;update();});
-form.addEventListener('input',()=>{dirty=true;update();});$('cq-reset').addEventListener('click',()=>{if(!dirty||confirm('¿Descartar los cambios sin guardar y preparar otra cotización?'))reset();});$('cq-search').addEventListener('input',draw);$('cq-refresh').addEventListener('click',()=>refresh());$('cq-more').addEventListener('click',()=>refresh(false));
+lines.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;b.closest('.cq-line').remove();dirty=true;update();});
+form.addEventListener('input',e=>{
+ if(!e.target.name&&!e.target.hasAttribute('data-field'))return;
+ dirty=true;update();
+});
+form.addEventListener('invalid',e=>{
+ const details=e.target.closest('details');
+ if(details)details.open=true;
+},true);$('cq-reset').addEventListener('click',()=>{if(!dirty||confirm('¿Descartar los cambios sin guardar y preparar otra cotización?'))reset();});$('cq-search').addEventListener('input',draw);$('cq-refresh').addEventListener('click',()=>refresh());$('cq-more').addEventListener('click',()=>refresh(false));
 list.addEventListener('click',async e=>{const b=e.target.closest('[data-edit],[data-delete]');if(!b||busy)return;const row=rows.find(r=>r.id===(b.dataset.edit||b.dataset.delete));if(!row)return;if(b.dataset.edit){edit(row);return;}if(!confirm('¿Eliminar definitivamente la cotización '+row.payload.reference+' de '+row.payload.name+'?'))return;lock(true);try{await api('delete',{id:row.id,revision:row.revision,confirm:true});if(id===row.id)reset();await refresh();$('cq-list-status').textContent='Cotización eliminada.';}catch(e){$('cq-list-status').textContent=e.message;}finally{lock(false);}});
 const b64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(blob);});
 form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;let p;try{p=read();}catch(err){notice(err.message,true);return;}const save=e.submitter?.id==='cq-save';lock(true);notice(save?'Guardando el documento…':'Preparando PDF…');try{if(!reference){const assigned=await api('number',{id});if(!validReference(assigned.reference))throw Error('No se pudo asignar el número de cotización.');reference=assigned.reference;update();}p=normalizeCommercial(p,reference);const pdf=await makeCommercialPDF(p,reference);if(save){const result=await api('save',{id,revision:editing?.revision??null,proposal:p,pdf:await b64(pdf)});editing=result.row;dirty=false;$('cq-save').textContent='Guardar cambios';notice('Cotización guardada. Puede descargarla desde el archivo comercial.');await refresh();}else{const url=URL.createObjectURL(pdf),a=document.createElement('a');a.href=url;a.download=commercialFilename(p);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('PDF descargado sin guardar los datos del cliente ni enviar la cotización.');}}catch(err){notice(err.message,true);}finally{lock(false);}});
