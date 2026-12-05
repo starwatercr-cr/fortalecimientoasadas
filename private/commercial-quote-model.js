@@ -1,12 +1,4 @@
 export const VAT_RATE=13;
-export const templates=[
- ['Detección de fugas de agua','Servicio','servicio'],
- ['Dosificador de cloro','Producto','unidad'],
- ['Tubería de polietileno (PEAD)','Producto','metro'],
- ['Equipo de filtración y purificación','Producto','unidad'],
- ['Instalación o mantenimiento','Servicio','servicio'],
- ['Otro producto o servicio','Producto','unidad']
-];
 export const units=['unidad','metro','servicio','jornada','kit','lote','hora','otro'];
 const clean=(v,max,label,required=false)=>{if(typeof v!=='string'||v.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||required&&!v.trim())throw Error('Revise '+label+'.');return v.trim();};
 const num=(v,min,max,precision,label)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||Math.abs(v*precision-Math.round(v*precision))>1e-5)throw Error('Revise '+label+'.');return Math.round(v*precision)/precision;};

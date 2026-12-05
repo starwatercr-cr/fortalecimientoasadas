@@ -1,4 +1,4 @@
-import {templates,units,normalizeCommercial,validReference,totals,lineAmounts,money,commercialFilename,normalizeCatalogItem,productCode} from './commercial-quote-model.js';
+import {units,normalizeCommercial,validReference,totals,lineAmounts,money,commercialFilename,normalizeCatalogItem,productCode} from './commercial-quote-model.js';
 import {makeCommercialPDF} from './commercial-quote-pdf.js';
 const $=id=>document.getElementById(id),form=$('cq-form'),lines=$('cq-lines'),list=$('cq-list'),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let id=crypto.randomUUID(),reference='',editing=null,rows=[],offset=0,busy=false,loading=false,dirty=false;
@@ -64,7 +64,6 @@ function update(){
  $('cq-total').textContent=money(total.total);
  $('cq-ref').textContent=reference;
  $('cq-add').disabled=busy||full;
- $('cq-template-add').disabled=busy||full;
 }
 function notice(s,error=false){$('cq-status').textContent=s;$('cq-status').setAttribute('role',error?'alert':'status');}
 function reset(){editing=null;id=crypto.randomUUID();reference='';form.reset();form.elements.date.value=today();$('cq-code-status').textContent='';lines.replaceChildren();form.querySelectorAll('details').forEach(details=>details.open=false);add();$('cq-save').textContent='Guardar cotización';notice('');dirty=false;update();}
@@ -74,14 +73,9 @@ async function api(route,p){const r=await fetch('/api/advisory-proposal-'+route+
 function draw(){const q=$('cq-search').value.trim().toLocaleLowerCase('es');const filtered=rows.filter(r=>(r.payload.name+' '+r.payload.reference).toLocaleLowerCase('es').includes(q));list.innerHTML=filtered.length?filtered.map(r=>'<article class="cq-record"><div><strong>'+esc(r.payload.name)+'</strong><p>'+esc(r.payload.reference)+' · '+esc(r.payload.date.split('-').reverse().join('/'))+' · '+r.payload.items.length+' línea(s)</p><strong>'+esc(money(totals(r.payload.items).total))+'</strong></div><div class="cq-record-actions"><a href="/api/advisory-proposal-file?kind=commercial&id='+encodeURIComponent(r.id)+'">Descargar PDF ↓</a><button type="button" data-edit="'+esc(r.id)+'">Editar</button><button type="button" class="cq-danger" data-delete="'+esc(r.id)+'">Eliminar</button></div></article>').join(''):'<p class="cq-help">'+(rows.length?'No hay coincidencias.':'Todavía no se han guardado cotizaciones.')+'</p>';list.querySelectorAll('button').forEach(b=>b.disabled=busy);}
 async function refresh(first=true){if(loading)return;loading=true;$('cq-refresh').disabled=true;$('cq-more').disabled=true;$('cq-list-status').textContent='Cargando cotizaciones…';try{const d=await api('list?offset='+(first?0:offset));rows=first?d.rows:[...rows,...d.rows];offset=rows.length;$('cq-more').hidden=!d.hasMore;draw();$('cq-list-status').textContent=rows.length+' cotización(es) cargadas.';}catch(e){$('cq-list-status').textContent=e.message;}finally{loading=false;$('cq-refresh').disabled=false;$('cq-more').disabled=false;}}
 function edit(row){if(dirty&&!confirm('Hay cambios sin guardar. ¿Desea descartarlos?'))return;id=row.id;editing=row;const p=row.payload;reference=validReference(p.reference)?p.reference:'';for(const k of ['name','taxId','contact','email','phone','location','date','delivery','payment','terms','validity'])form.elements[k].value=p[k]??'';lines.replaceChildren();p.items.forEach(add);$('cq-save').textContent='Guardar cambios';notice('Edición de una cotización guardada. Guardar sustituye su PDF y datos.');dirty=false;update();window.scrollTo({top:0,behavior:'smooth'});}
-$('cq-template').innerHTML=templates.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('');
 $('cq-add').addEventListener('click',()=>{
  const row=add();
  if(row){dirty=true;row.querySelector('[data-field="code"]').focus();}
-});
-$('cq-template-add').addEventListener('click',()=>{
- const [name,type,unit]=templates[Number($('cq-template').value)];
- addQuoteItem({...empty,name:name==='Otro producto o servicio'?'':name,type,unit},'name');
 });
 const catalogForm=$('cq-catalog-form'),catalogFields=catalogForm.elements;
 const catalogStatus=$('cq-catalog-status'),codeStatus=$('cq-code-status');
