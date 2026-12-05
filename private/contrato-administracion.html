@@ -10,7 +10,7 @@
 <script defer src="/portal.js"></script>
 <script defer src="/assets/jspdf.umd.min.js"></script>
 <script defer src="/assets/diagnostic-fonts.js"></script>
-<script type="module" src="/contrato-administracion.js?v=1"></script>
+<script type="module" src="/contrato-administracion.js?v=2"></script>
 <style>
 .contract-heading{margin:1rem 0 1.5rem}
 .contract-heading h1{margin:.4rem 0;color:#103846;line-height:1.1}
@@ -27,10 +27,10 @@
 <a class="skip" href="#generador">Ir al formulario</a>
 <header class="site-header"><div class="wrap nav">
 <a class="brand" href="/herramientas.html" aria-label="Mi espacio de trabajo"><img src="/assets/logo.png" width="452" height="128" alt="Star Water"></a>
-<div class="contract-tools"><a class="platform-entry" href="/administrar-accesos.html">Volver a Administrar accesos</a><button class="button outline" id="portal-logout" type="button">Cerrar sesión</button></div>
+<div class="contract-tools"><a class="platform-entry" href="/herramientas.html">Volver a herramientas</a><button class="button outline" id="portal-logout" type="button">Cerrar sesión</button></div>
 </div></header>
 <main class="wrap intake" id="generador">
-<div class="contract-heading"><h1>Contrato de servicios para la administración de una ASADA</h1><p>Prepará el contrato y su anexo de atribuciones. Los datos se usan para generar el PDF en este navegador.</p></div>
+<div class="contract-heading"><h1>Contrato de servicios para la administración de una ASADA</h1><p>Completá los datos de la ASADA, la vigencia y las condiciones autorizadas. El PDF incorpora el texto de la plantilla y su anexo de atribuciones.</p></div>
 <aside class="contract-note" aria-label="Modalidad de contratación">
 <p>Este modelo es para apoyo profesional externo con alcance definido. El artículo 54 del Reglamento de ASADAS regula la contratación de personal e incluye la figura de administración o asistencia administrativa. El artículo 55 permite contratar servicios externos para necesidades particulares.</p>
 <p>Si el servicio cubrirá el puesto ordinario de administrador o se ejecutará bajo subordinación, revisá el encuadre con la ASADA antes de usar este modelo.</p>
@@ -48,7 +48,7 @@
 <label>Número de acta<input name="minutes" maxlength="40" required></label>
 <label>Número de acuerdo<input name="agreement" maxlength="40" required></label>
 <label>Fecha del acuerdo<input name="agreementDate" type="date" required></label>
-<label>Referencia de la revisión del encuadre (opcional)<input name="reviewReference" maxlength="240" placeholder="Criterio o documento incorporado al expediente"></label>
+<label>Referencia de la revisión del encuadre (opcional)<input name="reviewReference" maxlength="240" value="Contrato de servicios profesionales" placeholder="Criterio o documento incorporado al expediente"></label>
 </div>
 </fieldset>
 <fieldset class="contract-block">
@@ -59,46 +59,36 @@
 <label>Inicio<input name="start" type="date" required></label>
 <label>Fin<input name="end" type="date" required></label>
 <label>Día de pago mensual<input name="payDay" type="number" min="1" max="31" value="15" required></label>
-<label>Tratamiento del IVA<select name="tax"><option value="applicable">Más el IVA que corresponda</option><option value="included">IVA incluido, cuando corresponda</option><option value="exempt">Exoneración sujeta al respaldo aplicable</option></select></label>
+<label>Tratamiento del IVA<select name="tax"><option value="applicable">Más el IVA que corresponda</option><option value="included">IVA incluido, cuando corresponda</option><option value="exempt" selected>Exoneración sujeta al respaldo aplicable</option></select></label>
 <label>Lugar de firma<input name="place" maxlength="120" required></label>
 <label>Fecha de firma<input name="signDate" type="date" required></label>
 </div>
 </fieldset>
 <fieldset class="contract-block">
-<legend>Alcance, entregables y cobertura</legend>
-<label>Necesidad concreta de la ASADA<input name="need" maxlength="450" placeholder="Qué requiere apoyo, por qué y para qué período" required></label>
-<label>Actividades contratadas<textarea name="scope" rows="9" maxlength="4200" required>Atención comercial: revisar expedientes, consultas, reclamos, lecturas, facturación y morosidad; preparar recomendaciones y dar seguimiento a gestiones autorizadas.
-Operación y calidad del agua: organizar prioridades con el enlace de la ASADA, dar seguimiento a mantenimientos e incidencias y coordinar aforos, muestreos y revisión de bitácoras con el equipo competente.
-Presupuesto y finanzas: revisar respaldos, ingresos, gastos y ejecución presupuestaria; preparar proyecciones y solicitudes de pago junto con Tesorería y Contabilidad.
-Compras, inventario y activos: solicitar cotizaciones, preparar expedientes de compra y mantener los registros de materiales, equipos y repuestos.</textarea></label>
-<label>Entregables y frecuencia<textarea name="deliverables" rows="5" maxlength="2200" required>Primer mes: diagnóstico administrativo, financiero, documental y operativo y propuesta de plan de trabajo con metas, responsables y plazos.
-Por visita: registro de actividades, pendientes y fechas de seguimiento.
-Cada mes: informe a la Junta Directiva sobre acuerdos, operación, cobros, presupuesto, incidencias y decisiones pendientes.</textarea></label>
-<label>Visitas, cobertura remota, feriados y reprogramaciones<textarea name="schedule" rows="3" maxlength="1600" placeholder="Indicá frecuencia, ventanas de atención, referencia de horas si se pacta y cobertura fuera de horario." required></textarea></label>
+<legend>Visitas y contactos</legend>
 <div class="intake-grid">
+<label>Día de la visita semanal (por ejemplo, jueves)<input name="visitDay" maxlength="28" value="jueves" required></label>
+<label>Horario presencial<input name="visitHours" maxlength="90" value="7:00 a. m. a 4:00 p. m." required></label>
+<label>Duración del almuerzo<input name="lunch" maxlength="40" value="una hora" required></label>
+<label>Horas mensuales de referencia<input name="monthlyHours" type="number" min="1" max="744" value="32" required></label>
 <label>Persona de enlace<input name="liaison" maxlength="160" required></label>
 <label>Persona suplente<input name="backup" maxlength="160" required></label>
 <label>Canal de incidencias<input name="incidents" maxlength="160" required></label>
 <label>Correo de Star Water<input name="providerEmail" type="email" maxlength="160" value="info@starwater.cr" required></label>
 </div>
-<label class="intake-accept"><input type="checkbox" name="platform" checked> Incluir acceso a ASADA 360° Star Water durante el servicio</label>
 </fieldset>
 <fieldset class="contract-block">
 <legend>Anexo A · Atribuciones y límites</legend>
-<p>Completá las atribuciones que la Junta autorice expresamente. Si no hay delegación de compra, dejá los topes en blanco.</p>
+<p>Indicá los topes aprobados en el acuerdo de Junta. Si la Junta no autorizó compras, dejá los topes en blanco. El PDF incorpora el procedimiento de compras y las reglas de facturación y comunicaciones.</p>
+<label>Persona habilitada para firmar por la ASADA (opcional)<input name="authorizedSigner" maxlength="200" placeholder="Nombre y cargo. Si se deja en blanco, se usará la representación indicada arriba."></label>
 <div class="intake-grid">
 <label>Compra ordinaria · Tope por operación (₡)<input name="ordinaryEvent" type="number" min=".01" max="999999999.99" step=".01"></label>
 <label>Compra ordinaria · Tope mensual (₡)<input name="ordinaryMonth" type="number" min=".01" max="999999999.99" step=".01"></label>
 </div>
-<label>Rubros ordinarios y procedimiento aprobado<textarea name="ordinaryRules" rows="2" maxlength="1200"></textarea></label>
 <div class="intake-grid">
 <label>Compra urgente · Tope por evento (₡)<input name="urgentEvent" type="number" min=".01" max="999999999.99" step=".01"></label>
 <label>Compra urgente · Tope mensual (₡)<input name="urgentMonth" type="number" min=".01" max="999999999.99" step=".01"></label>
 </div>
-<label>Rubros urgentes y protocolo aprobado<textarea name="urgentRules" rows="2" maxlength="1200"></textarea></label>
-<label>Actuaciones autorizadas en facturación y cobro<textarea name="billing" rows="2" maxlength="1200"></textarea></label>
-<label>Comunicaciones rutinarias y firmantes habilitados por la ASADA<textarea name="signing" rows="2" maxlength="1200"></textarea></label>
-<label>Ajustes o condiciones adicionales<textarea name="extra" rows="3" maxlength="1600"></textarea></label>
 <label class="intake-accept"><input type="checkbox" name="reviewed" required> La Junta verificó la modalidad de contratación, las prohibiciones aplicables y la disponibilidad presupuestaria, y documentó su autorización.</label>
 </fieldset>
 <div class="contract-actions">
