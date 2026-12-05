@@ -16,6 +16,44 @@ test('herramientas: página real carga enlaces, busca y cambia favoritas con ses
 
 test('menú unificado: 34 herramientas, cinco áreas y vistas de panel distintas',()=>{assert.equal(TOOLS.length,34);assert.equal(TOOLS.filter(t=>!t.external).length,32);assert.equal(new Set(TOOLS.flatMap(t=>t.areas)).size,5);assert(TOOLS.every(t=>t.areas.length===1));assert.equal(new Set(TOOLS.filter(t=>t.view).map(t=>t.view)).size,13);const s=mem();rememberVisit(who,'/panel-gestion.html',s,'?module=statements');assert.deepEqual(readPreferences(who,s).recent,['estados']);assert(!allowedTools({...who,external:true,modules:['agua']}).some(t=>t.view));});
 
+test('Star Water abre su espacio comercial y las cuentas de ASADA conservan su directorio',async()=>{
+ const html=fs.readFileSync('private/herramientas.html','utf8');
+ const source=fs.readFileSync('private/tools-page.js','utf8').replace(/^import .*;\n/,'');
+ const catalog=await import('../public/tools-catalog.js');
+ const fields=[...html.matchAll(/<[^>]*\bid="(sw-[^"]+|decision-center-entry)"[^>]*>/g)];
+ const admin={admin:true,email:'admin@example.test',role:'Star Water',asadas:[]};
+ const cases=[
+  {user:admin,query:'',commercial:true},
+  {user:admin,query:'?perfil=asadas',commercial:false},
+  {user:admin,query:'?area=agua',commercial:false},
+  {user:who,query:'',commercial:false},
+  {user:{...who,external:true,modules:['agua']},query:'',commercial:false}
+ ];
+ for(const {user,query,commercial} of cases){
+  const elements=Object.fromEntries(fields.map(([tag,id])=>[id,{
+   hidden:/\shidden\b/.test(tag),addEventListener(){},setAttribute(){},querySelectorAll(){return [];},
+  }]));
+  const storage=mem();
+  const context=vm.createContext({
+   ...catalog,readPreferences:user=>readPreferences(user,storage),
+   document:{getElementById:id=>elements[id]},URL,URLSearchParams,addEventListener(){},
+   location:new URL('https://example.test/herramientas.html'+query),history:{replaceState(){}},
+   fetch:async path=>({ok:true,json:async()=>path==='/api/me'?user:{}}),
+  });
+  vm.runInContext(source,context);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements['sw-admin-home'].hidden,!commercial);
+  assert.equal(elements['sw-admin-nav'].hidden,!commercial);
+  assert.equal(elements['sw-content'].hidden,commercial);
+  assert.equal(elements['sw-nav'].hidden,commercial);
+  assert.equal(elements['sw-admin-home-link'].hidden,commercial||!user.admin);
+ }
+ for(const id of ['cotizaciones','propuestas','contratos','solicitudes']){
+  assert(html.includes('href="#sw-'+id+'"'));
+  assert(html.includes('id="sw-'+id+'"'));
+ }
+});
+
 test('Agua y operación muestra Balance Hídrico y no ofrece Mapa del acueducto',()=>{const tools=filterTools(who,{area:'agua'});assert.equal(tools.find(t=>t.id==='agua').name,'Nuestra agua: Balance Hídrico');assert(!tools.some(t=>t.id==='network'));});
 
 test('acuerdos de pago pertenecen a Junta Directiva; calendario y facturación no aparecen en el menú',()=>{assert(filterTools(who,{area:'junta'}).some(t=>t.id==='pagos'));assert(!filterTools(who,{area:'cobros'}).some(t=>t.id==='pagos'));assert(!TOOLS.some(t=>['calendar','facturacion'].includes(t.id)));});

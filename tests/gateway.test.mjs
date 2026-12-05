@@ -204,6 +204,6 @@ test('cotizador de asesoría mensual se reserva a administración de Star Water'
  const d=normalizeAdvisory({asadaName:' ASADA prueba ',date:'2026-11-29',duration:6,fee:250000});
  assert.equal(d.asadaName,'ASADA prueba');assert.equal(d.fee,250000);assert.match(formatFee(d.fee),/250/);
  for(const change of [{asadaName:''},{asadaName:'x'.repeat(161)},{date:'2026-02-30'},{duration:4},{fee:-1},{fee:1.001}])assert.throws(()=>normalizeAdvisory({...d,...change}));
- assert.match(fs.readFileSync('private/herramientas.html','utf8'),/id="sw-admin-advisory"[^>]+hidden/);
- assert.match(fs.readFileSync('private/tools-page.js','utf8'),/advisory.hidden=who.admin!==true\|\|who.external===true/);
+ const workspace=fs.readFileSync('private/herramientas.html','utf8');
+ assert.match(workspace,/<div id="sw-admin-home" hidden>[\s\S]*?id="sw-admin-advisory" href="\/propuestas-asesoria\.html"/);
 });

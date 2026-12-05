@@ -65,8 +65,6 @@ test('platform proposal uses the existing administrator-only route, keeps price 
  assert.throws(()=>normalizeAdvisory({...proposal,kind:'platform',fee:0}));
  assert.throws(()=>normalizeAdvisory({...proposal,duration:1}));
  assert(!('kind' in normalizeAdvisory(proposal)));
- const html=readFileSync('private/herramientas.html','utf8'),js=readFileSync('private/tools-page.js','utf8');
- assert.match(html,/id="sw-admin-platform"[^>]+hidden/);
- assert.match(html,/href="\/propuestas-asesoria.html\?tipo=plataforma"/);
- assert.match(js,/platform.hidden=who.admin!==true\|\|who.external===true/);
+ const html=readFileSync('private/herramientas.html','utf8');
+ assert.match(html,/<div id="sw-admin-home" hidden>[\s\S]*?href="\/propuestas-asesoria\.html\?tipo=plataforma"/);
 });

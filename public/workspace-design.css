@@ -131,6 +131,33 @@
 #sw-tools.workspace-home .sw-tool-title:focus-visible { outline-offset: 2px; }
 #sw-tools.workspace-home .sw-empty { padding: 22px 12px; }
 
+/* Star Water administration */
+#sw-admin-nav .sw-nav[aria-current=location] { background: #23505e; color: #fff; }
+#sw-admin-nav .sw-nav[aria-current=location] svg { color: var(--sw-aqua); }
+#sw-admin-nav .sw-admin-switch { border-top: 1px solid #345562; border-radius: 0 0 8px 8px; margin-top: 16px; }
+#sw-admin-home .sw-admin-group { margin-bottom: 24px; scroll-margin-top: 20px; }
+#sw-admin-home .sw-admin-group h2 { margin: 0 0 10px; font-size: 1.15rem; }
+#sw-admin-home .sw-admin-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#sw-admin-home .sw-admin-card {
+  display: grid; grid-template-columns: auto 1fr; align-content: start; align-items: start;
+  gap: 4px 12px; padding: 16px; min-width: 0; text-decoration: none; color: var(--sw-ink);
+  background: var(--sw-panel); border: 1px solid var(--sw-line); border-radius: var(--sw-radius); box-shadow: var(--sw-shadow);
+}
+#sw-admin-home .sw-admin-card h3 { margin: 0; font-size: 1rem; line-height: 1.4; }
+#sw-admin-home .sw-admin-card p { grid-column: 2; margin: 0; color: var(--sw-muted); font-size: .85rem; }
+#sw-admin-home .sw-admin-card-icon {
+  grid-row: span 3; display: grid; place-items: center; width: 36px; height: 36px;
+  background: var(--sw-soft); border-radius: 8px; color: var(--sw-teal);
+}
+#sw-admin-home .sw-admin-action { grid-column: 2; color: var(--sw-teal); font-weight: 700; font-size: .8rem; margin-top: 5px; }
+@media (hover:hover) and (pointer:fine) {
+  #sw-admin-home .sw-admin-card:hover { background: #f8fbfa; border-color: #91b9bb; }
+  #sw-admin-home .sw-admin-card:hover .sw-admin-action { text-decoration: underline; }
+}
+@media (max-width: 720px) {
+  #sw-admin-home .sw-admin-grid { grid-template-columns: 1fr; }
+}
+
 /* Decision center: agenda first, a clear reading order, compact comparative data. */
 #sw-tools.dc-shell .dc-main { max-width: 1540px; }
 #sw-tools.dc-shell .dc-main > .wrap { width: 100%; max-width: none; padding: 0; margin: 0; }
