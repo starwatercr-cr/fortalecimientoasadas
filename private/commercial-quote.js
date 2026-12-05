@@ -3,32 +3,35 @@ import {makeCommercialPDF} from './commercial-quote-pdf.js';
 const $=id=>document.getElementById(id),form=$('cq-form'),lines=$('cq-lines'),list=$('cq-list'),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let id=crypto.randomUUID(),reference='',editing=null,rows=[],offset=0,busy=false,loading=false,dirty=false;
 const empty={code:'',type:'Producto',name:'',description:'',unit:'unidad',quantity:1,price:'',tax:13};
-let lookingUp=false;
+
 const options=(items,v)=>items.map(x=>'<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');
 function rawItem(el){const v=k=>el.querySelector('[data-field="'+k+'"]').value;return {code:v('code'),type:v('type'),name:v('name'),description:v('description'),unit:v('unit'),quantity:Number(v('quantity')),price:Number(v('price')),tax:Number(v('tax'))};}
 function add(item=empty){
  if(lines.children.length>=25){notice('Máximo 25 líneas por cotización.',true);return;}
- const el=document.createElement('article');el.className='cq-line';
- el.innerHTML=`<div class="cq-line-head"><span class="cq-line-number"></span><button type="button" class="cq-danger" data-remove>Quitar</button></div>
- <div class="cq-line-fields">
-  <label class="cq-item-name">Producto o servicio<input data-field="name" maxlength="130" required value="${esc(item.name)}"></label>
-  <label>Cantidad<input data-field="quantity" type="number" min=".001" max="100000" step=".001" required value="${esc(item.quantity)}"></label>
-  <label>Precio unitario sin IVA (₡)<input data-field="price" type="number" min=".01" max="1000000000" step=".01" required value="${esc(item.price)}"></label>
-  <label>IVA<select data-field="tax">
+ const el=document.createElement('tr');
+ el.dataset.catalogCode=item.code??'';
+ el.innerHTML=`
+  <td><span class="cq-mobile-label">Cantidad</span><input data-field="quantity" aria-label="Cantidad" type="number" min=".001" max="100000" step=".001" required value="${esc(item.quantity)}"></td>
+  <td><span class="cq-mobile-label">Código</span><input data-field="code" aria-label="Código del artículo" list="cq-code-options" autocomplete="off" maxlength="40" placeholder="Buscar" value="${esc(item.code)}"></td>
+  <td class="cq-description-cell">
+   <span class="cq-mobile-label">Descripción</span>
+   <input data-field="name" aria-label="Descripción" maxlength="130" placeholder="Producto o servicio" required value="${esc(item.name)}">
+   <details class="cq-disclosure cq-item-more">
+    <summary>Detalles</summary>
+    <div class="cq-form-grid">
+     <label>Unidad<select data-field="unit">${options(units,item.unit)}</select></label>
+     <label>Tipo<select data-field="type">${options(['Producto','Servicio'],item.type)}</select></label>
+     <label class="cq-wide">Especificación<textarea data-field="description" maxlength="250">${esc(item.description)}</textarea></label>
+    </div>
+   </details>
+  </td>
+  <td><span class="cq-mobile-label">Precio sin IVA</span><input data-field="price" aria-label="Precio unitario sin IVA en colones" type="number" min=".01" max="1000000000" step=".01" required value="${esc(item.price)}"></td>
+  <td><span class="cq-mobile-label">IVA</span><select data-field="tax" aria-label="IVA">
    <option value="13"${item.tax===13?' selected':''}>13 %</option>
    <option value="0"${item.tax===0?' selected':''}>0 %</option>
-  </select></label>
-  <p class="cq-line-total">Total de línea <strong></strong></p>
-  <details class="cq-disclosure cq-line-extra">
-   <summary>Detalles de la línea<span class="cq-line-code"></span></summary>
-   <div class="cq-form-grid">
-    <label>Código<input data-field="code" maxlength="40" value="${esc(item.code)}"></label>
-    <label>Unidad<select data-field="unit">${options(units,item.unit)}</select></label>
-    <label>Tipo<select data-field="type">${options(['Producto','Servicio'],item.type)}</select></label>
-    <label class="cq-item-description">Especificación<textarea data-field="description" maxlength="250">${esc(item.description)}</textarea></label>
-   </div>
-  </details>
- </div>`;
+  </select></td>
+  <td class="cq-amount"><span class="cq-mobile-label">Total</span><span class="cq-line-total"></span></td>
+  <td class="cq-row-actions"><button type="button" class="cq-danger cq-remove-line" data-remove aria-label="Quitar fila">×</button></td>`;
  lines.append(el);update();return el;
 }
 function addQuoteItem(item,focusField){
@@ -52,9 +55,8 @@ function update(){
  }));
  valid.forEach((item,i)=>{
   const line=lines.children[i];
-  line.querySelector('.cq-line-number').textContent='Línea '+(i+1);
-  line.querySelector('.cq-line-total strong').textContent=money(lineAmounts(item).total);
-  line.querySelector('.cq-line-code').textContent=item.code?' · '+item.code:'';
+  line.querySelector('.cq-line-total').textContent=money(lineAmounts(item).total);
+  line.querySelector('[data-remove]').setAttribute('aria-label','Quitar fila '+(i+1));
  });
  const total=totals(valid),full=items.length>=25;
  $('cq-subtotal').textContent=money(total.subtotal);
@@ -63,10 +65,9 @@ function update(){
  $('cq-ref').textContent=reference;
  $('cq-add').disabled=busy||full;
  $('cq-template-add').disabled=busy||full;
- $('cq-code-add').disabled=busy||lookingUp||full;
 }
 function notice(s,error=false){$('cq-status').textContent=s;$('cq-status').setAttribute('role',error?'alert':'status');}
-function reset(){editing=null;id=crypto.randomUUID();reference='';form.reset();form.elements.date.value=today();$('cq-code-status').textContent='';lines.replaceChildren();form.querySelectorAll('details').forEach(details=>details.open=false);$('cq-save').textContent='Guardar cotización';notice('');dirty=false;update();}
+function reset(){editing=null;id=crypto.randomUUID();reference='';form.reset();form.elements.date.value=today();$('cq-code-status').textContent='';lines.replaceChildren();form.querySelectorAll('details').forEach(details=>details.open=false);add();$('cq-save').textContent='Guardar cotización';notice('');dirty=false;update();}
 function read(){const fields=['name','taxId','contact','email','phone','location','date','delivery','payment','terms'],p=Object.fromEntries(fields.map(k=>[k,form.elements[k].value]));p.validity=Number(form.elements.validity.value);p.items=[...lines.children].map(rawItem);return normalizeCommercial(p,reference);}
 function lock(on){busy=on;form.querySelectorAll('button,input,select,textarea').forEach(x=>x.disabled=on);list.querySelectorAll('button').forEach(b=>b.disabled=on);if(!on)update();}
 async function api(route,p){const r=await fetch('/api/advisory-proposal-'+route+(route.includes('?')?'&':'?')+'kind=commercial',{method:p?'POST':'GET',headers:p?{'Content-Type':'application/json'}:{},body:p?JSON.stringify(p):undefined,credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
@@ -74,13 +75,16 @@ function draw(){const q=$('cq-search').value.trim().toLocaleLowerCase('es');cons
 async function refresh(first=true){if(loading)return;loading=true;$('cq-refresh').disabled=true;$('cq-more').disabled=true;$('cq-list-status').textContent='Cargando cotizaciones…';try{const d=await api('list?offset='+(first?0:offset));rows=first?d.rows:[...rows,...d.rows];offset=rows.length;$('cq-more').hidden=!d.hasMore;draw();$('cq-list-status').textContent=rows.length+' cotización(es) cargadas.';}catch(e){$('cq-list-status').textContent=e.message;}finally{loading=false;$('cq-refresh').disabled=false;$('cq-more').disabled=false;}}
 function edit(row){if(dirty&&!confirm('Hay cambios sin guardar. ¿Desea descartarlos?'))return;id=row.id;editing=row;const p=row.payload;reference=validReference(p.reference)?p.reference:'';for(const k of ['name','taxId','contact','email','phone','location','date','delivery','payment','terms','validity'])form.elements[k].value=p[k]??'';lines.replaceChildren();p.items.forEach(add);$('cq-save').textContent='Guardar cambios';notice('Edición de una cotización guardada. Guardar sustituye su PDF y datos.');dirty=false;update();window.scrollTo({top:0,behavior:'smooth'});}
 $('cq-template').innerHTML=templates.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('');
-$('cq-add').addEventListener('click',()=>addQuoteItem(empty,'name'));
+$('cq-add').addEventListener('click',()=>{
+ const row=add();
+ if(row){dirty=true;row.querySelector('[data-field="code"]').focus();}
+});
 $('cq-template-add').addEventListener('click',()=>{
  const [name,type,unit]=templates[Number($('cq-template').value)];
  addQuoteItem({...empty,name:name==='Otro producto o servicio'?'':name,type,unit},'name');
 });
 const catalogForm=$('cq-catalog-form'),catalogFields=catalogForm.elements;
-const catalogStatus=$('cq-catalog-status'),codeInput=$('cq-code'),codeStatus=$('cq-code-status');
+const catalogStatus=$('cq-catalog-status'),codeStatus=$('cq-code-status');
 const catalogFieldset=catalogForm.querySelector('fieldset');
 const productList=$('cq-product-list'),productStatus=$('cq-product-status'),productMore=$('cq-product-more');
 const productQuery=$('cq-product-query'),catalogDetails=$('cq-catalog');
@@ -186,32 +190,74 @@ catalogForm.addEventListener('submit',e=>{
   const normalized=normalizeCatalogItem({...item,price:Number(item.price),tax:Number(item.tax)});
   const saved=await api('catalog',{item:normalized,revision:catalogRevision});
   showCatalogItem(saved.item);
+  suggestedItems.clear();
+  codeOptions.replaceChildren();
   catalogStatus.textContent=saved.item.code+' · '+saved.item.name+' se guardó en el catálogo.';
   refreshProducts();
  });
 });
-async function addByCode(){
- if(lookingUp||busy||lines.children.length>=25)return;
- const quoteId=id;
- lookingUp=true;
- update();
- codeStatus.textContent='Buscando en el catálogo…';
- try{
-  const item=await lookup(codeInput.value);
-  if(id!==quoteId)return;
-  if(busy){codeStatus.textContent='Volvé a agregar el producto cuando termine el guardado.';return;}
-  if(addQuoteItem({...empty,...item},'quantity')){
-   codeInput.value='';
-   codeStatus.textContent=item.code+' · '+item.name+' se agregó a la cotización.';
-  }else codeStatus.textContent='La cotización ya tiene 25 líneas.';
- }catch(e){if(id===quoteId)codeStatus.textContent=e.message;}
- finally{lookingUp=false;update();}
+const codeOptions=$('cq-code-options');
+let suggestedItems=new Map(),suggestionTimer,suggestionRequest=0;
+const pendingCodes=new WeakMap();
+function showCodeSuggestions(input){
+ clearTimeout(suggestionTimer);
+ const request=++suggestionRequest;
+ const search=input.value.trim();
+ suggestionTimer=setTimeout(async()=>{
+  try{
+   const result=await api('catalog?'+new URLSearchParams({q:search}));
+   if(request!==suggestionRequest||document.activeElement!==input)return;
+   suggestedItems=new Map(result.items.map(item=>[item.code,item]));
+   codeOptions.innerHTML=result.items.map(item=>`<option value="${esc(item.code)}" label="${esc(item.name)}"></option>`).join('');
+  }catch{
+   if(request===suggestionRequest)codeOptions.replaceChildren();
+  }
+ },search?180:0);
 }
-$('cq-code-add').addEventListener('click',addByCode);
-codeInput.addEventListener('keydown',e=>{
- if(e.key==='Enter'){e.preventDefault();addByCode();}
+function fillFromCatalog(row,item){
+ row.dataset.catalogCode=item.code;
+ for(const field of itemFields){
+  row.querySelector('[data-field="'+field+'"]').value=item[field];
+ }
+ dirty=true;update();
+ codeStatus.textContent=item.code+' agregado a la fila.';
+}
+async function applyCode(input){
+ const row=input.closest('tr'),entered=input.value.trim(),code=entered.toUpperCase();
+ if(!entered){row.dataset.catalogCode='';codeStatus.textContent='';return;}
+ if(busy||row.dataset.catalogCode===code||pendingCodes.get(input)===code)return;
+ const cached=suggestedItems.get(code);
+ if(cached){fillFromCatalog(row,cached);return;}
+ pendingCodes.set(input,code);
+ try{
+  const item=await lookup(entered);
+  if(!busy&&row.isConnected&&input.value.trim()===entered)fillFromCatalog(row,item);
+ }catch(e){
+  if(row.isConnected&&input.value.trim()===entered)codeStatus.textContent=e.message;
+ }finally{
+  if(pendingCodes.get(input)===code)pendingCodes.delete(input);
+ }
+}
+lines.addEventListener('focusin',e=>{
+ if(e.target.dataset.field==='code'){
+  codeOptions.replaceChildren();
+  showCodeSuggestions(e.target);
+ }
 });
-lines.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;b.closest('.cq-line').remove();dirty=true;update();});
+lines.addEventListener('input',e=>{
+ if(e.target.dataset.field!=='code')return;
+ const code=e.target.value.trim().toUpperCase();
+ if(suggestedItems.has(code))applyCode(e.target);
+ else showCodeSuggestions(e.target);
+});
+lines.addEventListener('change',e=>{if(e.target.dataset.field==='code')applyCode(e.target);});
+lines.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.dataset.field==='code'&&e.target.value.trim()){
+  e.preventDefault();
+  applyCode(e.target);
+ }
+});
+lines.addEventListener('click',e=>{const b=e.target.closest('[data-remove]');if(!b)return;b.closest('tr').remove();if(!lines.children.length)add();dirty=true;update();});
 form.addEventListener('input',e=>{
  if(!e.target.name&&!e.target.hasAttribute('data-field'))return;
  dirty=true;update();
