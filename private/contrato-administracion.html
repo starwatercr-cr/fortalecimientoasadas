@@ -10,7 +10,7 @@
 <script defer src="/portal.js"></script>
 <script defer src="/assets/jspdf.umd.min.js"></script>
 <script defer src="/assets/diagnostic-fonts.js"></script>
-<script type="module" src="/contrato-administracion.js?v=2"></script>
+<script type="module" src="/contrato-administracion.js?v=archive1"></script>
 <style>
 .contract-heading{margin:1rem 0 1.5rem}
 .contract-heading h1{margin:.4rem 0;color:#103846;line-height:1.1}
@@ -21,6 +21,15 @@
 .contract-actions{display:flex;flex-wrap:wrap;gap:.75rem}
 .contract-block legend{max-width:100%}
 #contract-status:empty{display:none}
+.contract-archive{margin-top:1.25rem}
+.contract-archive summary{cursor:pointer;font-weight:700}
+.contract-archive .contract-actions{align-items:end;margin:1rem 0}
+.contract-archive .contract-actions label{flex:1;min-width:13rem}
+.contract-record{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;padding:.9rem 0;border-top:1px solid #d4e5e6}
+.contract-record strong,.contract-record small{display:block;overflow-wrap:anywhere}
+.contract-record small{color:#486676}
+#contract-archive-more{margin-top:.75rem}
+.contract-record .contract-actions{margin:0}
 </style>
 </head>
 <body class="intake-page">
@@ -93,10 +102,23 @@
 </fieldset>
 <div class="contract-actions">
 <button class="button primary" type="submit">Descargar contrato PDF</button>
+<button class="button outline" type="submit" id="contract-save">Guardar contrato</button>
 <button class="button outline" type="button" id="contract-draft">Descargar borrador</button>
 </div>
 <p id="contract-status" role="status" aria-live="polite"></p>
 </form>
+<details class="intake-card contract-archive" id="contract-archive">
+  <summary>Contratos guardados</summary>
+  <form class="contract-actions" id="contract-search">
+    <label>Buscar por ASADA o número
+      <input type="search" id="contract-query" maxlength="100">
+    </label>
+    <button class="button outline" type="submit">Buscar</button>
+  </form>
+  <p id="contract-archive-status" role="status"></p>
+  <div id="contract-list"></div>
+  <button class="button outline" type="button" id="contract-archive-more" hidden>Ver más contratos</button>
+</details>
 </main>
 </body>
 </html>

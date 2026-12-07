@@ -5,6 +5,7 @@ import {minutesAPI} from '../lib/minutes.mjs';
 import {diagnosticsAPI} from '../lib/diagnostics.mjs';
 import {technicalStudies} from '../lib/technical-studies.mjs';
 import {advisoryProposals} from '../lib/advisory-proposals.mjs';
+import {administrationContracts} from '../lib/administration-contracts.mjs';
 import {billingAPI,canManageBilling} from '../lib/billing.mjs';
 import {clientRequests} from '../lib/client-requests.mjs';
 import {accountingAPI} from '../lib/cras.mjs';
@@ -125,6 +126,7 @@ async function dispatch(request,authorized=authorizeToken){
    if(api.startsWith('diagnostic-'))return await diagnosticsAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-diagnostics-private')});
    if(api.startsWith('offices-'))return await officesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-offices-private')});
    if(api.startsWith('minutes-'))return await minutesAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,storage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-minutes-private')});
+   if(api.startsWith('administration-contract-'))return await administrationContracts(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError});
    if(api.startsWith('advisory-proposal-'))return await advisoryProposals(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError});
    if(api.startsWith('study-'))return await technicalStudies(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,profileStorage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-profile-private')});
    if(api.startsWith('client-request-'))return await clientRequests(api,request,{sb,owner:()=>owner(request,authorized),body,uuid,json,PublicError});

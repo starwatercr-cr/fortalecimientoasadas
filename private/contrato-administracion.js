@@ -210,35 +210,111 @@ export function buildAdministrationContract(input,{jsPDF,fonts,logo},draft=false
 
 const form=typeof document==='undefined'?null:document.querySelector('#administration-contract');
 if(form){
-  const message=document.querySelector('#contract-status'),draftButton=document.querySelector('#contract-draft');
-  const finalButton=form.querySelector('[type="submit"]');
-  function download(draft){
-    const input=Object.fromEntries(new FormData(form));
-    if(!draft){
-      const error=checkAdministrationContract(input);
-      if(error){
-        message.textContent=error.message;
-        form.elements[error.key].focus();
-        return;
-      }
-    }
-    if(!window.jspdf?.jsPDF||!window.AsadaDiagnosticFonts){message.textContent='No se pudo cargar el generador del PDF. Actualizá la página e intentá de nuevo.';return;}
-    finalButton.disabled=draftButton.disabled=true;
-    message.textContent='Preparando el PDF…';
-    const loadLogo=new Promise(resolve=>{
-      const logo=new Image();
-      logo.onload=()=>resolve(logo);
-      logo.onerror=()=>resolve(null);
-      logo.src='/assets/logo.png';
-    });
-    loadLogo.then(logo=>{
-      const doc=buildAdministrationContract(input,{jsPDF:window.jspdf.jsPDF,fonts:window.AsadaDiagnosticFonts,logo},draft);
-      const token=value=>clean(value).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70);
-      doc.save((draft?'Borrador_':'')+'Contrato_'+(token(input.reference)||'administracion')+'_'+(token(input.asada)||'ASADA')+'.pdf');
-      message.textContent='PDF descargado.';
-    }).catch(()=>{message.textContent='No se pudo preparar el PDF. Revisá los campos e intentá de nuevo.';})
-      .finally(()=>{finalButton.disabled=draftButton.disabled=false;});
+ const $=id=>document.getElementById(id);
+ const message=$('contract-status'),draftButton=$('contract-draft'),saveButton=$('contract-save');
+ const buttons=[...form.querySelectorAll('.contract-actions button')];
+ const archive=$('contract-archive'),query=$('contract-query'),list=$('contract-list');
+ const archiveStatus=$('contract-archive-status'),moreButton=$('contract-archive-more');
+ const formatDate=new Intl.DateTimeFormat('es-CR',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Costa_Rica'});
+ const token=value=>clean(value).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70);
+ let snapshot,working=false,loaded=false,requestNumber=0,offset=0,activeQuery='';
+
+ async function api(route,input){
+  const options={credentials:'same-origin',cache:'no-store'};
+  if(input)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+  const response=await fetch('/api/administration-contract-'+route,options);
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'No se pudo completar la operación.');
+  return result;
+ }
+ function record(row){
+  const wrapper=document.createElement('article');
+  wrapper.className='contract-record';
+  const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
+  name.textContent=row.asada;
+  meta.textContent=row.reference+' · '+formatDate.format(new Date(row.created_at));
+  info.append(name,meta);
+  const actions=document.createElement('div');
+  actions.className='contract-actions';
+  const url='/api/administration-contract-file?id='+encodeURIComponent(row.id);
+  for(const [label,open] of [['Descargar PDF',false],['Abrir para imprimir',true]]){
+   const link=document.createElement('a');
+   link.className='button outline';
+   link.href=url+(open?'&view=1':'');
+   link.textContent=label;
+   if(open){link.target='_blank';link.rel='noopener';}
+   actions.append(link);
   }
-  form.addEventListener('submit',event=>{event.preventDefault();download(false);});
-  draftButton.addEventListener('click',()=>download(true));
+  wrapper.append(info,actions);
+  return wrapper;
+ }
+ async function refresh(search=activeQuery,more=false){
+  const request=++requestNumber;
+  activeQuery=search;
+  if(!more){offset=0;loaded=false;list.replaceChildren();moreButton.hidden=true;}
+  moreButton.disabled=true;
+  archiveStatus.textContent='Cargando contratos…';
+  try{
+   const data=await api('list?'+new URLSearchParams({q:search,offset:String(offset)}));
+   if(request!==requestNumber)return;
+   list.append(...data.rows.map(record));
+   offset+=data.rows.length;
+   loaded=true;
+   moreButton.hidden=!data.hasMore;
+   archiveStatus.textContent=offset?'':search?'No hay contratos con esa búsqueda.':'Todavía no hay contratos guardados.';
+  }catch(error){if(request===requestNumber)archiveStatus.textContent=error.message;}
+  finally{if(request===requestNumber)moreButton.disabled=false;}
+ }
+ archive.addEventListener('toggle',()=>{if(archive.open&&!loaded&&!moreButton.disabled)refresh();});
+ $('contract-search').addEventListener('submit',event=>{event.preventDefault();refresh(query.value.trim());});
+ moreButton.addEventListener('click',()=>refresh(activeQuery,true));
+ function logoImage(){
+  return new Promise(resolve=>{
+   const logo=new Image();
+   logo.onload=()=>resolve(logo);
+   logo.onerror=()=>resolve(null);
+   logo.src='/assets/logo.png';
+  });
+ }
+ function pdfData(doc){
+  return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+   reader.onerror=()=>reject(Error('No se pudo leer el PDF generado.'));
+   reader.readAsDataURL(doc.output('blob'));
+  });
+ }
+ async function generate(action){
+  if(working)return;
+  const input=Object.fromEntries(new FormData(form)),draft=action==='draft',save=action==='save';
+  if(!draft){
+   const error=checkAdministrationContract(input);
+   if(error){message.textContent=error.message;form.elements[error.key].focus();return;}
+  }
+  if(!window.jspdf?.jsPDF||!window.AsadaDiagnosticFonts){message.textContent='No se pudo cargar el generador del PDF. Actualizá la página e intentá de nuevo.';return;}
+  working=true;
+  buttons.forEach(button=>button.disabled=true);
+  message.textContent=save?'Guardando contrato…':'Preparando el PDF…';
+  try{
+   const signature=JSON.stringify(input);
+   if(save){
+    if(snapshot?.signature!==signature){
+     const doc=buildAdministrationContract(input,{jsPDF:window.jspdf.jsPDF,fonts:window.AsadaDiagnosticFonts,logo:await logoImage()});
+     snapshot={signature,id:crypto.randomUUID(),pdf:await pdfData(doc)};
+    }
+    await api('save',{id:snapshot.id,asada:input.asada,reference:input.reference,pdf:snapshot.pdf});
+    message.textContent='Contrato guardado.';
+    query.value='';
+    archive.open=true;
+    await refresh('');
+   }else{
+    const doc=buildAdministrationContract(input,{jsPDF:window.jspdf.jsPDF,fonts:window.AsadaDiagnosticFonts,logo:await logoImage()},draft);
+    doc.save((draft?'Borrador_':'')+'Contrato_'+(token(input.reference)||'administracion')+'_'+(token(input.asada)||'ASADA')+'.pdf');
+    message.textContent='PDF descargado.';
+   }
+  }catch(error){message.textContent=save?error.message:'No se pudo preparar el PDF. Revisá los campos e intentá de nuevo.';}
+  finally{buttons.forEach(button=>button.disabled=false);working=false;}
+ }
+ form.addEventListener('submit',event=>{event.preventDefault();generate(event.submitter===saveButton?'save':'download');});
+ draftButton.addEventListener('click',()=>generate('draft'));
 }
