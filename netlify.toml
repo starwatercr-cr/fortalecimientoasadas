@@ -690,6 +690,18 @@
 
 # Public aliases for the canonical URLs in the sitemap.
 [[redirects]]
+  from = "/tienda/filtro-doble-clearwater"
+  to = "/tienda/filtro-doble-clearwater.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/tienda/tanques-ecotank-bicapa"
+  to = "/tienda/tanques-ecotank-bicapa.html"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/index.html"
   to = "/"
   status = 301
