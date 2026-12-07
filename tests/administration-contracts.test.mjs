@@ -80,12 +80,14 @@ test('la revisión conserva el original y permite volver a editar sus campos ún
   return [...rows.values()].filter(row=>!requested||row.id===requested).map(select);
  };
  await call('save',admin,sb,input);
- const formData={asada:input.asada,reference:input.reference,fee:'250000'};
- const revision={...input,id:revisionId,previousId:id,formData};
+ const formData={asada:input.asada,reference:input.reference,fee:'250000',authority:'Personería vigente'};
+ const revision={...input,id:revisionId,previousId:id,formData:{
+  ...formData,authority:' Personería\tvigente ',browserExtra:'Excluir del contrato',
+ }};
  assert.equal((await call('save',admin,sb,revision)).status,201);
  assert.equal((await call('save',admin,sb,revision)).status,200);
  await assert.rejects(call('save',admin,sb,{...revision,formData:{...formData,fee:'260000'}}),{status:409});
- await assert.rejects(call('save',admin,sb,{...revision,formData:{...formData,unexpected:'valor'}}),{status:400});
+ await assert.rejects(call('save',admin,sb,{...revision,formData:{...formData,authority:'a'.repeat(241)}}),{status:400});
  const result=await (await call('edit?id='+revisionId,admin,sb)).json();
  assert.deepEqual(result.formData,formData);
  assert.equal(result.row.previous_id,id);
