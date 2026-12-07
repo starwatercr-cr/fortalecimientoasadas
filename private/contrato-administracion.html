@@ -10,7 +10,7 @@
 <script defer src="/portal.js"></script>
 <script defer src="/assets/jspdf.umd.min.js"></script>
 <script defer src="/assets/diagnostic-fonts.js"></script>
-<script type="module" src="/contrato-administracion.js?v=archive1"></script>
+<script type="module" src="/contrato-administracion.js?v=archive2"></script>
 <style>
 .contract-heading{margin:1rem 0 1.5rem}
 .contract-heading h1{margin:.4rem 0;color:#103846;line-height:1.1}
@@ -45,6 +45,13 @@
 <p>Si el servicio cubrirá el puesto ordinario de administrador o se ejecutará bajo subordinación, revisá el encuadre con la ASADA antes de usar este modelo.</p>
 </aside>
 <form class="intake-card" id="administration-contract">
+<div id="contract-edit-panel" class="contract-note" hidden>
+  <p id="contract-edit-note" aria-live="polite"></p>
+  <div class="contract-actions">
+    <a class="button outline" id="contract-original" target="_blank" rel="noopener">Ver PDF de referencia</a>
+    <button class="button outline" id="contract-edit-cancel" type="button">Salir de edición</button>
+  </div>
+</div>
 <fieldset class="contract-block">
 <legend>Partes y acuerdo de Junta Directiva</legend>
 <div class="intake-grid">
@@ -68,7 +75,7 @@
 <label>Inicio<input name="start" type="date" required></label>
 <label>Fin<input name="end" type="date" required></label>
 <label>Día de pago mensual<input name="payDay" type="number" min="1" max="31" value="15" required></label>
-<label>Tratamiento del IVA<select name="tax"><option value="applicable">Más el IVA que corresponda</option><option value="included">IVA incluido, cuando corresponda</option><option value="exempt" selected>Exoneración sujeta al respaldo aplicable</option></select></label>
+<label>Tratamiento del IVA<select name="tax" required><option value="" disabled>Seleccione el tratamiento del IVA</option><option value="applicable">Más el IVA que corresponda</option><option value="included">IVA incluido, cuando corresponda</option><option value="exempt" selected>Exoneración sujeta al respaldo aplicable</option></select></label>
 <label>Lugar de firma<input name="place" maxlength="120" required></label>
 <label>Fecha de firma<input name="signDate" type="date" required></label>
 </div>

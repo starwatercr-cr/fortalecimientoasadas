@@ -32,6 +32,38 @@ export function checkAdministrationContract(input){
   return null;
 }
 
+export function recoverAdministrationContract(text){
+ const data={};
+ const put=(keys,match,transform=value=>value)=>{
+  if(match)keys.forEach((key,i)=>{data[key]=transform(clean(match[i+1]));});
+ };
+ const iso=value=>value.split('/').reverse().join('-');
+ const amount=value=>value.replace(/[^\d,]/g,'').replace(',','.');
+ const content=text.replace(/\s+/g,' ').normalize('NFC')
+  .replace(/Star Water · .*? Página \d+ de \d+ (?:STAR WATER )?CONTRATO DE SERVICIOS /g,' ');
+ put(['taxId','representative','representativeId','authority','minutes','agreement'],
+  content.match(/La ASADA\. .*?, cédula jurídica (.*?), representada por (.*?), cédula (.*?), según (.*?)\. Acta n\.º (.*?), acuerdo n\.º (.*?), del \d{2}\/\d{2}\/\d{4}/));
+ put(['start','end'],content.match(/La vigencia se extiende del (\d{2}\/\d{2}\/\d{4}) al (\d{2}\/\d{2}\/\d{4})/),iso);
+ put(['agreementDate'],content.match(/acuerdo n\.º .*?, del (\d{2}\/\d{2}\/\d{4})/),iso);
+ put(['fee'],content.match(/Los honorarios son de ₡([\d ,.]+) por mes/),amount);
+ put(['payDay'],content.match(/pagaderos el día (\d{1,2}) de cada mes/));
+ const tax=[['exempt','La exoneración se aplicará'],['included','Los honorarios indicados incluyen el IVA'],['applicable','A los honorarios se adicionará el IVA']];
+ const treatment=tax.find(([,phrase])=>content.includes(phrase));
+ if(treatment)data.tax=treatment[0];
+ put(['visitDay','visitHours','lunch'],content.match(/jornada presencial semanal los (.*?) de (.*?), con (.*?) de almuerzo/));
+ put(['monthlyHours'],content.match(/se computan las (\d+) horas mensuales/));
+ put(['liaison','backup','incidents'],content.match(/Enlace titular (.*?)\. Suplente (.*?)\. Canal de incidencias (.*?)\. (?:Correo ASADA|Star Water ·)/));
+ put(['asadaEmail','providerEmail'],content.match(/Correo ASADA (\S+?)\. Correo Star Water (\S+?)\.(?: |$)/));
+ put(['reviewReference'],content.match(/Referencia de revisión de la modalidad\. (.*?) Compras ordinarias/));
+ put(['ordinaryEvent','ordinaryMonth'],content.match(/Compras ordinarias Tope por operación o evento ₡([\d ,.]+)\. Tope mensual acumulado ₡([\d ,.]+)\./),amount);
+ put(['urgentEvent','urgentMonth'],content.match(/Compras urgentes Tope por operación o evento ₡([\d ,.]+)\. Tope mensual acumulado ₡([\d ,.]+)\./),amount);
+ put(['authorizedSigner'],content.match(/los contratos corresponderá a (.*?), según las facultades documentadas/));
+ if(data.authorizedSigner===data.representative+' ('+data.authority+')')delete data.authorizedSigner;
+ put(['place'],content.match(/Lugar y fecha de firma\. (.*?), \d{2}\/\d{2}\/\d{4}/));
+ put(['signDate'],content.match(/Lugar y fecha de firma\. .*?, (\d{2}\/\d{2}\/\d{4})/),iso);
+ return data;
+}
+
 export function buildAdministrationContract(input,{jsPDF,fonts,logo},draft=false){
   const doc=new jsPDF({unit:'mm',format:'letter',compress:true,putOnlyUsedFonts:true});
   for(const [style,key] of [['normal','regular'],['bold','bold']]){
@@ -215,9 +247,13 @@ if(form){
  const buttons=[...form.querySelectorAll('.contract-actions button')];
  const archive=$('contract-archive'),query=$('contract-query'),list=$('contract-list');
  const archiveStatus=$('contract-archive-status'),moreButton=$('contract-archive-more');
+ const editPanel=$('contract-edit-panel'),editNote=$('contract-edit-note'),originalLink=$('contract-original');
  const formatDate=new Intl.DateTimeFormat('es-CR',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Costa_Rica'});
  const token=value=>clean(value).normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9-]+/gi,'-').replace(/^-|-$/g,'').slice(0,70);
  let snapshot,working=false,loaded=false,requestNumber=0,offset=0,activeQuery='';
+ let editing=null,opening=false;
+ const formData=()=>Object.fromEntries(new FormData(form));
+ let baseline=JSON.stringify(formData());
 
  async function api(route,input){
   const options={credentials:'same-origin',cache:'no-store'};
@@ -227,16 +263,97 @@ if(form){
   if(!response.ok)throw Error(result.error||'No se pudo completar la operación.');
   return result;
  }
+ const fileUrl=id=>'/api/administration-contract-file?id='+encodeURIComponent(id);
+ async function readOriginal(id){
+  const pdfjs=await import('/vendor/abonados/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc='/vendor/abonados/pdf.worker.min.mjs';
+  const task=pdfjs.getDocument({url:fileUrl(id),isEvalSupported:false});
+  try{
+   const pdf=await task.promise,pages=[];
+   for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const {items}=await page.getTextContent();
+    pages.push(items.map(item=>item.str).join(' '));
+   }
+   return recoverAdministrationContract(pages.join(' '));
+  }finally{await task.destroy();}
+ }
+ function showEditor(row,fields,note){
+  form.reset();
+  for(const element of form.elements){
+   if(!element.name)continue;
+   const value=fields[element.name];
+   if(element.type==='checkbox')element.checked=false;
+   else element.value=value??'';
+  }
+  editing=row;
+  snapshot=undefined;
+  saveButton.textContent='Guardar versión corregida';
+  originalLink.href=fileUrl(row.id)+'&view=1';
+  editNote.textContent='Editando '+row.reference+' · '+row.asada+'. '+note;
+  editPanel.hidden=false;
+  baseline=JSON.stringify(formData());
+  message.textContent='';
+  form.elements.asada.focus();
+  editPanel.scrollIntoView({block:'start'});
+ }
+ async function openEditor(id){
+  if(working||opening)return;
+  const before=JSON.stringify(formData());
+  if(before!==baseline&&!window.confirm('¿Querés abrir el contrato y descartar los cambios del formulario actual?'))return;
+  opening=true;
+  archiveStatus.textContent='Abriendo contrato…';
+  try{
+   const {row,formData:saved}=await api('edit?'+new URLSearchParams({id}));
+   let fields=saved,note='Verificá la información antes de guardar.';
+   if(!saved){
+    try{
+     fields=await readOriginal(row.id);
+     note=Object.keys(fields).length
+      ?'Se recuperaron datos del PDF. Comparalos con el original y completá los campos que falten.'
+      :'Completá los datos tomando el PDF original como referencia.';
+    }catch{
+     fields={};
+     note='Completá los datos tomando el PDF original como referencia.';
+    }
+   }
+   if(working||JSON.stringify(formData())!==before){
+    archiveStatus.textContent='El formulario cambió mientras se abría el contrato. Volvé a seleccionar Editar.';
+    return;
+   }
+   showEditor(row,{...fields,asada:row.asada,reference:row.reference},note);
+   archiveStatus.textContent='';
+  }catch(error){archiveStatus.textContent=error.message;}
+  finally{opening=false;}
+ }
+ $('contract-edit-cancel').addEventListener('click',()=>{
+  if(working||opening)return;
+  if(JSON.stringify(formData())!==baseline&&!window.confirm('¿Querés salir y descartar los cambios de esta edición?'))return;
+  form.reset();
+  editing=null;
+  snapshot=undefined;
+  editPanel.hidden=true;
+  saveButton.textContent='Guardar contrato';
+  baseline=JSON.stringify(formData());
+  message.textContent='';
+  form.elements.asada.focus();
+ });
  function record(row){
   const wrapper=document.createElement('article');
   wrapper.className='contract-record';
   const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
   name.textContent=row.asada;
-  meta.textContent=row.reference+' · '+formatDate.format(new Date(row.created_at));
+  meta.textContent=row.reference+' · '+formatDate.format(new Date(row.created_at))+(row.previous_id?' · Versión corregida':'');
   info.append(name,meta);
   const actions=document.createElement('div');
   actions.className='contract-actions';
-  const url='/api/administration-contract-file?id='+encodeURIComponent(row.id);
+  const editButton=document.createElement('button');
+  editButton.type='button';
+  editButton.className='button outline';
+  editButton.textContent='Editar';
+  editButton.addEventListener('click',()=>openEditor(row.id));
+  actions.append(editButton);
+  const url=fileUrl(row.id);
   for(const [label,open] of [['Descargar PDF',false],['Abrir para imprimir',true]]){
    const link=document.createElement('a');
    link.className='button outline';
@@ -285,8 +402,8 @@ if(form){
   });
  }
  async function generate(action){
-  if(working)return;
-  const input=Object.fromEntries(new FormData(form)),draft=action==='draft',save=action==='save';
+  if(working||opening)return;
+  const input=formData(),draft=action==='draft',save=action==='save';
   if(!draft){
    const error=checkAdministrationContract(input);
    if(error){message.textContent=error.message;form.elements[error.key].focus();return;}
@@ -302,8 +419,10 @@ if(form){
      const doc=buildAdministrationContract(input,{jsPDF:window.jspdf.jsPDF,fonts:window.AsadaDiagnosticFonts,logo:await logoImage()});
      snapshot={signature,id:crypto.randomUUID(),pdf:await pdfData(doc)};
     }
-    await api('save',{id:snapshot.id,asada:input.asada,reference:input.reference,pdf:snapshot.pdf});
-    message.textContent='Contrato guardado.';
+    const previousId=editing?.id??null;
+    await api('save',{id:snapshot.id,asada:input.asada,reference:input.reference,pdf:snapshot.pdf,formData:input,previousId});
+    message.textContent=previousId?'Versión corregida guardada.':'Contrato guardado.';
+    baseline=signature;
     query.value='';
     archive.open=true;
     await refresh('');
