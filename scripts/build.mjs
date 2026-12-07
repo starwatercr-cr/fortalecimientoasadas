@@ -32,7 +32,7 @@ await updateProgramMenu('build');
 // Measure public commercial pages only; never embed the tag in private tools,
 // login, or the personal-data intake form. The consent UI loads Google only after acceptance.
 const commercialPages=new Set(['/', '/programa', '/deteccion-de-fugas', '/plataforma',
-  '/servicios-generales', '/tienda', '/tienda/filtros-de-agua',
+  '/servicios-generales', '/tienda', '/tienda/filtros-de-agua', '/tienda/cloradores-de-agua',
   '/como-detectar-fuga-de-agua', '/como-elegir-equipos-de-agua', '/gestion-de-asadas', '/estudios-tecnicos-asadas', '/capacitacion-asadas', '/como-preparar-un-estudio-tecnico-asada', '/capacitacion-junta-directiva-asada']);
 const publicSitemap=await readFile('build/sitemap.xml','utf8');
 for (const match of publicSitemap.matchAll(/<loc>(https:\/\/solucionesstarwater\.com[^<]*)<\/loc>/g)) {

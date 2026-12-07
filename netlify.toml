@@ -708,6 +708,12 @@
   force = true
 
 [[redirects]]
+  from = "/tienda/cloradores-de-agua.html"
+  to = "/tienda/cloradores-de-agua"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/tienda/filtros-de-agua.html"
   to = "/tienda/filtros-de-agua"
   status = 301
