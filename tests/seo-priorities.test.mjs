@@ -22,7 +22,7 @@ test('three focused public search landings have unique titles, single H1, canoni
 });
 test('regional leak service highlights all five priority areas and preserves the calendar, private portal is not indexed',()=>{
  const html=read('/deteccion-de-fugas'),schema=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
- for(const region of ['Limón','Guápiles','Sarapiquí','San Carlos','Guatuso']){assert(html.includes(region));assert(schema.areaServed.some(a=>a.name.includes(region)));}
+ for(const region of ['Limón','Guápiles','Sarapiquí','San Carlos','Guatuso','Ciudad Quesada','Aguas Zarcas']){assert(html.includes(region));assert(schema.areaServed.some(a=>a.name.includes(region)));}
  assert(html.includes('id="reservar"'));assert(html.includes('calendar.google.com/calendar/appointments'));
  const map=readFileSync('public/sitemap.xml','utf8');assert(!map.includes('/estudio-tecnico.html'));assert(!map.includes('/propuestas-asesoria.html'));assert(!map.includes('/solicitar-estudio-tecnico'));
 });
@@ -31,4 +31,17 @@ test('build exposes new landing pages and consent-based analytics without exposi
  assert(!existsSync('build/estudio-tecnico.html'));assert(!existsSync('build/propuestas-asesoria.html'));
  const analytics=readFileSync('public/analytics-public.js','utf8');
  assert(analytics.includes("'/estudios-tecnicos-asadas','/capacitacion-asadas'"));
+});
+test('las direcciones públicas alternativas redirigen a las URL canónicas del sitemap',()=>{
+ const redirects=readFileSync('netlify.toml','utf8');
+ const sitemap=readFileSync('public/sitemap.xml','utf8');
+ for(const canonical of ['/', '/deteccion-de-fugas','/tienda','/tienda/filtros-de-agua','/estudios-tecnicos-asadas','/gestion-de-asadas','/consulta-agua','/servicios-generales']){
+  const source=canonical==='/'?'/index':canonical;
+  const rules=redirects.split('[[redirects]]').filter(block=>block.includes('from = "'+source+'.html"'));
+  assert.equal(rules.length,1,source);
+  assert(rules[0].includes('to = "'+canonical+'"'));
+  assert(rules[0].includes('status = 301')&&rules[0].includes('force = true'));
+  assert(read(source).includes('rel="canonical" href="'+base+canonical+'"'));
+  assert(sitemap.includes('<loc>'+base+canonical+'</loc>'));
+ }
 });

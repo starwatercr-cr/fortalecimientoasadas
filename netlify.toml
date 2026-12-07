@@ -688,6 +688,55 @@
   status = 200
   force = true
 
+# Public aliases for the canonical URLs in the sitemap.
+[[redirects]]
+  from = "/index.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/deteccion-de-fugas.html"
+  to = "/deteccion-de-fugas"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/tienda.html"
+  to = "/tienda"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/tienda/filtros-de-agua.html"
+  to = "/tienda/filtros-de-agua"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/estudios-tecnicos-asadas.html"
+  to = "/estudios-tecnicos-asadas"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/gestion-de-asadas.html"
+  to = "/gestion-de-asadas"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/consulta-agua.html"
+  to = "/consulta-agua"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/servicios-generales.html"
+  to = "/servicios-generales"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/public/tienda.html"
   to = "/tienda"
