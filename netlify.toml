@@ -235,6 +235,26 @@
   status = 200
   force = true
 [[redirects]]
+  from = "/seguimiento-asadas.html"
+  to = "/.netlify/functions/gateway?file=seguimiento-asadas.html"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/seguimiento-asadas.js"
+  to = "/.netlify/functions/gateway?file=seguimiento-asadas.js"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/seguimiento-asadas.css"
+  to = "/.netlify/functions/gateway?file=seguimiento-asadas.css"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/asada-management-catalog.js"
+  to = "/.netlify/functions/gateway?file=asada-management-catalog.js"
+  status = 200
+  force = true
+[[redirects]]
   from = "/normativa-data.js"
   to = "/.netlify/functions/gateway?file=normativa-data.js"
   status = 200

@@ -123,6 +123,7 @@ $('sw-search').addEventListener('input',e=>{search=e.target.value;render();});$(
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
   }
   $('sw-asada-heading-title').textContent='Gestión de ASADAS';
+  $('sw-management-entry').hidden=false;
   bookingOpen.hidden=true;
   $('sw-asada-nav-label').textContent='Áreas de trabajo';
  }
