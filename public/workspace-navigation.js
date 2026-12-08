@@ -11,7 +11,7 @@ const toolAreas={
  'planes.html':'junta','presentacion-plataforma.html':'','solicitudes-clientes.html':'',
  'solicitudes-acceso-restringido.html':'','uso-plataforma.html':'','minutas.html':'consulta',
  'oficios.html':'consulta','atencion-abonados.html':'cobros','propuestas-asesoria.html':'','cotizador-comercial.html':'','estudio-tecnico.html':'agua',
- 'administrar-accesos.html':''
+ 'administrar-accesos.html':'','seguimiento-asadas.html':''
 };
 const labels={finanzas:'Finanzas',agua:'Agua y operación',cobros:'Abonados y cobros',junta:'Junta Directiva y planificación',consulta:'Organización y consultas'};
 const route=(location.pathname.split('/').pop()||'').replace(/\/$/,'');
@@ -19,6 +19,7 @@ const page=route.endsWith('.html')?route:route+'.html';
 const params=new URLSearchParams(location.search);
 const panelAreas={orders:'agua',outages:'agua',network:'agua',board:'junta',workplan:'junta',payments:'junta',calendar:'junta',monthly:'junta',projects:'junta',properties:'consulta'};
 function returnTarget(){
+ if(page==='seguimiento-asadas.html')return {href:'/herramientas.html?perfil=asadas',text:'Volver a Gestión de ASADAS',label:'Volver a Gestión de ASADAS'};
  if(page==='proyecto-ejecucion.html'){const q=new URLSearchParams({module:'projects',from:'herramientas',volverArea:'junta'});if(params.has('asada'))q.set('asada',params.get('asada'));return {href:'/panel-gestion.html?'+q.toString(),text:'Volver al portafolio',label:'Volver al portafolio de proyectos'};}
  if(params.get('from')==='centro'){
    const q=new URLSearchParams({vista:'prioridades'});

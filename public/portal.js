@@ -1,7 +1,7 @@
 (() => {
  const $=id=>document.getElementById(id),message=$('portal-message');
  // All authenticated tools use the same header navigation; the module ignores public routes.
- if(!document.getElementById('portal-login-form')&&!document.getElementById('trial-register-form'))import('/workspace-navigation.js?v=5').catch(()=>{});
+ if(!document.getElementById('portal-login-form')&&!document.getElementById('trial-register-form'))import('/workspace-navigation.js?v=6').catch(()=>{});
  function notify(text){if(message)message.textContent=text;}
  async function api(route,body){const res=await fetch('/api/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});let data;try{data=await res.json();}catch{throw new Error('No pudimos conectar con la plataforma. Revise que el acceso privado esté configurado.');}if(!res.ok)throw new Error(data.error||'No fue posible completar la operación.');return data;}
  const fields=form=>Object.fromEntries(new FormData(form));
@@ -14,7 +14,7 @@
  }
  if(trialMode==='vencida'&&$('trial-expired')){$('trial-expired').hidden=false;$('trial-access-link').hidden=true;notify('Su prueba gratuita ha terminado. Puede contratar para continuar.');}
  const login=$('portal-login-form');
- if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>{
+ if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/seguimiento-asadas.html','/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>{
   if(d.termsPending){location.replace('/condiciones-prueba.html');return;}
   const query=new URLSearchParams(location.search);
   let destination=allowed.includes(next)?next:'/herramientas.html';
