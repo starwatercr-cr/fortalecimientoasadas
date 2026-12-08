@@ -110,7 +110,7 @@ test('los tres roles acceden a la bitácora privada y la plantilla Excel requier
 
 test('ASADA Ejemplo se entrega a todas las pruebas activas aceptadas y a Star Water',async()=>{
  const files=['asada-ejemplo.html','asada-ejemplo.js'];
- const modules=['aforos.html','bodega.html','morosidad.html','nuestras-finanzas.html','biblioteca.html'];
+ const modules=['aforos.html','bodega.html','morosidad.html','nuestras-finanzas.html'];
  const page=async(file,query='')=>(await handler(req('file='+file+query))).text();
  assert.equal((await handler(req('file='+files[0],undefined,''))).status,303);
  mock({admin:true});
@@ -118,6 +118,11 @@ test('ASADA Ejemplo se entrega a todas las pruebas activas aceptadas y a Star Wa
  assert.equal((await handler(req('file='+files[1]))).status,200);
  for(const file of files)assert(!fs.existsSync('build/'+file));
  for(const file of modules)assert.match(await page(file),/Explorar un ejemplo/);
+ for(const query of ['', '&ejemplo=1']){
+  const library=await page('biblioteca.html',query);
+  assert.doesNotMatch(library,/ASADA Ejemplo|Documentos ficticios|example-return|Explorar un ejemplo/);
+  assert.match(library,/id="library-search-panel"/);
+ }
  mock();
  for(const file of files)assert.equal((await handler(req('file='+file))).status,403);
  for(const file of modules)assert.doesNotMatch(await page(file,'&ejemplo=1'),/example-return|Explorar un ejemplo/);
