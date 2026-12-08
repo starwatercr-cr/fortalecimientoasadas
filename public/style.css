@@ -142,3 +142,5 @@ main :is(.level-photo,.pipe-photo){margin:12px 0}
   body:has(.portal-session):not(.sw-app) .portal-session .button{min-height:44px}
  }
 }
+/* Dar un poco más de presencia a los enlaces del menú principal en escritorio. */
+@media(min-width:1351px){.site-header .nav nav a:not(.platform-entry){font-size:1rem}}
