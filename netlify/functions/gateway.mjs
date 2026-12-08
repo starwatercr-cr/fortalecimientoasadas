@@ -38,7 +38,7 @@ const clearCookies=()=>[cookie(cookieName,'',0),cookie(refreshName,'',0)];
 function withCookies(response,values){for(const value of values)response.headers.append('Set-Cookie',value);return response;}
 function sessionCookies(session,remember){const access=session?.access_token,refresh=session?.refresh_token;if(typeof access!=='string'||access.length>16384||! /^[A-Za-z0-9._~-]+$/.test(access)||(remember&&(typeof refresh!=='string'||refresh.length>16384||! /^[A-Za-z0-9._~-]+$/.test(refresh))))throw new PublicError(502,'No pudimos preparar la sesión. Intente de nuevo.');return [cookie(cookieName,access,Math.max(1,Math.min(Number(session.expires_in)||3600,3600))),remember?cookie(refreshName,refresh,rememberSeconds):cookie(refreshName,'',0)];}
 const maxBody=12000;
-const exampleModules=new Set(['aforos.html','bodega.html','morosidad.html','nuestras-finanzas.html','biblioteca.html']);
+const exampleModules=new Set(['aforos.html','bodega.html','morosidad.html','nuestras-finanzas.html']);
 const exampleFiles=new Set(['asada-ejemplo.html','asada-ejemplo.js']);
 const canExploreExample=who=>who.admin||(!who.external&&who.asada?.access_kind==='trial');
 const billingFiles=new Set(['facturacion.html','facturacion.js','facturacion-model.js','billing-registry-model.js','billing-registry.js']);
