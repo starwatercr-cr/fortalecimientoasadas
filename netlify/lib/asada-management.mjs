@@ -1,9 +1,10 @@
-const items='/rest/v1/asada_management_items', visits='/rest/v1/asada_management_visits';
+import {CHECKLIST} from '../../private/asada-management-catalog.js';
+const items='/rest/v1/asada_management_items', visits='/rest/v1/asada_management_visits', itemIds=new Set(CHECKLIST.map(item=>item.id));
 const priorities=['Crítica','Alta','Media','Baja'], statuses=['Por revisar','En revisión','Verificado','Requiere acción','No aplica'];
 const date=v=>v===null||v===''?null:typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v?v:undefined;
 const string=(v,max)=>typeof v==='string'&&v.length<=max?v.trim():undefined;
 export function validateManagementItem(input){
- if(!input||!/^DX-(?:0[0-9]{2}|1[01][0-9]|116)$/.test(input.itemId)||Number(input.itemId.slice(3))<1||Number(input.itemId.slice(3))>116)return null;
+ if(!input||!itemIds.has(input.itemId))return null;
  const p=input.payload;
  if(!p||p.priority!==null&&!priorities.includes(p.priority)||!statuses.includes(p.status))return null;
  const out={priority:p.priority,status:p.status,finding:string(p.finding,2000),next_action:string(p.nextAction,2000),assignee:string(p.assignee,160),due_date:date(p.dueDate),evidence:string(p.evidence,1000)};
@@ -25,7 +26,7 @@ export async function asadaManagementAPI(api,request,{sb,authorized,sessionToken
  const scope='asada_id=eq.'+asada;
  if(api==='asada-management-list'&&method==='GET'){
   const [records,logs]=await Promise.all([
-   sb(items+'?'+scope+'&select=*&order=item_id.asc&limit=116'),
+   sb(items+'?'+scope+'&select=*&order=item_id.asc&limit='+CHECKLIST.length),
    sb(visits+'?'+scope+'&select=*&order=date.desc,created_at.desc&limit=100')
   ]);
   return json({asada:found,records,logs});
