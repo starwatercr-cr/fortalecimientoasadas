@@ -25,6 +25,14 @@ test('la página privada redirige sin sesión; scripts y PDF no se entregan',asy
 test('una ASADA suspendida no puede abrir herramientas ni archivos',async()=>{mock({active:false});for(const file of ['herramientas.html','finanzas.js'])assert.equal((await handler(req('file='+file))).status,403);});
 test('una persona ajena no hereda la membresía de otra ASADA',async()=>{mock({foreign:true});assert.equal((await handler(req('api=me'))).status,403);});
 test('un miembro accede solo a su identidad y ASADA',async()=>{mock();const r=await handler(req('api=me'));assert.equal(r.status,200);const d=await r.json();assert.equal(d.asada.name,'ASADA A');assert.equal(d.admin,false);});
+test('cada operación verifica la sesión una vez aunque varias capas pidan permisos',async()=>{
+ mock();const upstream=globalThis.fetch;let checks=0;
+ globalThis.fetch=async(url,options)=>{if(new URL(url).pathname==='/auth/v1/user')checks++;return upstream(url,options);};
+ for(let operation=1;operation<=2;operation++){
+  assert.equal((await handler(req('api=panel-asadas'))).status,200);
+  assert.equal(checks,operation,'la autorización se repite en una operación nueva');
+ }
+});
 test('miembros no pueden listar ni modificar permisos administrativos',async()=>{mock();assert.equal((await handler(req('api=admin-list'))).status,403);assert.equal((await handler(req('api=admin-toggle',{kind:'asada',id:memberID,active:false}))).status,403);});
 test('sesión autorizada sirve las herramientas desde el directorio privado',async()=>{mock();const r=await handler(req('file=herramientas.html'));assert.equal(r.status,200);assert((await r.text()).includes('Mi espacio de trabajo'));});
 test('solo la cuenta de Star Water puede descargar la propuesta de POA',async()=>{
