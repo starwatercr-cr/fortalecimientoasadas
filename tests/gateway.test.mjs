@@ -57,8 +57,12 @@ test('la presentación queda reservada a la cuenta principal de Star Water',asyn
  }
  mock({admin:true});const r=await handler(req('file=presentacion-plataforma.html'));
  assert.equal(r.status,200);const html=await r.text();
- assert.equal((html.match(/class="slide /g)||[]).length,5);
+ assert.equal((html.match(/class="slide /g)||[]).length,12);
+ assert.match(html,/<span id="counter" aria-live="polite">1 \/ 12<\/span>/);
  assert.match(html,/Una plataforma para administrar toda la ASADA/);
+ assert.match(html,/Oficios y correspondencia/);
+ assert.match(html,/Ver cómo se comporta el agua con el tiempo/);
+ for(const route of ['decision-center.html','aforos.html','oficios.html'])assert(html.includes('href="'+route+'"'));
 });
 test('todos los documentos de la biblioteca se entregan con sesión y permanecen privados',async()=>{
  mock({admin:true});
