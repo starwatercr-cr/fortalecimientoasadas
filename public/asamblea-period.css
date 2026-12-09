@@ -10,8 +10,14 @@
 .assembly-cloud-actions .button{min-height:44px;padding:9px 16px;border-radius:9px;font-size:.9rem}
 .assembly-cloud-actions .button.primary{background:#5ed6cb;color:#11363d}
 .assembly-cloud-actions .button.primary:hover{background:#37c9bf}
-.assembly-cloud .assembly-panel-link{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;color:#526b75;font-size:.85rem;margin:0 0 12px}
-.assembly-panel-link a{font-weight:700;text-underline-offset:3px}
+.assembly-general-details summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.assembly-general-details summary::-webkit-details-marker{display:none}
+.assembly-general-details summary strong{display:block;font-size:1.35rem;color:#123842}
+.assembly-general-details summary small{display:block;margin-top:3px;color:#5d747c;font-size:.88rem;font-weight:400}
+.assembly-general-details summary::after{content:'⌄';font-size:1.6rem;line-height:1;color:#08767e;transition:transform .2s}
+.assembly-general-details[open] summary::after{transform:rotate(180deg)}
+.assembly-general-details summary:focus-visible{outline:2px solid #0a8588;outline-offset:5px;border-radius:5px}
+.assembly-general-content{border-top:1px solid #dce9e8;margin-top:20px;padding-top:24px}
 .assembly-cloud #assembly-cloud-status:not(:empty){border-radius:8px;background:#eef7f7;padding:10px 12px;margin:14px 0;color:#24525b;font-size:.88rem}
 .assembly-source-summary{margin:14px 0}
 .assembly-source-summary:not(:empty){border:1px solid #ddeaea;border-radius:12px;background:#fbfdfd;padding:15px 18px}
