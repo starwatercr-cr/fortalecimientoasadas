@@ -55,6 +55,36 @@
   .step b{display:block;font-size:clamp(18px,1.6vw,25px);margin:18px 0 10px}
   .step p{color:#46636c;font-size:clamp(15px,1.1vw,18px);line-height:1.35;margin:0}
   .footnote{font-size:clamp(15px,1.2vw,19px);color:#536f77}
+  .feature{background:#f4fafb}
+  .feature .eyebrow,.light .eyebrow{color:#087d84}
+  .feature h2,.light h2{max-width:1100px}
+  .feature-intro{font-size:clamp(17px,1.45vw,22px);line-height:1.42;color:#43616c;max-width:1050px;margin-bottom:26px}
+  .feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .feature-card{background:#fff;border:1px solid #cfe3e7;border-radius:16px;padding:25px;min-width:0;box-shadow:0 7px 22px #0e51620a}
+  .feature-card b{display:block;font-size:clamp(18px,1.5vw,23px);color:#0d3c4a;margin-bottom:12px}
+  .feature-card p{font-size:clamp(15px,1.18vw,18px);line-height:1.42;color:#46636c;margin:0}
+  .feature-card .tag{display:inline-block;font-size:13px;color:#087d84;font-weight:800;letter-spacing:.08em;margin-bottom:12px}
+  .feature-card.alert{border-top:5px solid #e8b556}.feature-card.action{border-top:5px solid #2bb6af}.feature-card.record{border-top:5px solid #2386a4}
+  .feature-note{font-size:clamp(14px,1.05vw,17px);line-height:1.4;color:#536f77;margin-top:18px}
+  .showcase{display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:stretch}
+  .showcase .feature-grid{grid-template-columns:1fr;gap:12px}
+  .showcase .feature-card{padding:17px 22px}
+  .showcase .feature-card b{margin-bottom:5px}
+  .mock{background:#fff;border:1px solid #cfe3e7;border-radius:18px;padding:24px;box-shadow:0 15px 35px #16445316;min-width:0}
+  .mock-title{font-size:20px;font-weight:800;color:#0d3c4a;margin-bottom:20px}
+  .mock-row{display:flex;gap:18px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #dce9ec;padding:14px 0;font-size:clamp(15px,1.15vw,18px);line-height:1.35}
+  .mock-row:last-child{border:0}.mock-row strong{color:#0d3c4a}.mock-row small{color:#527079;display:block;font-size:14px;margin-top:5px}
+  .badge{white-space:nowrap;border-radius:100px;background:#e0f5f2;color:#006d66;padding:6px 10px;font-size:13px;font-weight:800}
+  .badge.late{background:#fff0d4;color:#815214}
+  .metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+  .metric{border-radius:13px;background:#eaf7f6;padding:15px}.metric strong{display:block;font-size:24px;color:#087d84}.metric span{font-size:14px;color:#42636d}
+  .chart-demo{width:100%;height:170px;display:block}
+  .journey{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+  .journey .feature-card{min-height:185px}
+  .journey .feature-card .tag{font-size:21px}
+  .demo-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .demo-links a{border:1px solid #9fc2ca;color:#0b5863;text-decoration:none;border-radius:10px;padding:11px 15px;font-weight:700;background:#fff}
+  .demo-links a:hover{background:#e2f5f2}
   .close-slide{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:60px}
   .close-slide h2{font-size:clamp(37px,4vw,66px)}
   .close-slide .lead{max-width:740px}
@@ -97,8 +127,13 @@
   .shell:fullscreen .close-card{padding:clamp(20px,2.4vw,36px)}
   .shell:fullscreen .close-card h3{margin-bottom:16px}
   .shell:fullscreen .close-card p{margin-bottom:12px}
+  .shell:fullscreen .feature-card{padding:clamp(15px,1.5vw,23px)}
+  .shell:fullscreen .feature-intro{margin-bottom:18px}
+  .shell:fullscreen .journey{margin-top:18px}
   .shell:fullscreen .controls{flex:0 0 auto;margin-top:10px}
+  @media(max-width:900px){.showcase{grid-template-columns:1fr}.feature-grid{grid-template-columns:1fr 1fr}.journey{grid-template-columns:1fr 1fr}.deck{aspect-ratio:auto;height:min(78vh,760px)}}
   @media(max-width:760px){.shell:fullscreen .hero-clarification{position:static;margin-top:24px}}
+  @media(max-width:600px){.feature-grid,.journey{grid-template-columns:1fr}.feature-card{padding:18px}.metric-row{grid-template-columns:1fr 1fr}.demo-links a{width:100%}}
   @media(max-height:650px){.shell:fullscreen .slide{padding:20px 28px}.shell:fullscreen .slide h1{font-size:clamp(32px,6vh,48px)}.shell:fullscreen .slide h2{font-size:clamp(29px,5.5vh,43px)}.shell:fullscreen .hero-logo{width:170px;margin-bottom:12px}.shell:fullscreen .hero-bottom{bottom:20px;left:28px}.shell:fullscreen .area p,.shell:fullscreen .step p{font-size:15px}.shell:fullscreen .flow-steps{margin:12px 0}}
   @media print{@page{size:landscape;margin:0}body{background:white}.shell{max-width:none;padding:0}.bar,.controls{display:none!important}.deck{aspect-ratio:auto;overflow:visible;border-radius:0;box-shadow:none}.slide,.slide[hidden]{display:block!important;position:relative;width:100vw;height:100vh;break-after:page;overflow:hidden}.slide:last-child{break-after:auto}.hero-bottom{position:absolute}}
 </style>
@@ -107,7 +142,7 @@
 <div class="shell">
   <div class="bar"><div class="brand"><img src="assets/logo.png" alt="Star Water"><span>PLATAFORMA PARA ASADAS</span></div><a href="herramientas.html">Volver a mi espacio de trabajo</a></div>
   <main class="deck" aria-label="Presentación de la plataforma">
-    <section class="slide dark" aria-label="Diapositiva 1 de 5">
+    <section class="slide dark" aria-label="Diapositiva 1 de 12">
       <img class="hero-logo" src="assets/logo.png" alt="Star Water Soluciones Innovadoras">
       <p class="eyebrow">Administración integral para ASADAS</p>
       <h1>Una plataforma para administrar toda la ASADA.</h1>
@@ -115,13 +150,13 @@
       <div class="hero-bottom"><span>Administración</span><span>Operación</span><span>Junta Directiva</span></div>
       <p class="hero-clarification">No es un sistema de facturación</p>
     </section>
-    <section class="slide light" aria-label="Diapositiva 2 de 5" hidden>
+    <section class="slide light" aria-label="Diapositiva 2 de 12" hidden>
       <div class="split">
         <div><p class="eyebrow">El punto de partida</p><h2>La gestión de una ASADA va más allá de la facturación.</h2><p class="story">También hay que cuidar las fuentes, registrar la operación, administrar recursos, atender abonados y dar seguimiento a los acuerdos. <strong>La plataforma ordena estas tareas por áreas</strong> para que cada responsable encuentre lo que necesita.</p></div>
         <div class="statement">La Junta puede consultar resultados y pendientes con el contexto que necesita para conversar y tomar acuerdos.<small>Los datos se construyen con los registros de la ASADA. La plataforma señala lo que falta y conserva los documentos de respaldo en su espacio privado.</small></div>
       </div>
     </section>
-    <section class="slide areas" aria-label="Diapositiva 3 de 5" hidden>
+    <section class="slide areas" aria-label="Diapositiva 3 de 12" hidden>
       <p class="eyebrow">Una entrada, cinco áreas</p>
       <h2>Cada tarea tiene su lugar.</h2>
       <div class="area-grid">
@@ -132,18 +167,86 @@
         <div class="area area-wide"><b>Organización y consultas</b><p>Ficha de la ASADA, equipo de trabajo, reglamentos y documentos de referencia.</p></div>
       </div>
     </section>
-    <section class="slide flow" aria-label="Diapositiva 4 de 5" hidden>
-      <p class="eyebrow">Así se convierte el trabajo en información</p>
-      <h2>Del registro diario a una revisión útil.</h2>
-      <div class="flow-steps">
-        <div class="step"><span>01</span><b>Registrar</b><p>La administración y la operación ingresan los datos de sus tareas.</p></div>
-        <div class="step"><span>02</span><b>Consultar</b><p>Los módulos muestran cifras, documentos y seguimientos por ASADA.</p></div>
-        <div class="step"><span>03</span><b>Revisar</b><p>Se identifican datos pendientes y se contrastan con los respaldos.</p></div>
-        <div class="step"><span>04</span><b>Presentar</b><p>Se preparan informes y documentos para la Junta o el trabajo interno.</p></div>
+    <section class="slide feature" aria-label="Diapositiva 4 de 12" hidden>
+      <p class="eyebrow">Un centro para decidir</p><h2>¿Qué necesita atención hoy?</h2>
+      <p class="feature-intro">El Centro de decisiones reúne lo que ya fue registrado en la ASADA y ordena los pendientes para revisar, actuar y volver a comprobar.</p>
+      <div class="feature-grid">
+        <div class="feature-card alert"><span class="tag">VENCIDO O POR VENCER</span><b>Acuerdos y planes</b><p>Muestra responsables, fechas vencidas y actividades que se aproximan a su plazo.</p></div>
+        <div class="feature-card action"><span class="tag">REQUIERE REVISIÓN</span><b>Agua y operación</b><p>Señala resultados de agua por atender, registros sin revisar y labores abiertas.</p></div>
+        <div class="feature-card record"><span class="tag">DECISIÓN INFORMADA</span><b>Recursos y abonados</b><p>Presenta pagos por aprobar, morosidad con seguimiento vencido y materiales bajo el mínimo.</p></div>
       </div>
-      <p class="footnote">Ejemplo para la demostración: abrir el Centro de decisiones, consultar una herramienta y mostrar el informe que genera.</p>
+      <p class="feature-note">Son avisos dentro de la plataforma, basados en datos guardados. El equipo verifica cada caso y ejecuta la gestión correspondiente.</p>
     </section>
-    <section class="slide dark close-slide" aria-label="Diapositiva 5 de 5" hidden>
+    <section class="slide light" aria-label="Diapositiva 5 de 12" hidden>
+      <p class="eyebrow">Ejemplo de seguimiento</p><h2>Un acuerdo deja de quedar en el aire.</h2>
+      <div class="showcase"><div class="feature-grid">
+        <div class="feature-card action"><b>1. Registrar</b><p>Acuerdo, responsable, fecha y estado de avance.</p></div>
+        <div class="feature-card record"><b>2. Revisar</b><p>El panel muestra lo próximo a vencer o ya vencido.</p></div>
+        <div class="feature-card alert"><b>3. Resolver</b><p>Actualizar el avance y presentar el respaldo a la Junta.</p></div>
+      </div><div class="mock"><div class="mock-title">Así se vería una agenda de trabajo</div>
+        <div class="mock-row"><div><strong>Revisar estudio técnico</strong><small>Responsable y fecha acordada</small></div><span class="badge late">Vencido</span></div>
+        <div class="mock-row"><div><strong>Dar seguimiento a un proyecto</strong><small>Próxima acción y evidencia</small></div><span class="badge">En proceso</span></div>
+        <div class="mock-row"><div><strong>Presentar avance a la Junta</strong><small>Informe y decisión pendiente</small></div><span class="badge">Próximo</span></div>
+        <p class="feature-note">Ejemplo ilustrativo; no corresponde a datos de una ASADA real.</p>
+      </div></div>
+    </section>
+    <section class="slide feature" aria-label="Diapositiva 6 de 12" hidden>
+      <p class="eyebrow">Oficios y correspondencia</p><h2>Una nota enviada también necesita seguimiento.</h2>
+      <p class="feature-intro">Se puede preparar un oficio con consecutivo, destinatario, contenido, firma y anexos; después se registra qué ocurrió con la gestión.</p>
+      <div class="feature-grid">
+        <div class="feature-card record"><span class="tag">PREPARAR</span><b>Documento formal</b><p>Redactar, guardar y descargar PDF o Word. Los anexos quedan asociados al expediente.</p></div>
+        <div class="feature-card action"><span class="tag">DAR SEGUIMIENTO</span><b>Estado y fecha</b><p>Registrar el estado, responsable y una fecha opcional para volver a consultar la respuesta.</p></div>
+        <div class="feature-card alert"><span class="tag">NO PERDER EL PLAZO</span><b>Pendientes y vencidos</b><p>El archivo muestra gestiones pendientes y seguimientos vencidos para que la persona encargada actúe.</p></div>
+      </div>
+      <p class="feature-note">La plataforma ayuda a controlar la gestión; el envío del oficio y la respuesta de la institución se realizan por los canales oficiales.</p>
+    </section>
+    <section class="slide light" aria-label="Diapositiva 7 de 12" hidden>
+      <p class="eyebrow">Fuentes y aforos</p><h2>Ver cómo se comporta el agua con el tiempo.</h2>
+      <div class="showcase"><div><p class="feature-intro">Cada medición conserva fuente, fecha, caudal en L/s, época, método y responsable. Puede consultar una fuente, comparar años y descargar el historial en PDF o Excel.</p>
+        <div class="feature-card action"><b>Una comparación con criterio</b><p>El total combina fuentes independientes medidas en la misma fecha y campaña. Si falta una medición, se identifica la campaña incompleta.</p></div>
+      </div><div class="mock"><div class="mock-title">Lectura de aforos por fuente</div>
+        <svg class="chart-demo" viewBox="0 0 520 170" role="img" aria-label="Gráfico ilustrativo de aforos"><path d="M42 12V140H505" fill="none" stroke="#b9d1d7" stroke-width="2"/><path d="M42 72L138 85L238 109L340 80L445 63" fill="none" stroke="#087d84" stroke-width="4"/><circle cx="42" cy="72" r="5" fill="#087d84"/><circle cx="138" cy="85" r="5" fill="#087d84"/><circle cx="238" cy="109" r="5" fill="#087d84"/><circle cx="340" cy="80" r="5" fill="#087d84"/><circle cx="445" cy="63" r="5" fill="#087d84"/><text x="42" y="162" fill="#527079" font-size="14">Ene</text><text x="226" y="162" fill="#527079" font-size="14">Jun</text><text x="437" y="162" fill="#527079" font-size="14">Dic</text></svg>
+        <p class="feature-note">Gráfico ilustrativo. La plataforma no inventa mediciones para meses sin datos; cada aforo es una medición puntual.</p>
+      </div></div>
+    </section>
+    <section class="slide feature" aria-label="Diapositiva 8 de 12" hidden>
+      <p class="eyebrow">Operación y calidad</p><h2>Del trabajo de campo a una acción verificable.</h2>
+      <p class="feature-intro">La bitácora permite registrar labores, averías, materiales, mediciones de cloro y otros resultados de agua. Los pendientes conservan responsable y fecha de seguimiento.</p>
+      <div class="feature-grid">
+        <div class="feature-card record"><b>Registrar</b><p>Qué se hizo, dónde, cuándo, qué se midió y quién participó.</p></div>
+        <div class="feature-card alert"><b>Detectar</b><p>Los resultados que requieren atención y los registros sin revisión aparecen para consulta.</p></div>
+        <div class="feature-card action"><b>Documentar</b><p>La administración revisa, registra la acción y prepara PDF o Excel del período.</p></div>
+      </div><p class="feature-note">Una alerta orienta la revisión; no reemplaza el criterio técnico ni la comunicación que corresponda con la autoridad.</p>
+    </section>
+    <section class="slide light" aria-label="Diapositiva 9 de 12" hidden>
+      <p class="eyebrow">Recursos bajo control</p><h2>La Junta ve el contexto antes de decidir.</h2>
+      <div class="feature-grid">
+        <div class="feature-card action"><span class="tag">FINANZAS</span><b>Pagos y presupuesto</b><p>Facturas por aprobar, pagos aprobados pendientes y avance de la ejecución presupuestaria.</p></div>
+        <div class="feature-card record"><span class="tag">ABONADOS</span><b>Cobros y morosidad</b><p>Casos abiertos, compromisos de pago y fechas de seguimiento que ya vencieron.</p></div>
+        <div class="feature-card alert"><span class="tag">PROVEEDURÍA</span><b>Existencias</b><p>Entradas, salidas, stock mínimo y materiales que requieren revisión para reponer.</p></div>
+      </div><p class="feature-note">Las cifras dependen de registros actualizados y de sus respaldos. El panel distingue el efectivo de los resultados contables.</p>
+    </section>
+    <section class="slide feature" aria-label="Diapositiva 10 de 12" hidden>
+      <p class="eyebrow">Acompañamiento continuo</p><h2>Una visita semanal. Seguimiento todos los días.</h2>
+      <p class="feature-intro">La reunión presencial ordena las prioridades; el trabajo remoto conserva el movimiento de cada tema y prepara la siguiente decisión.</p>
+      <div class="journey">
+        <div class="feature-card"><span class="tag">01</span><b>Reunir información</b><p>Operación, finanzas, abonados, acuerdos y proyectos.</p></div>
+        <div class="feature-card"><span class="tag">02</span><b>Priorizar</b><p>Definir qué es crítico, quién responde y para cuándo.</p></div>
+        <div class="feature-card"><span class="tag">03</span><b>Dar seguimiento</b><p>Actualizar avances, evidencias y gestiones pendientes.</p></div>
+        <div class="feature-card"><span class="tag">04</span><b>Rendir cuentas</b><p>Revisar el estado de los temas con la Junta Directiva.</p></div>
+      </div>
+    </section>
+    <section class="slide light" aria-label="Diapositiva 11 de 12" hidden>
+      <p class="eyebrow">Demostración en vivo</p><h2>En cinco minutos, veamos un caso completo.</h2>
+      <div class="feature-grid">
+        <div class="feature-card action"><span class="tag">01 · PRIORIDAD</span><b>Centro de decisiones</b><p>Abrir un pendiente, revisar responsable y fecha, y entrar al módulo correspondiente.</p></div>
+        <div class="feature-card record"><span class="tag">02 · EVIDENCIA</span><b>Aforos u operación</b><p>Consultar un historial real, sus filtros y el documento que se puede descargar.</p></div>
+        <div class="feature-card alert"><span class="tag">03 · RESPUESTA</span><b>Oficios o acuerdos</b><p>Mostrar cómo se registra una gestión y cómo se consulta su seguimiento.</p></div>
+      </div>
+      <div class="demo-links"><a href="decision-center.html">Abrir Centro de decisiones</a><a href="aforos.html">Abrir Aforos</a><a href="oficios.html">Abrir Oficios</a></div>
+      <p class="feature-note">Seleccione la ASADA correcta antes de mostrar datos privados. Puede volver a esta presentación desde Herramientas.</p>
+    </section>
+    <section class="slide dark close-slide" aria-label="Diapositiva 12 de 12" hidden>
       <div><p class="eyebrow">El siguiente paso</p><h2>Empezamos con la realidad de su ASADA.</h2><p class="lead">Configuramos el acceso, elegimos las prioridades de trabajo y cargamos la información disponible. A partir de ahí, el equipo puede avanzar por áreas y revisar sus resultados.</p></div>
       <div class="close-card"><h3>Para comenzar</h3><p><strong>1.</strong> Identificar quién administra, quién opera y quién consulta.</p><p><strong>2.</strong> Revisar qué información ya tiene la ASADA.</p><p><strong>3.</strong> Elegir una primera herramienta y trabajar un caso real.</p></div>
     </section>
@@ -151,10 +254,10 @@
   <nav class="controls" aria-label="Controles de la presentación">
     <button id="prev" type="button">Anterior</button>
     <div class="dots" aria-label="Elegir diapositiva"></div>
-    <div class="right-controls"><span id="counter" aria-live="polite">1 / 5</span><button id="fullscreen" type="button">Pantalla completa</button><button id="next" class="next" type="button">Siguiente</button></div>
+    <div class="right-controls"><span id="counter" aria-live="polite">1 / 12</span><button id="fullscreen" type="button">Pantalla completa</button><button id="next" class="next" type="button">Siguiente</button></div>
   </nav>
 </div>
-<script>
+  <script>
   const slides=[...document.querySelectorAll('.slide')],dots=document.querySelector('.dots');
   const prev=document.getElementById('prev'),next=document.getElementById('next'),counter=document.getElementById('counter');
   let current=0;
