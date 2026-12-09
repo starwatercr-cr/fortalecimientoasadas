@@ -1,0 +1,43 @@
+/* Account actions for the ASADA workspace. */
+#sw-tools.sw-refined .sw-main{position:relative}
+#sw-tools.sw-refined .sw-top{gap:18px}
+#sw-tools.sw-refined .sw-person{margin-left:auto}
+#sw-tools.sw-refined .sw-account-toggle:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  width:auto;min-height:42px;padding:9px 14px;flex:none;
+  background:#f2faf9;border:1px solid #c9e2df;border-radius:10px;
+  color:#124a50;font-weight:700;cursor:pointer;
+}
+#sw-tools.sw-refined .sw-account-toggle::after{
+  content:"";width:7px;height:7px;border-right:2px solid currentColor;
+  border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);
+  transition:transform .18s ease;
+}
+#sw-tools.sw-refined .sw-account-toggle[aria-expanded=true]{background:#e2f4f0;border-color:#8dc8bf}
+#sw-tools.sw-refined .sw-account-toggle[aria-expanded=true]::after{transform:rotate(225deg) translate(-2px,-1px)}
+#sw-tools.sw-refined .sw-session{
+  display:none;position:absolute;top:76px;right:clamp(20px,3vw,44px);
+  width:min(360px,calc(100% - 32px));padding:12px;z-index:60;
+  border:1px solid #cbdedc;border-radius:14px;background:#fff;
+  box-shadow:0 16px 42px rgba(16,47,62,.15);
+}
+#sw-tools.sw-refined .sw-main:has(.sw-account-toggle[aria-expanded=true]) .sw-session{display:block}
+#sw-tools.sw-refined .portal-session{display:block}
+#sw-tools.sw-refined .portal-session>div{display:grid;grid-template-columns:1fr;gap:5px;margin:0}
+#sw-tools.sw-refined .portal-session>div>:is(a,button){
+  width:100%;min-height:43px;display:flex;align-items:center;justify-content:flex-start;
+  padding:9px 12px;text-align:left;border:0;border-radius:8px;background:transparent;
+  color:#153645;text-decoration:none;font-size:.9rem;font-weight:650;
+}
+#sw-tools.sw-refined .portal-session>div>:is(a,button):hover{background:#edf7f5;color:#075d60}
+#sw-tools.sw-refined #portal-logout{margin-top:5px;border-top:1px solid #e0e9e9;border-radius:0 0 8px 8px;color:#526b75}
+#sw-tools.sw-refined .portal-session details{margin-top:8px;padding:10px 12px 4px;border-top:1px solid #e0e9e9}
+#sw-tools.sw-refined .portal-session summary{cursor:pointer;font-size:.9rem;font-weight:650;color:#244e56}
+#sw-tools.sw-refined .portal-session form{max-width:none;padding:4px 0 8px}
+#sw-tools.sw-refined .portal-session label{font-size:.84rem;margin:10px 0}
+#sw-tools.sw-refined .portal-session input{min-height:42px}
+@media(max-width:720px){
+  #sw-tools.sw-refined .sw-top{gap:10px}
+  #sw-tools.sw-refined .sw-account-toggle:not([hidden]){width:auto;min-height:42px;padding:8px 11px}
+  #sw-tools.sw-refined .sw-session{top:64px;right:12px;width:min(360px,calc(100% - 24px));margin:0;padding:10px}
+}
