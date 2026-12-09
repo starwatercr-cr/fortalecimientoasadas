@@ -1,6 +1,20 @@
 (()=>{
 'use strict';
 const catalog=window.AsadaDiagnostic,$=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pdfAssetsPromise;
+function loadPdfAssets(){
+ if(!pdfAssetsPromise)pdfAssetsPromise=Promise.all([
+  ['assets/jspdf.umd.min.js',()=>window.jspdf?.jsPDF],
+  ['assets/diagnostic-fonts.js',()=>window.AsadaDiagnosticFonts],
+  ['assets/minutes-fonts.js',()=>window.SWMinutesFonts]
+ ].map(([src,ready])=>ready()?Promise.resolve():new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;
+  script.onload=()=>ready()?resolve():reject(Error('No se pudo cargar el generador PDF.'));
+  script.onerror=()=>reject(Error('No se pudo cargar el generador PDF.'));
+  document.head.append(script);
+ }))).catch(error=>{pdfAssetsPromise=undefined;throw error;});
+ return pdfAssetsPromise;
+}
 const newId=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(v,i)=>(i===6?(v&15)|64:i===8?(v&63)|128:v).toString(16).padStart(2,'0')).join('').replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5');
 const state={step:0,answers:{},meta:{},notes:{},signatures:{},saved:null,id:'',newProspect:false};
 let model=null,manage=false,admin=false,busy=false,subject={asadaId:'',prospectId:'',name:''},selection='',mode='new';
@@ -108,7 +122,7 @@ async function downloadPDF(){
  if(busy)return;setBusy(true);
  try{
   if(manage)await saveCurrent();const r=currentResult(),useLetterhead=Boolean(state.meta.asadaId);
-  if(useLetterhead)await window.SWLetterhead.load(state.meta.asadaId);
+   await Promise.all([loadPdfAssets(),useLetterhead?window.SWLetterhead.load(state.meta.asadaId):Promise.resolve()]);
   const doc=window.buildDiagnosticPDF({meta:state.meta,result:r,notes:state.notes,signatures:state.signatures,useLetterhead});
   doc.save('Diagnostico_'+(state.meta.role==='Junta Directiva'?'Junta_Directiva_':'Administracion_')+state.meta.asada.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,80)+'_'+state.meta.date+'.pdf');
   result({scroll:false});message(manage?'Evaluación guardada. Informe PDF descargado.':'El informe se generó en PDF. Revise las descargas de su navegador.');
