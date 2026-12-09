@@ -1,6 +1,17 @@
 import {warehouseView,warehouseExportRows} from './warehouse-model.js';
 import {downloadWarehouseExcel} from './warehouse-excel.js';
 const root=document.getElementById('warehouse'),$=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),number=n=>new Intl.NumberFormat('es-CR',{maximumFractionDigits:3}).format(n);
+let docxPromise;
+function loadDocx(){
+ if(window.docx?.Packer)return Promise.resolve(window.docx);
+ if(!docxPromise)docxPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='/assets/docx.js';
+  script.onload=()=>window.docx?.Packer?resolve(window.docx):reject(Error('No se pudo cargar la descarga de Word. Puede imprimir el borrador.'));
+  script.onerror=()=>reject(Error('No se pudo cargar la descarga de Word. Puede imprimir el borrador.'));
+  document.head.append(script);
+ }).catch(error=>{docxPromise=undefined;throw error;});
+ return docxPromise;
+}
 const exploring=Boolean(document.getElementById('example-return'));
 if(exploring){
  document.getElementById('wh-asada').closest('label').hidden=true;
@@ -159,7 +170,7 @@ $('tdr-items').addEventListener('click',e=>{const b=e.target.closest('[data-tdr-
 tdrForm.addEventListener('submit',e=>{e.preventDefault();tdrAction(d=>{const out=$('tdr-preview');out.innerHTML=tdrHtml(d);out.hidden=false;out.focus();});});
 $('tdr-word').addEventListener('click',()=>tdrAction(async d=>{
  lock(true);try{
- const lib=window.docx;if(!lib?.Packer)throw Error('No se pudo cargar la descarga de Word. Puede imprimir el borrador.');
+ const lib=window.docx?.Packer?window.docx:await loadDocx();
  const {Document,Paragraph,HeadingLevel,Packer,TextRun}=lib;
  const children=[...(await window.SWLetterhead?.word()||[]),new Paragraph({text:'Términos de referencia',heading:HeadingLevel.TITLE}),new Paragraph({children:[new TextRun({text:d.name,bold:true,size:25,color:'173B49'})],spacing:{after:80}}),new Paragraph({text:d.type+(d.reference?' · Referencia: '+d.reference:''),spacing:{after:260}})];
  d.sections.forEach(([h,rows],i)=>{children.push(new Paragraph({text:(i+1)+'. '+h,heading:HeadingLevel.HEADING_1}));for(const [l,v] of rows){if(l)children.push(new Paragraph({children:[new TextRun({text:l,bold:true,color:'42636D',size:22})],keepNext:true,spacing:{before:120,after:60}}));for(const line of v.split('\n'))children.push(new Paragraph({text:line,spacing:{after:100}}));}});
