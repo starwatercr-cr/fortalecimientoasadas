@@ -7,6 +7,14 @@ const accountToggle=$('sw-account-toggle');
 if(accountToggle){
  accountToggle.hidden=false;
  accountToggle.addEventListener('click',()=>accountToggle.setAttribute('aria-expanded',String(accountToggle.getAttribute('aria-expanded')!=='true')));
+ document.addEventListener?.('click',event=>{
+  if(!event.target.closest('.sw-top, .sw-session'))accountToggle.setAttribute('aria-expanded','false');
+ });
+ document.addEventListener?.('keydown',event=>{
+  if(event.key==='Escape'&&accountToggle.getAttribute('aria-expanded')==='true'){
+   accountToggle.setAttribute('aria-expanded','false');accountToggle.focus();
+  }
+ });
 }
 const decisionIcon=$('sw-decision-icon');if(decisionIcon)decisionIcon.innerHTML=icon('compass');
 let who=null,prefs={favorites:[],recent:[]},area='all',tab='all',search='';
