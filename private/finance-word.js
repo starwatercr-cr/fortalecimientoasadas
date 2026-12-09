@@ -18,7 +18,19 @@ function financeObservations(report){
  out.push('El siguiente paso es conversar sobre estas observaciones entre la Junta Directiva, la administración y el contador, acordar las prioridades y dejar responsables y fechas de seguimiento. Revisar los números con regularidad permite tomar decisiones con más claridad y cuidar los recursos de la comunidad.');
  return out;
 }
+let financeDocxPromise;
+function loadFinanceDocx(){
+ if(typeof docx!=='undefined'&&docx?.Packer)return Promise.resolve();
+ if(!financeDocxPromise)financeDocxPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='/assets/docx.js';
+  script.onload=()=>window.docx?.Packer?resolve():reject(Error('No se cargó el generador Word.'));
+  script.onerror=()=>reject(Error('No se cargó el generador Word.'));
+  document.head.append(script);
+ }).catch(error=>{financeDocxPromise=undefined;throw error;});
+ return financeDocxPromise;
+}
 async function buildFinanceWord(report,images=[]){
+ await loadFinanceDocx();
  const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,HeadingLevel,ImageRun,AlignmentType,BorderStyle,VerticalAlign}=docx;
  const paragraph=(text,heading)=>new Paragraph({text,heading,spacing:{before:60,after:140},keepNext:!!heading});
  const money=n=>Number.isFinite(n)?new Intl.NumberFormat('es-CR',{style:'currency',currency:'CRC',maximumFractionDigits:2}).format(n):'Pendiente de información';
