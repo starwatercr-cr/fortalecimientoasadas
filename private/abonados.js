@@ -1,4 +1,17 @@
 import {buildSubscriberPDF} from './abonados-export.js?v=67';
+let pdfAssetsPromise;
+function loadPdfAssets(){
+ if(!pdfAssetsPromise)pdfAssetsPromise=Promise.all([
+  ['assets/jspdf.umd.min.js',()=>window.jspdf?.jsPDF],
+  ['assets/diagnostic-fonts.js',()=>window.AsadaDiagnosticFonts]
+ ].map(([src,ready])=>ready()?Promise.resolve():new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;
+  script.onload=()=>ready()?resolve():reject(Error('No se pudo cargar el generador PDF.'));
+  script.onerror=()=>reject(Error('No se pudo cargar el generador PDF.'));
+  document.head.append(script);
+ }))).catch(error=>{pdfAssetsPromise=undefined;throw error;});
+ return pdfAssetsPromise;
+}
 import {normalizeTable,detectColumns,mergeRows,analyze,validateDataset,linkAdjustments} from './abonados-model.js?v=66';
 import {readSubscriberFile,csvRows} from './abonados-files.js';
 const $=s=>document.getElementById('ab-'+s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=n=>Number(n).toLocaleString('es-CR',{maximumFractionDigits:2}),money=n=>'₡'+num(n),status=s=>$('status').textContent=s;
@@ -50,7 +63,7 @@ $('billing-load').onclick=()=>action(openBilling);
 $('open').onclick=()=>action(()=>openSaved(false));$('append').onclick=()=>action(()=>openSaved(true));$('asada').onchange=()=>action(async()=>{reset();await history();status('Espacio de '+asadaName+' seleccionado.');});for(const id of ['period','category','person','threshold','increase','measure'])$(id).onchange=()=>{page=0;draw();};$('view').onchange=()=>{page=0;drawTable();};$('search').oninput=()=>{page=0;drawTable();};$('ranking').onclick=e=>{const b=e.target.closest('[data-person]');if(b){$('person').value=b.dataset.person;draw();}};$('periods').onclick=e=>{const b=e.target.closest('[data-period]');if(b){$('period').value=b.dataset.period;draw();}};$('pagination').onclick=e=>{const b=e.target.closest('[data-page]');if(b){page+=Number(b.dataset.page);drawTable();}};
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
 $('csv').onclick=()=>{const fields=['subscriber','name','period','consumption','billed','paid'],q=s=>'"'+String(s??'').replace(/"/g,'""').replace(/^([=+@-])/,'\t$1')+'"';download(new Blob(['\uFEFF'+[['Número de abonado','Nombre','Período','Consumo m³','Monto facturado','Monto pagado'],...displayed().map(r=>fields.map(k=>(k==='billed'||k==='paid')&&!r[k+'Count']?'':r[k]))].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Analisis_abonados_'+current.period+'.csv');};
-$('pdf').onclick=()=>action(async()=>{if(!current)throw Error('Prepare el análisis primero.');await window.SWLetterhead.load();const doc=buildSubscriberPDF({name:asadaName,scope:$('scope').textContent,filenames:datasets.map(d=>d.filename),threshold:$('threshold').value,increase:$('increase').value,category:$('category').value,subscriber:$('person').value,comments:[...$('comments').querySelectorAll('p')].map(p=>p.textContent),analysis:current,rows:displayed(),adjustments,metric:$('measure').value,view:current.period?$('view').selectedOptions[0].textContent:'Solo ajustes'});doc.save('Analisis_abonados_'+(current.period||'ajustes')+'.pdf');status('Informe PDF preparado.');});
+$('pdf').onclick=()=>action(async()=>{if(!current)throw Error('Prepare el análisis primero.');await Promise.all([window.SWLetterhead.load(),loadPdfAssets()]);const doc=buildSubscriberPDF({name:asadaName,scope:$('scope').textContent,filenames:datasets.map(d=>d.filename),threshold:$('threshold').value,increase:$('increase').value,category:$('category').value,subscriber:$('person').value,comments:[...$('comments').querySelectorAll('p')].map(p=>p.textContent),analysis:current,rows:displayed(),adjustments,metric:$('measure').value,view:current.period?$('view').selectedOptions[0].textContent:'Solo ajustes'});doc.save('Analisis_abonados_'+(current.period||'ajustes')+'.pdf');status('Informe PDF preparado.');});
 (async()=>{lock(true);try{const d=await api('abonados-asadas');canEdit=d.canEdit;$('asada').innerHTML=d.asadas.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('');const requested=inbound.get('asada');if(d.asadas.some(a=>a.id===requested))$('asada').value=requested;
 await history();status('Seleccione un reporte de su ASADA para comenzar.');
 if(document.getElementById('billing-access')){
