@@ -11,7 +11,7 @@
       if (!Number.isFinite(sale) || sale <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
       const day = new Date(`${date}T12:00:00-06:00`);
       if (Number.isNaN(day.getTime()) || Date.now() - day.getTime() > 4 * 24 * 60 * 60 * 1000) return;
-      notice.textContent = `Dólar de referencia: ₡${rateFormat.format(sale)} · venta · Hacienda · ${new Intl.DateTimeFormat('es-CR', { timeZone: 'America/Costa_Rica', day: 'numeric', month: 'short', year: 'numeric' }).format(day)}`;
+      notice.textContent = `US$1 = ₡${rateFormat.format(sale)} · Hacienda (venta) · ${new Intl.DateTimeFormat('es-CR', { timeZone: 'America/Costa_Rica', day: 'numeric', month: 'short', year: 'numeric' }).format(day)}`;
       notice.hidden = false;
       for (const price of products) {
         const usd = Number(price.querySelector('strong')?.textContent.replace(/[^0-9.]/g, ''));

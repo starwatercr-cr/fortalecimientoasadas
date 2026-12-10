@@ -1,3 +1,12 @@
-.shop-exchange-rate{color:#315c61;font-size:.87rem;font-weight:600;margin:8px 0 0}
+.catalog .shop-search{margin-bottom:16px}
+.shop-essentials{display:flex;align-items:center;justify-content:space-between;gap:12px 28px;margin:0 0 24px;padding:13px 18px;border:1px solid #e0eceb;border-radius:12px;background:#f7fbfa;color:#34565b}
+.shop-delivery{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.86rem;font-weight:600}
+.shop-delivery span+span{position:relative}
+.shop-delivery span+span::before{content:"·";position:absolute;left:-13px;color:#0c827a}
+.shop-currency{text-align:right;white-space:nowrap}
+.shop-exchange-rate{color:#14645f;font-size:.86rem;font-weight:700;margin:0}
 .shop-exchange-rate[hidden]{display:none}
+.shop-currency small{display:block;color:#61777b;font-size:.73rem;line-height:1.35;margin-top:2px}
 .shop-price-crc{display:block;color:#527277;font-size:.82rem;line-height:1.4;margin:-5px 0 12px}
+@media(max-width:850px){.shop-essentials{align-items:flex-start;flex-direction:column}.shop-currency{text-align:left;white-space:normal}}
+@media(max-width:480px){.shop-essentials{padding:12px 14px}.shop-delivery{display:grid;gap:4px}.shop-delivery span+span::before{display:none}}
