@@ -52,7 +52,7 @@ export async function buildBoardReport({sb,asada,year,start,end,uuid,session='in
  const section=(title,lead)=>({title,lead,metrics:[],groups:[],notes:[]});
  const group=(s,title,rows,headers,mapper,limit=40)=>{if(rows===null){s.notes.push(title+': consulta no disponible.');return;}const ordered=rows.slice().sort((a,b)=>String(field(a,'due')||field(a,'date')||field(a,'requestDate')||a.date||'').localeCompare(String(field(b,'due')||field(b,'date')||field(b,'requestDate')||b.date||'')));s.groups.push({title,headers,rows:ordered.slice(0,limit).map(mapper).map(r=>r.map(v=>text(v)||'—')),count:ordered.length});};
  const pick=(rows,fn)=>rows===null?null:rows.filter(fn);
- const agreements=items(tracking,'agreement'),work=items(tracking,'workplan'),deadlines=items(tracking,'deadline');
+ const agreements=items(tracking,'agreement'),work=pick(items(tracking,'workplan'),r=>field(r,'scheduled')!==false),deadlines=items(tracking,'deadline');
  const activeAt=(rows,date='date')=>pick(rows,r=>byCut(field(r,date))&&!closed(field(r,'state')));
  const pendingAg=activeAt(agreements),pendingWork=activeAt(work),pendingDates=activeAt(deadlines);
  const late=rows=>pick(rows,r=>iso(field(r,'due')||field(r,'date'))&&(field(r,'due')||field(r,'date'))<end);
