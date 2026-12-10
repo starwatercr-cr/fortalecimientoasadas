@@ -531,7 +531,7 @@ function operationalView(view){
  if(view==='calendar'){
   const entries=[
    ...deadlines.map(r=>({r,date:r.payload.date,title:r.payload.title,subtitle:r.payload.category+' · '+r.payload.responsible,state:r.payload.state,source:'Fecha propia'})),
-   ...items('workplan').map(r=>({r,date:r.payload.due,title:r.payload.title,subtitle:'Plan de trabajo · '+r.payload.responsible,state:r.payload.state,source:'Actividad del plan'})),
+   ...items('workplan').filter(r=>r.payload.scheduled!==false).map(r=>({r,date:r.payload.due,title:r.payload.title,subtitle:'Plan de trabajo · '+r.payload.responsible,state:r.payload.state,source:'Actividad del plan'})),
    ...items('agreement').map(r=>({r,date:r.payload.due,title:r.payload.title,subtitle:'Acuerdo de Junta · '+r.payload.responsible,state:r.payload.state,source:'Acuerdo de Junta'}))
   ].filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date));
   const open=x=>!['Cumplido','Cancelado'].includes(x.state);
