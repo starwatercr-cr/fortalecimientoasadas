@@ -294,6 +294,7 @@ function validate(kind,p,y,fail){
   return {opening,lines};
  }
  if(kind==='workplan'){
+  if(p.quickNote===true)p={objective:'',indicator:'',target:'',part:'',agreement:'',note:'',...p};
   if(!['Junta Directiva','Administración','Operación'].includes(p.area))fail('Seleccione el área responsable.');
   if(!['Pendiente','En proceso','Cumplido','Cancelado'].includes(p.state))fail('Seleccione el estado de la actividad.');
   if(!['Borrador','Aprobado'].includes(p.approval))fail('Revise la aprobación del plan.');
