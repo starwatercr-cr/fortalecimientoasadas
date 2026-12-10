@@ -68,7 +68,8 @@ test('Abonados y cobros conserva morosidad y retira el análisis de abonados inc
 test('Prioridades de la Administración stays in the existing workspace without adding a sidebar item',()=>{
  const home=fs.readFileSync('private/herramientas.html','utf8'),legacy=fs.readFileSync('private/decision-center.html','utf8'),script=fs.readFileSync('private/tools-page.js','utf8');
  assert.match(home,/id="decision-center-entry"[^>]*href="herramientas.html\?vista=prioridades"[^>]*data-priorities/);
- assert.match(home,/id="quick-note-entry"[^>]*href="\/panel-gestion\.html\?module=workplan&amp;planArea=administracion&amp;quickNote=1"/);
+ assert.match(home,/id="quick-note-entry"[^>]*aria-controls="sw-quick-note-dialog"/);
+ assert.match(home,/id="sw-quick-note-form"/);
  assert.match(home,/id="sw-priorities-panel"[^>]*hidden/);
  assert.match(home,/Prioridades de la Administración/);
  assert.equal((home.match(/class="sw-nav" data-area=/g)||[]).length,6);
