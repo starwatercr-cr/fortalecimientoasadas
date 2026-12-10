@@ -304,7 +304,9 @@ function validate(kind,p,y,fail){
   const activityType=p.activityType||'',time=p.time||'';
   if(activityType&&!['Reunión','Sello Regulatorio','Gestión administrativa','Trabajo operativo','Otra actividad'].includes(activityType))fail('Seleccione un tipo de actividad válido.');
   if(time&&(typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))fail('Ingrese una hora válida.');
-  return {...(activityType?{activityType}:{}),...(time?{time}:{}),objective:str('objective',500,false),title:str('title',500),indicator:str('indicator',300,false),target:str('target',300,false),area:p.area,responsible:str('responsible'),date:start,due,budget:num('budget'),part:str('part',160,false),progress,state:p.state,approval:p.approval,approvalDate,agreement,note:str('note',1500,false)};
+  const quickNote=p.quickNote===true,scheduled=p.scheduled!==false;
+  if(!scheduled&&!quickNote)fail('Solo las notas rápidas pueden quedar sin programar.');
+  return {...(activityType?{activityType}:{}),...(time?{time}:{}),...(quickNote?{quickNote:true,scheduled}:{}),objective:str('objective',500,false),title:str('title',500),indicator:str('indicator',300,false),target:str('target',300,false),area:p.area,responsible:str('responsible'),date:start,due,budget:num('budget'),part:str('part',160,false),progress,state:p.state,approval:p.approval,approvalDate,agreement,note:str('note',1500,false)};
  }
  if(kind==='water'){
   const numeric=(obj,key,max,integer=false,nullable=true)=>{const n=obj[key];if(nullable&&n===null)return null;if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>max||integer&&!Number.isInteger(n))fail('Revise el dato '+key+' del balance hídrico.');return n;};
