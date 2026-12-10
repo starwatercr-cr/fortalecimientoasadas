@@ -82,6 +82,29 @@ function closePriorities({navigate=true,focus=false}={}){
 }
 globalThis.addEventListener?.('popstate',()=>{if(!who||$('sw-admin-home')?.hidden===false)return;const q=new URLSearchParams(location.search),requested=q.get('area');area=AREAS.some(a=>a.id===requested)&&allowedTools(who).some(t=>t.areas.includes(requested))?requested:'all';root.querySelectorAll('[data-area]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.area===area)));render();if(q.get('vista')==='prioridades')openPriorities({navigate:false});else closePriorities({navigate:false});});
 root.addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b||!who)return;if(b.hasAttribute?.('data-priorities')){if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();openPriorities();return;}if(b.hasAttribute?.('data-priorities-back')){e.preventDefault();closePriorities({focus:true});return;}if(b.dataset.area||b.dataset.openArea){area=b.dataset.area||b.dataset.openArea;closePriorities();const u=new URL(location.href);if(area==='all')u.searchParams.delete('area');else u.searchParams.set('area',area);history.replaceState(history.state,'',u.pathname+u.search+u.hash);root.querySelectorAll('[data-area]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.area===area)));render();if(b.dataset.openArea){$('sw-area-title').setAttribute('tabindex','-1');$('sw-area-title').focus?.({preventScroll:true});$('sw-area-title').scrollIntoView?.({block:'start',behavior:'smooth'});}}if(b.dataset.tab){tab=b.dataset.tab;root.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();}if(b.dataset.star){const id=b.dataset.star;if(!allowedTools(who).some(t=>t.id===id))return;prefs.favorites=prefs.favorites.includes(id)?prefs.favorites.filter(x=>x!==id):[...prefs.favorites,id];if(!savePreferences(who,prefs))$('sw-status').textContent='El navegador no permitió conservar las favoritas. Puede seguir utilizando todas sus herramientas.';render();}if(b.dataset.visit){const id=b.dataset.visit;prefs.recent=[id,...prefs.recent.filter(x=>x!==id)].slice(0,8);savePreferences(who,prefs);}});
+const quickDialog=$('sw-quick-note-dialog'),quickForm=$('sw-quick-note-form');
+let quickTargets=null,quickTargetsRequest=null;
+function loadQuickTargets(){
+ if(quickTargets)return Promise.resolve(quickTargets);
+ if(!quickTargetsRequest)quickTargetsRequest=fetch('/api/panel-asadas',{credentials:'same-origin'}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'No se pudo consultar la ASADA.');if(!data.canEdit)throw Error('Tu perfil no permite guardar notas.');quickTargets=data.asadas||[];const select=$('sw-quick-note-asada'),last=sessionStorage.getItem('sw-quick-note-asada');select.replaceChildren(new Option('Seleccione una ASADA',''),...quickTargets.map(a=>new Option(a.name,a.id)));if(quickTargets.length===1)select.value=quickTargets[0].id;else if(quickTargets.some(a=>a.id===last))select.value=last;$('sw-quick-note-asada-wrap').hidden=quickTargets.length<=1;return quickTargets;}).catch(error=>{quickTargetsRequest=null;throw error;});
+ return quickTargetsRequest;
+}
+$('quick-note-entry')?.addEventListener('click',()=>{if(!who||who.external)return;quickDialog.showModal();$('sw-quick-note-error').textContent='';$('sw-quick-note-title-input').focus();loadQuickTargets().catch(e=>{$('sw-quick-note-error').textContent=e.message;});});
+$('sw-quick-note-cancel')?.addEventListener('click',()=>quickDialog.close());
+quickDialog?.addEventListener('click',e=>{if(e.target===quickDialog)quickDialog.close();});
+quickDialog?.addEventListener('close',()=>{$('quick-note-entry')?.focus();});
+quickForm?.addEventListener('submit',async e=>{
+ e.preventDefault();const save=$('sw-quick-note-save'),error=$('sw-quick-note-error');if(save.disabled)return;
+ const title=$('sw-quick-note-title-input').value.trim();if(!title){error.textContent='Escribí la nota antes de guardarla.';return;}
+ save.disabled=true;save.textContent='Guardando…';error.textContent='';
+ try{
+  await loadQuickTargets();const asada=$('sw-quick-note-asada').value;if(!asada)throw Error('Elegí la ASADA para esta nota.');
+  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date()),year=Number(date.slice(0,4));
+  const payload={title,area:'Administración',date,due:date,responsible:'Por asignar',state:'Pendiente',approval:'Borrador',progress:0,budget:0,quickNote:true,scheduled:$('sw-quick-note-today').checked};
+  const response=await fetch('/api/panel-save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({asada,year,kind:'workplan',payload})});const result=await response.json();if(!response.ok)throw Error(result.error||'No se pudo guardar la nota.');
+  sessionStorage.setItem('sw-quick-note-asada',asada);quickDialog.close();quickForm.reset();$('sw-quick-note-asada').value=asada;$('sw-status').textContent='Nota guardada en el Plan de trabajo de '+(quickTargets.find(a=>a.id===asada)?.name||'la ASADA')+'.';
+ }catch(err){error.textContent=err.message||'No se pudo guardar la nota.';}finally{save.disabled=false;save.textContent='Guardar nota';}
+});
 const bookingDialog=$('sw-booking-dialog'),bookingOpen=$('sw-booking-open'),bookingClose=$('sw-booking-close'),bookingCalendar=$('sw-booking-calendar');
 bookingOpen.addEventListener('click',()=>{
  if(!bookingCalendar.src)bookingCalendar.src=bookingCalendar.dataset.src;
@@ -121,6 +144,9 @@ $('sw-search').addEventListener('input',e=>{search=e.target.value;render();});$(
    return;
   }
  }
+ const canWriteNotes=who.external!==true&&(who.admin===true||['Administración','Junta Directiva'].includes(who.role));
+ const quickEntry=$('quick-note-entry');if(quickEntry)quickEntry.hidden=!canWriteNotes;
+ if(canWriteNotes&&quickEntry)loadQuickTargets().catch(()=>{});
  const asadaNavigation=$('sw-nav'),asadaHeading=$('sw-asada-heading');
  if(asadaNavigation)asadaNavigation.hidden=false;
  if(asadaHeading)asadaHeading.hidden=false;
