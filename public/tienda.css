@@ -42,13 +42,13 @@
 .catalog .shop-grid .product-copy h3{font-size:1.13rem;line-height:1.28;margin:0 0 10px;letter-spacing:-.02em}
 .catalog .shop-grid .product-copy>p:first-of-type{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;margin:0;color:#4b6268;font-size:.87rem;line-height:1.45}
 .catalog .shop-grid .product-copy>p[style]{font-size:.82rem;margin:11px 0 0!important}
-.catalog .shop-grid .product-copy>p:has(> .sw-consulta){margin-top:auto;padding-top:14px;margin-bottom:0}
-.catalog .shop-grid .sw-consulta{display:block;text-align:center;border-radius:9px;padding:10px 12px;font-size:.86rem;font-weight:700}
 .catalog .shop-grid .product details{display:none}
 .catalog .shop-trust{margin-top:60px}
 @media(max-width:1070px){.catalog .shop-grid section{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:750px){.shop-promise{margin-bottom:24px}.shop-promise span{padding:0 3px}.catalog .shop-trust{margin-top:46px}}
-@media(max-width:580px){.catalog .shop-grid section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.catalog .shop-grid .product-photo img{height:140px}.catalog .shop-grid .product-copy{padding:12px}.catalog .shop-grid .product-copy h3{font-size:.98rem}.catalog .shop-grid .product-copy>p:first-of-type{display:none}.catalog .shop-grid .product-copy>p[style]{font-size:.74rem}.catalog .shop-grid .sw-consulta{font-size:.75rem;padding:9px 6px}}
+@media(max-width:580px){.catalog .shop-grid section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.catalog .shop-grid .product-photo img{height:140px}.catalog .shop-grid .product-copy{padding:12px}.catalog .shop-grid .product-copy h3{font-size:.98rem}.catalog .shop-grid .product-copy>p:first-of-type{display:none}.catalog .shop-grid .product-copy>p[style]{font-size:.74rem}}
 @media(max-width:390px){.catalog .shop-grid section{grid-template-columns:1fr}.catalog .shop-grid .product-photo img{height:180px}.catalog .shop-grid .product-copy>p:first-of-type{display:-webkit-box}}
 .catalog .shop-grid .product-name-link{text-decoration:underline;text-decoration-color:#b5d4d1;text-underline-offset:3px}
 .catalog .shop-grid .product-name-link:hover{text-decoration-color:currentColor}
+
+.catalog .shop-grid .product-copy .shop-price{margin-top:auto;padding-top:18px}
