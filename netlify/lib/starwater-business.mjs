@@ -1,0 +1,78 @@
+const root='/rest/v1/';
+const allowed={kind:['venta','asesoria','estudio','plataforma','otro'],status:['cotizado','pendiente','finalizado','cancelado'],currency:['CRC','USD'],category:['venta','asesoria','estudio','plataforma','operacion','administracion','personal','inversion','otro']};
+const plain=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+const isDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+const cents=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000000;
+export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError}){
+ const who=await authorized(sessionToken(request));
+ if(who.admin!==true||who.external===true)throw new PublicError(403,'Mi negocio es privado de Star Water.');
+ const fail=(message,status=400)=>{throw new PublicError(status,message);};
+ const method=request.method;
+ if(api==='business-overview'&&method==='GET'){
+  const [engagements,cash,inventory,notes,proposals]=await Promise.all([
+   sb(root+'starwater_engagements?select=*&order=created_at.desc&limit=1000'),
+   sb(root+'starwater_cash?select=*&order=transaction_date.desc,created_at.desc&limit=2000'),
+   sb(root+'starwater_inventory?select=*&order=name.asc&limit=1000'),
+   sb(root+'starwater_notes?select=*&order=created_at.desc&limit=500'),
+   sb(root+'technical_study_proposals?select=id,payload,previous_id,created_at&order=created_at.desc&limit=300')
+  ]);
+  return json({engagements,cash,inventory,notes,proposals:proposals.map(p=>({id:p.id,previous_id:p.previous_id,created_at:p.created_at,client:p.payload?.asadaName||'',reference:p.payload?.reference||'',amount_cents:p.payload?.priceCents+(p.payload?.taxMode==='added'?Math.round(p.payload.priceCents*p.payload.taxRateBps/10000):0)}))});
+ }
+ if(method!=='POST')fail('Operación no disponible.',404);
+ const input=await body(request,5000);
+ if(api==='business-engagement-save'){
+  const kind=input?.kind,client=plain(input?.client,160),description=plain(input?.description,500),reference=plain(input?.reference,100),status=input?.status,currency=input?.currency,amount=input?.amount_cents,due=input?.due_date||null;
+  if(!allowed.kind.includes(kind)||!client||!allowed.status.includes(status)||!allowed.currency.includes(currency)||!cents(amount)||due&&!isDate(due))fail('Revisá los datos del trabajo y el monto.');
+  let source=null;
+  if(input.source_proposal_id){
+   if(kind!=='estudio'||!uuid(input.source_proposal_id))fail('Seleccione una propuesta válida.');
+   source=input.source_proposal_id;
+   const [proposal]=await sb(root+'technical_study_proposals?id=eq.'+source+'&select=payload');
+   if(!proposal||proposal.payload.asadaName!==client||proposal.payload.priceCents+(proposal.payload.taxMode==='added'?Math.round(proposal.payload.priceCents*proposal.payload.taxRateBps/10000):0)!==amount||currency!=='CRC')fail('La propuesta cambió. Volvé a seleccionarla.',409);
+  }
+  const rows=await sb(root+'starwater_engagements?select=*',{method:'POST',body:{kind,client,description,reference,status,currency,amount_cents:amount,due_date:due,source_proposal_id:source,created_by:who.user.id},prefer:'return=representation'});
+  return json({record:rows[0]},201);
+ }
+ if(api==='business-engagement-status'){
+  if(!uuid(input?.id)||!allowed.status.includes(input.status))fail('Revisá el trabajo.');
+  const rows=await sb(root+'starwater_engagements?id=eq.'+input.id+'&select=*',{method:'PATCH',body:{status:input.status,updated_at:new Date().toISOString()},prefer:'return=representation'});
+  if(!rows.length)fail('Trabajo no disponible.',404);return json({record:rows[0]});
+ }
+ if(api==='business-cash-save'){
+  const kind=input?.kind,category=input?.category,description=plain(input?.description,500),date=input?.transaction_date,amount=input?.amount_cents,currency=input?.currency,id=input?.engagement_id||null;
+  if(!['ingreso','gasto'].includes(kind)||!allowed.category.includes(category)||!description||!isDate(date)||!cents(amount)||amount===0||!allowed.currency.includes(currency)||id&&(!uuid(id)||kind!=='ingreso'))fail('Revisá el movimiento de caja.');
+  if(id){
+   const [job]=await sb(root+'starwater_engagements?id=eq.'+id+'&select=id,amount_cents,currency,status');if(!job||job.currency!==currency||['cotizado','cancelado'].includes(job.status))fail('El trabajo debe estar activo y en la misma moneda.',409);
+   const paid=await sb(root+'starwater_cash?engagement_id=eq.'+id+'&voided_at=is.null&select=amount_cents');
+   if(paid.reduce((sum,p)=>sum+p.amount_cents,0)+amount>job.amount_cents)fail('El pago supera el monto pendiente.',409);
+  }
+  const rows=await sb(root+'starwater_cash?select=*',{method:'POST',body:{kind,category,description,transaction_date:date,amount_cents:amount,currency,engagement_id:id,created_by:who.user.id},prefer:'return=representation'});
+  return json({record:rows[0]},201);
+ }
+ if(api==='business-cash-void'){
+  if(!uuid(input?.id))fail('Movimiento inválido.');
+  const rows=await sb(root+'starwater_cash?id=eq.'+input.id+'&voided_at=is.null&select=id',{method:'PATCH',body:{voided_at:new Date().toISOString()},prefer:'return=representation'});
+  if(!rows.length)fail('Movimiento no disponible.',404);return json({ok:true});
+ }
+ if(api==='business-inventory-save'){
+  const sku=plain(input?.sku,80).toUpperCase(),name=plain(input?.name,160),min=input?.min_stock;
+  if(!sku||!name||!Number.isSafeInteger(min)||min<0||min>1000000)fail('Revisá el producto y su mínimo.');
+  const rows=await sb(root+'starwater_inventory?select=*',{method:'POST',body:{sku,name,min_stock:min},prefer:'return=representation'});return json({record:rows[0]},201);
+ }
+ if(api==='business-stock-move'){
+  if(!uuid(input?.item_id)||!['entrada','salida'].includes(input?.direction)||!Number.isSafeInteger(input?.quantity)||input.quantity<1||input.quantity>1000000||typeof input?.note!=='string'||input.note.length>300)fail('Revisá la cantidad del movimiento.');
+  const stock=await sb(root+'rpc/starwater_move_stock',{method:'POST',body:{p_item:input.item_id,p_direction:input.direction,p_quantity:input.quantity,p_note:input.note.trim(),p_actor:who.user.id}});
+  return json({stock});
+ }
+ if(api==='business-note-save'){
+  const title=plain(input?.title,500),due=input?.due_date||null;
+  if(!title||due&&!isDate(due))fail('Escribí la nota y revisá la fecha.');
+  const rows=await sb(root+'starwater_notes?select=*',{method:'POST',body:{title,due_date:due,created_by:who.user.id},prefer:'return=representation'});return json({record:rows[0]},201);
+ }
+ if(api==='business-note-toggle'){
+  if(!uuid(input?.id)||typeof input.done!=='boolean')fail('Nota inválida.');
+  const rows=await sb(root+'starwater_notes?id=eq.'+input.id+'&select=*',{method:'PATCH',body:{done:input.done,updated_at:new Date().toISOString()},prefer:'return=representation'});
+  if(!rows.length)fail('Nota no disponible.',404);return json({record:rows[0]});
+ }
+ fail('Operación no disponible.',404);
+}

@@ -906,3 +906,21 @@
   to = "/.netlify/functions/gateway?file=oficios-export.js"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/mi-negocio.html"
+  to = "/.netlify/functions/gateway?file=mi-negocio.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mi-negocio.js"
+  to = "/.netlify/functions/gateway?file=mi-negocio.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mi-negocio.css"
+  to = "/.netlify/functions/gateway?file=mi-negocio.css"
+  status = 200
+  force = true

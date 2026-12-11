@@ -51,7 +51,8 @@ test('Star Water abre su espacio comercial y las cuentas de ASADA conservan su d
   if(commercial)assert.equal(elements['sw-status'].textContent,'');
  }
  const menu=html.match(/<div class="sw-nav-section" id="sw-admin-nav" hidden>[\s\S]*?<\/div>/)[0];
- assert.equal((menu.match(/<a /g)||[]).length,2);
+ assert.equal((menu.match(/<a /g)||[]).length,3);
+ assert.match(menu,/href="\/mi-negocio\.html"[^>]*>Mi negocio<\/a>/);
  assert.match(menu,/href="\/herramientas\.html\?perfil=asadas"[^>]*>Gestión de ASADAS<\/a>/);
  assert.match(menu,/href="\/herramientas\.html"[^>]*><span>Propuestas\/Cotizaciones<\/span><\/a>/);
  for(const id of ['cotizaciones','propuestas','contratos','solicitudes']){

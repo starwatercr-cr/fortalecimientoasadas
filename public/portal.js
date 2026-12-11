@@ -14,7 +14,7 @@
  }
  if(trialMode==='vencida'&&$('trial-expired')){$('trial-expired').hidden=false;$('trial-access-link').hidden=true;notify('Su prueba gratuita ha terminado. Puede contratar para continuar.');}
  const login=$('portal-login-form');
- if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/seguimiento-asadas.html','/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>{
+ if(login){const next=new URLSearchParams(location.search).get('return');const allowed=['/mi-negocio.html','/seguimiento-asadas.html','/oficios.html','/atencion-abonados.html','/disponibilidades.html','/minutas.html','/estudio-tecnico.html','/solicitudes-clientes.html','/uso-plataforma.html','/decision-center.html','/morosidad.html','/nuestra-asada.html','/bodega.html','/operacion.html','/equipo.html','/panel-gestion.html','/herramientas.html','/diagnostico.html','/nuestra-agua.html','/nuestras-finanzas.html','/asamblea.html','/calidad.html','/biblioteca.html'];const redirect=d=>{
   if(d.termsPending){location.replace('/condiciones-prueba.html');return;}
   const query=new URLSearchParams(location.search);
   let destination=allowed.includes(next)?next:'/herramientas.html';
