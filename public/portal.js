@@ -7,6 +7,15 @@
  const fields=form=>Object.fromEntries(new FormData(form));
  async function submit(form,route,transform=x=>x,after=()=>{}){const button=form.querySelector('[type=submit]');button.disabled=true;notify('Procesando…');try{await api(route,transform(fields(form)));await after();}catch(e){notify(e.message);}finally{button.disabled=false;}}
  const trialMode=new URLSearchParams(location.search).get('prueba');
+ if(new URLSearchParams(location.search).get('registro')==='solicitud'&&$('registration-request')){
+  $('registration-request').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
+  document.querySelector('h1').textContent='Registre su ASADA.';$('access-intro').textContent='Envíe los datos para solicitar acceso a la plataforma.';
+  $('registration-request-form').addEventListener('submit',async e=>{
+   e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]'),m=$('registration-message');b.disabled=true;m.textContent='Enviando solicitud…';
+   try{const d=fields(f);await api('registration-request',{...d,accept:f.elements.accept.checked});f.reset();m.textContent='Solicitud recibida. Star Water revisará los datos y, si aprueba el acceso, le enviará un correo para crear su contraseña.';f.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);}
+   catch(err){m.textContent=err.message;b.disabled=false;}
+  });return;
+ }
  if(trialMode==='registro'&&$('trial-registration')){
   $('trial-registration').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
   document.querySelector('h1').textContent='Conozca lo que su ASADA puede lograr.';$('access-intro').textContent='Pruebe las herramientas antes de contratar.';
@@ -38,6 +47,22 @@
  const accessSwitch=(id,kind,on,label)=>`<button class="button outline" type="button" role="switch" aria-checked="${on}" aria-label="Acceso de ${safe(label)}" data-id="${safe(id)}" data-kind="${kind}" data-active="${on}"><svg width="44" height="24" viewBox="0 0 44 24" aria-hidden="true" style="vertical-align:middle;margin-inline-end:.5em"><rect width="44" height="24" rx="12" fill="${on?'#087755':'#616c75'}"/><circle cx="${on?32:12}" cy="12" r="8" fill="white"/></svg>${on?'Desactivar':'Activar'}</button>`;
 
  const adminList=$('portal-asadas-list');
+ const registrationInbox=$('registration-inbox');
+ async function loadRegistrationInbox(){
+  if(!registrationInbox)return;
+  const {requests}=await api('admin-registration-list');
+  $('registration-count').textContent=requests.length?'('+requests.length+')':'';
+  registrationInbox.innerHTML=requests.length?requests.map(x=>`<article class="portal-registration-item"><div><h3>${safe(x.asada_name)}</h3><p>Cédula jurídica: ${safe(x.legal_id)} · ${safe(x.contact_name)} · ${safe(x.role)}</p><p><a href="mailto:${encodeURIComponent(x.email)}">${safe(x.email)}</a> · ${safe(x.phone)} · ${new Date(x.created_at).toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica'})}</p></div><div class="access-options"><button class="button primary" data-registration="approve" data-id="${safe(x.id)}" type="button">Aprobar acceso</button><button class="button outline" data-registration="reject" data-id="${safe(x.id)}" type="button">Rechazar</button></div></article>`).join(''):'<p>No hay solicitudes pendientes.</p>';
+ }
+ registrationInbox?.addEventListener('click',async e=>{
+  const btn=e.target.closest('button[data-registration]');if(!btn||accessSaving)return;
+  const action=btn.dataset.registration,id=btn.dataset.id,asada=btn.closest('article')?.querySelector('h3')?.textContent||'esta ASADA';
+  if(!confirm(action==='approve'?'¿Aprobar el acceso de '+asada+' y enviar la invitación por correo?':'¿Rechazar la solicitud de '+asada+'?'))return;
+  accessSaving=true;btn.disabled=true;const status=$('registration-admin-message');status.textContent='Procesando solicitud…';
+  try{await api('admin-registration-decide',{id,action});await Promise.all([loadRegistrationInbox(),loadAdmin()]);status.textContent=action==='approve'?'Acceso aprobado. Se envió una invitación al correo registrado.':'Solicitud rechazada.';}
+  catch(error){status.textContent=error.message;btn.disabled=false;}
+  finally{accessSaving=false;}
+ });
  async function loadAdmin(openId){
   const d=await api('admin-list');
   const open=new Set([...adminList.querySelectorAll('details[open]')].map(x=>x.dataset.asada));
@@ -121,5 +146,5 @@
  const label=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('p'),link=document.createElement('a');title.textContent='Está explorando la plataforma · Prueba gratuita';label.append(title,detail);link.className='button primary';link.textContent='Consultar para contratar';link.href='https://wa.me/50673006172?text='+encodeURIComponent('Hola, quisiera contratar la plataforma para '+who.asada.name+'.');banner.append(label,link);document.querySelector('main')?.prepend(banner);
  const update=()=>{const left=Date.parse(who.asada.trial_ends_at)-Date.now();if(left<=0){location.replace('/acceso.html?prueba=vencida');return;}const hours=Math.ceil(left/3600000);detail.textContent='Le quedan aproximadamente '+hours+' horas. Vence el '+new Date(who.asada.trial_ends_at).toLocaleString('es-CR')+'. Sus registros pertenecen a su espacio privado.';};update();setInterval(update,60000);
  }
-if($('profile-quick-info')&&who.asada){try{const d=await api('profile-data?asada='+encodeURIComponent(who.asada.id)),p=d.profile?.payload;if(p){$('profile-quick-info').textContent=[p.name,'Presidencia: '+(p.president||'por completar'),'Servicios activos: '+(p.users??'por confirmar'),[p.district,p.canton,p.province].filter(Boolean).join(', ')].filter(Boolean).join(' · ');}}catch{$('profile-quick-info').textContent='Abra Nuestra ASADA para consultar o completar la ficha.';}}if($('team-tool-card'))$('team-tool-card').hidden=!(who.admin||who.role==='Administración');if($('portal-user-label'))$('portal-user-label').textContent=who.admin?'Star Water · '+who.email:who.asada.name+' · '+who.role+' · '+who.email;if($('portal-admin-link'))$('portal-admin-link').hidden=!who.admin||!/^\/herramientas(?:\.html)?\/?$/.test(location.pathname);if($('portal-admin')){if(!who.admin){notify('El control de accesos corresponde a Star Water.');return;}$('portal-admin').hidden=false;await loadAdmin();notify('Accesos listos para administrar.');}}).catch(e=>{notify(e.message);});
+if($('profile-quick-info')&&who.asada){try{const d=await api('profile-data?asada='+encodeURIComponent(who.asada.id)),p=d.profile?.payload;if(p){$('profile-quick-info').textContent=[p.name,'Presidencia: '+(p.president||'por completar'),'Servicios activos: '+(p.users??'por confirmar'),[p.district,p.canton,p.province].filter(Boolean).join(', ')].filter(Boolean).join(' · ');}}catch{$('profile-quick-info').textContent='Abra Nuestra ASADA para consultar o completar la ficha.';}}if($('team-tool-card'))$('team-tool-card').hidden=!(who.admin||who.role==='Administración');if($('portal-user-label'))$('portal-user-label').textContent=who.admin?'Star Water · '+who.email:who.asada.name+' · '+who.role+' · '+who.email;if($('portal-admin-link')){const link=$('portal-admin-link');link.hidden=!who.admin||!/^\/herramientas(?:\.html)?\/?$/.test(location.pathname);if(!link.hidden)api('admin-registration-list').then(d=>{if(d.requests.length)link.textContent='Administrar accesos · '+d.requests.length+' pendiente'+(d.requests.length===1?'':'s');}).catch(()=>{});}if($('portal-admin')){if(!who.admin){notify('El control de accesos corresponde a Star Water.');return;}$('portal-admin').hidden=false;await Promise.all([loadAdmin(),loadRegistrationInbox()]);notify('Accesos listos para administrar.');}}).catch(e=>{notify(e.message);});
 })();
