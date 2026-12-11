@@ -12,7 +12,7 @@
   document.querySelector('h1').textContent='Registre su ASADA.';$('access-intro').textContent='Envíe los datos para solicitar acceso a la plataforma.';
   $('registration-request-form').addEventListener('submit',async e=>{
    e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]'),m=$('registration-message');b.disabled=true;m.textContent='Enviando solicitud…';
-   try{const d=fields(f);if(d.legal.replace(/\D/g,'').length!==10){f.elements.legal.focus();throw new Error('La cédula jurídica debe tener 10 dígitos. Puede escribirla con o sin guiones.');}if(d.phone.replace(/\D/g,'').length<8){f.elements.phone.focus();throw new Error('Escriba un teléfono de contacto con al menos 8 dígitos.');}await api('registration-request',{...d,accept:f.elements.accept.checked});f.reset();m.textContent='Solicitud recibida. Star Water revisará los datos y, si aprueba el acceso, le enviará un correo para crear su contraseña.';f.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);}
+   try{const d=fields(f);if(d.legal.replace(/\D/g,'').length!==10){f.elements.legal.focus();throw new Error('La cédula jurídica debe tener 10 dígitos. Puede escribirla con o sin guiones.');}if(d.phone.replace(/\D/g,'').length<8){f.elements.phone.focus();throw new Error('Escriba un teléfono de contacto con al menos 8 dígitos.');}await api('registration-request',{...d,accept:f.elements.accept.checked});f.reset();m.textContent='¡Gracias! Recibimos la solicitud de su ASADA. El equipo de Star Water revisará la información y, si se aprueba el acceso, le enviará un correo para crear su contraseña.';f.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);}
    catch(err){m.textContent=err.message;b.disabled=false;}
   });return;
  }
