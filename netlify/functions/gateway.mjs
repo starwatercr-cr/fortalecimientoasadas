@@ -305,6 +305,12 @@ if(api==='login'&&request.method==='POST'){
    const billingMarker=billingLink&&canManageBilling(who)&&!exploring?'<span id="billing-access" hidden></span>':'';
    return new Response(withIcons(html.replace('<!--asada-example-->',actions).replace('<!--billing-access-->',billingMarker)),{headers:responseHeaders});
   }
+  if(file==='mi-negocio.html'){
+   const [html,css,script]=await Promise.all(['mi-negocio.html','mi-negocio.css','mi-negocio.js'].map(name=>readFile(path.join(root,name),'utf8')));
+   // One authenticated document avoids two more account checks for its CSS and JS.
+   const bundled=html.replace(/<link rel="stylesheet" href="\/mi-negocio\.css\?v=\d+">/,`<style>${css}</style>`).replace(/<script defer src="\/mi-negocio\.js\?v=\d+"><\/script>/,'').replace('</body>',`<script>${script}</script></body>`);
+   return new Response(withIcons(bundled),{headers:responseHeaders});
+  }
   if(file.endsWith('.html'))return new Response(withIcons(await readFile(path.join(root,file),'utf8')),{headers:responseHeaders});
   if(file===poaProposal)responseHeaders['Content-Disposition']='attachment; filename="Propuesta_POA_y_Presupuesto_2027_Star_Water.pdf"';
   const bytes=await readFile(path.join(root,file));return new Response(bytes,{headers:responseHeaders});

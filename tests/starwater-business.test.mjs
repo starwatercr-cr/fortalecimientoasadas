@@ -30,3 +30,12 @@ test('cash expenses cannot masquerade as payment of a study',async()=>{
  const input={kind:'gasto',category:'operacion',description:'Transporte',transaction_date:'2026-12-11',amount_cents:1000,currency:'CRC',engagement_id:id};
  await assert.rejects(starwaterBusiness('business-cash-save',request,context(async()=>{throw Error('unexpected access');},owner,input)),{status:400});
 });
+
+test('opening Mi negocio does not fetch heavy technical proposals until requested',async()=>{
+ const endpoints=[];const sb=async url=>{endpoints.push(url);return [];};
+ const overview=await starwaterBusiness('business-overview',new Request('https://solucionesstarwater.com/api/business-overview'),context(sb));
+ assert.equal(endpoints.length,4);assert.ok(endpoints.every(url=>!url.includes('technical_study_proposals')));
+ assert.deepEqual(overview,{engagements:[],cash:[],inventory:[],notes:[]});
+ const proposals=await starwaterBusiness('business-proposals',new Request('https://solucionesstarwater.com/api/business-proposals'),context(sb));
+ assert.deepEqual(proposals,{proposals:[]});assert.ok(endpoints.at(-1).includes('technical_study_proposals'));
+});

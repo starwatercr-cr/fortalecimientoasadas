@@ -9,14 +9,17 @@ export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,
  const fail=(message,status=400)=>{throw new PublicError(status,message);};
  const method=request.method;
  if(api==='business-overview'&&method==='GET'){
-  const [engagements,cash,inventory,notes,proposals]=await Promise.all([
+  const [engagements,cash,inventory,notes]=await Promise.all([
    sb(root+'starwater_engagements?select=*&order=created_at.desc&limit=1000'),
    sb(root+'starwater_cash?select=*&order=transaction_date.desc,created_at.desc&limit=2000'),
    sb(root+'starwater_inventory?select=*&order=name.asc&limit=1000'),
-   sb(root+'starwater_notes?select=*&order=created_at.desc&limit=500'),
-   sb(root+'technical_study_proposals?select=id,payload,previous_id,created_at&order=created_at.desc&limit=300')
+   sb(root+'starwater_notes?select=*&order=created_at.desc&limit=500')
   ]);
-  return json({engagements,cash,inventory,notes,proposals:proposals.map(p=>({id:p.id,previous_id:p.previous_id,created_at:p.created_at,client:p.payload?.asadaName||'',reference:p.payload?.reference||'',amount_cents:p.payload?.priceCents+(p.payload?.taxMode==='added'?Math.round(p.payload.priceCents*p.payload.taxRateBps/10000):0)}))});
+  return json({engagements,cash,inventory,notes});
+ }
+ if(api==='business-proposals'&&method==='GET'){
+  const proposals=await sb(root+'technical_study_proposals?select=id,payload,previous_id,created_at&order=created_at.desc&limit=300');
+  return json({proposals:proposals.map(p=>({id:p.id,previous_id:p.previous_id,created_at:p.created_at,client:p.payload?.asadaName||'',reference:p.payload?.reference||'',amount_cents:p.payload?.priceCents+(p.payload?.taxMode==='added'?Math.round(p.payload.priceCents*p.payload.taxRateBps/10000):0)}))});
  }
  if(method!=='POST')fail('Operación no disponible.',404);
  const input=await body(request,5000);
