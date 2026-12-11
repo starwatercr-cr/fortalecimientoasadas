@@ -34,8 +34,25 @@ test('cash expenses cannot masquerade as payment of a study',async()=>{
 test('opening Mi negocio does not fetch heavy technical proposals until requested',async()=>{
  const endpoints=[];const sb=async url=>{endpoints.push(url);return [];};
  const overview=await starwaterBusiness('business-overview',new Request('https://solucionesstarwater.com/api/business-overview'),context(sb));
- assert.equal(endpoints.length,4);assert.ok(endpoints.every(url=>!url.includes('technical_study_proposals')));
+ assert.equal(endpoints.length,5);assert.ok(endpoints.every(url=>!url.includes('technical_study_proposals')));
  assert.deepEqual(overview,{engagements:[],cash:[],inventory:[],notes:[]});
  const proposals=await starwaterBusiness('business-proposals',new Request('https://solucionesstarwater.com/api/business-proposals'),context(sb));
  assert.deepEqual(proposals,{proposals:[]});assert.ok(endpoints.at(-1).includes('technical_study_proposals'));
+});
+
+test('inventory uses the quote catalog name and excludes services',async()=>{
+ const sb=async url=>{
+  if(url.includes('commercial_catalog'))return [{code:'MED-01',name:'Medidor actualizado',type:'Producto'}];
+  if(url.includes('starwater_inventory'))return [{id,sku:'MED-01',name:'Nombre anterior',stock:3,min_stock:2}];
+  return [];
+ };
+ const result=await starwaterBusiness('business-overview',new Request('https://solucionesstarwater.com/api/business-overview'),context(sb));
+ assert.deepEqual(result.inventory,[{id,sku:'MED-01',name:'Medidor actualizado',stock:3,min_stock:2}]);
+});
+
+test('stock movements reject products no longer listed as products in the quote catalog',async()=>{
+ const input={item_id:id,direction:'salida',quantity:1,note:'Entrega'};let moved=false;
+ const sb=async url=>{if(url.includes('starwater_inventory'))return [{sku:'MED-01'}];if(url.includes('commercial_catalog'))return [];moved=true;return [];};
+ await assert.rejects(starwaterBusiness('business-stock-move',new Request('https://solucionesstarwater.com/api/business-stock-move',{method:'POST'}),context(sb,owner,input)),{status:409});
+ assert.equal(moved,false);
 });

@@ -9,13 +9,15 @@ export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,
  const fail=(message,status=400)=>{throw new PublicError(status,message);};
  const method=request.method;
  if(api==='business-overview'&&method==='GET'){
-  const [engagements,cash,inventory,notes]=await Promise.all([
+  const [engagements,cash,inventory,notes,products]=await Promise.all([
    sb(root+'starwater_engagements?select=*&order=created_at.desc&limit=1000'),
    sb(root+'starwater_cash?select=*&order=transaction_date.desc,created_at.desc&limit=2000'),
    sb(root+'starwater_inventory?select=*&order=name.asc&limit=1000'),
-   sb(root+'starwater_notes?select=*&order=created_at.desc&limit=500')
+   sb(root+'starwater_notes?select=*&order=created_at.desc&limit=500'),
+   sb(root+'commercial_catalog?select=code,name,type&type=eq.Producto&order=name.asc&limit=1000')
   ]);
-  return json({engagements,cash,inventory,notes});
+  const byCode=new Map(inventory.map(item=>[item.sku,item]));
+  return json({engagements,cash,inventory:products.map(product=>({...(byCode.get(product.code)||{id:null,stock:0,min_stock:0}),sku:product.code,name:product.name})),notes});
  }
  if(api==='business-proposals'&&method==='GET'){
   const proposals=await sb(root+'technical_study_proposals?select=id,payload,previous_id,created_at&order=created_at.desc&limit=300');
@@ -57,13 +59,17 @@ export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,
   const rows=await sb(root+'starwater_cash?id=eq.'+input.id+'&voided_at=is.null&select=id',{method:'PATCH',body:{voided_at:new Date().toISOString()},prefer:'return=representation'});
   if(!rows.length)fail('Movimiento no disponible.',404);return json({ok:true});
  }
- if(api==='business-inventory-save'){
-  const sku=plain(input?.sku,80).toUpperCase(),name=plain(input?.name,160),min=input?.min_stock;
-  if(!sku||!name||!Number.isSafeInteger(min)||min<0||min>1000000)fail('Revisá el producto y su mínimo.');
-  const rows=await sb(root+'starwater_inventory?select=*',{method:'POST',body:{sku,name,min_stock:min},prefer:'return=representation'});return json({record:rows[0]},201);
+ if(api==='business-inventory-minimum'){
+  const min=input?.min_stock;if(!uuid(input?.id)||!Number.isSafeInteger(min)||min<0||min>1000000)fail('Revisá el mínimo del producto.');
+  const rows=await sb(root+'starwater_inventory?id=eq.'+input.id+'&select=id,sku,min_stock',{method:'PATCH',body:{min_stock:min},prefer:'return=representation'});
+  if(!rows.length)fail('Producto no disponible.',404);return json({record:rows[0]});
  }
  if(api==='business-stock-move'){
   if(!uuid(input?.item_id)||!['entrada','salida'].includes(input?.direction)||!Number.isSafeInteger(input?.quantity)||input.quantity<1||input.quantity>1000000||typeof input?.note!=='string'||input.note.length>300)fail('Revisá la cantidad del movimiento.');
+  const [item]=await sb(root+'starwater_inventory?id=eq.'+input.item_id+'&select=sku');
+  if(!item)fail('Producto no disponible.',404);
+  const [product]=await sb(root+'commercial_catalog?code=eq.'+encodeURIComponent(item.sku)+'&type=eq.Producto&select=code');
+  if(!product)fail('Este artículo ya no figura como producto en el cotizador.',409);
   const stock=await sb(root+'rpc/starwater_move_stock',{method:'POST',body:{p_item:input.item_id,p_direction:input.direction,p_quantity:input.quantity,p_note:input.note.trim(),p_actor:who.user.id}});
   return json({stock});
  }
