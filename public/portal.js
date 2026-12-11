@@ -8,7 +8,7 @@
  async function submit(form,route,transform=x=>x,after=()=>{}){const button=form.querySelector('[type=submit]');button.disabled=true;notify('Procesando…');try{await api(route,transform(fields(form)));await after();}catch(e){notify(e.message);}finally{button.disabled=false;}}
  const trialMode=new URLSearchParams(location.search).get('prueba');
  if(new URLSearchParams(location.search).get('registro')==='solicitud'&&$('registration-request')){
-  $('registration-request').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
+  document.querySelector('.access-page')?.classList.add('is-registration');$('registration-request').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
   document.querySelector('h1').textContent='Registre su ASADA.';$('access-intro').textContent='Envíe los datos para solicitar acceso a la plataforma.';
   $('registration-request-form').addEventListener('submit',async e=>{
    e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]'),m=$('registration-message');b.disabled=true;m.textContent='Enviando solicitud…';
@@ -17,7 +17,7 @@
   });return;
  }
  if(trialMode==='registro'&&$('trial-registration')){
-  $('trial-registration').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
+  document.querySelector('.access-page')?.classList.add('is-trial');$('trial-registration').hidden=false;$('portal-login-form').hidden=true;$('trial-access-link').hidden=true;$('direct-access-note').hidden=true;
   document.querySelector('h1').textContent='Conozca lo que su ASADA puede lograr.';$('access-intro').textContent='Pruebe las herramientas antes de contratar.';
   $('trial-register-form').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]'),m=$('trial-message');b.disabled=true;m.textContent='Preparando su acceso…';try{const d=fields(f);if(d.password!==d.repeat)throw new Error('Las contraseñas no coinciden.');const r=await api('trial-register',{...d,accept:f.elements.accept.checked,rights:f.elements.rights.checked,termsVersion:'2026-10-07-v1'});f.elements.password.value='';f.elements.repeat.value='';if(r.ready){location.assign('/condiciones-prueba.html');return;}m.textContent=r.message;f.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);}catch(err){m.textContent=err.message;b.disabled=false;}});return;
  }
