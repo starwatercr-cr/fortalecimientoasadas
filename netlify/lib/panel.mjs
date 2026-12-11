@@ -291,7 +291,8 @@ function validate(kind,p,y,fail){
    const values=line.values.map(n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>1e12)fail('Revise los montos mensuales.');return Math.round(n*100)/100;});
    const notes=line.notes===undefined?Array(12).fill(''):line.notes;
    if(!Array.isArray(notes)||notes.length!==12||notes.some(note=>typeof note!=='string'||note.length>240))fail('Revise las notas mensuales de la proyección.');
-   return {type:line.type,label:line.label.trim(),values,notes:notes.map(note=>note.trim())};
+   if(line.note!==undefined&&(typeof line.note!=='string'||line.note.length>3000))fail('Revise la descripción del concepto.');
+   return {type:line.type,label:line.label.trim(),values,notes:notes.map(note=>note.trim()),note:(line.note||'').trim()};
   });
   return {opening,lines};
  }
