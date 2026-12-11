@@ -36,6 +36,7 @@
 .seo-links a{color:#076d78;font-weight:650;text-underline-offset:3px}
 .seo-home-priority{scroll-margin-top:95px;padding:clamp(32px,4.5vw,56px) 0;background:#fff}
 .seo-home-priority h2{font-size:clamp(1.6rem,2.7vw,2.25rem);margin:0 0 12px;letter-spacing:-.025em}
+.seo-home-intro{max-width:76ch;color:#496771;line-height:1.65;margin:0 0 22px}
 .seo-home-priority .seo-cards article{display:flex;flex-direction:column;justify-content:space-between;gap:12px;border-top:3px solid #0b7d87}
 .seo-regional .seo-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seo-regional .seo-coverage{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:16px 0}
