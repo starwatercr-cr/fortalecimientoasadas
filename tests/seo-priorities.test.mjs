@@ -47,7 +47,7 @@ test('las direcciones públicas alternativas redirigen a las URL canónicas del 
 });
 test('la categoría de cloración enlaza productos reales, se puede rastrear y mide las consultas',()=>{
  const route='/tienda/cloradores-de-agua',html=read(route);
- assert.match(html,/<h1>Dosificadores de cloro y clorímetros en Costa Rica<\/h1>/);
+ assert.match(html,/<h1>Cloradores de agua potable y medidores de cloro<\/h1>/);
  assert(html.includes('rel="canonical" href="'+base+route+'"'));
  for(const name of ['sitemap.xml','sitemap-tienda.xml']){
   assert(readFileSync('public/'+name,'utf8').includes('<loc>'+base+route+'</loc>'));
@@ -58,7 +58,7 @@ test('la categoría de cloración enlaza productos reales, se puede rastrear y m
  const schema=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
  assert(schema['@graph'].some(item=>item['@type']==='BreadcrumbList'));
  const items=schema['@graph'].find(item=>item['@type']==='ItemList').itemListElement;
- assert.equal(items.length,4);
+ assert.equal(items.length,5);
  for(const {url} of items){
   const link=new URL(url).pathname;
   assert(existsSync('public'+link));
