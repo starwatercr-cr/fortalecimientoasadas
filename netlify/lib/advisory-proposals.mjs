@@ -46,6 +46,10 @@ export async function advisoryProposals(api,request,{sb,authorized,sessionToken,
     if(!created)fail('Ese código ya existe. Cargalo para editarlo.',409);
     return json({item:created},201);
    }
+   if(item.type==='Servicio'){
+    const [inventory]=await sb('/rest/v1/starwater_inventory?sku=eq.'+encodeURIComponent(item.code)+'&select=stock');
+    if(inventory?.stock>0)fail('Este producto tiene existencias. Registrá las salidas antes de cambiarlo a servicio.',409);
+   }
    const q=new URLSearchParams({code:'eq.'+item.code,revision:'eq.'+revision,select:catalogSelect});
    const [updated]=await sb(catalog+'?'+q,{method:'PATCH',body:{...item,revision:revision+1},prefer:'return=representation'});
    if(!updated)fail('El producto cambió. Volvé a cargarlo antes de guardar.',409);

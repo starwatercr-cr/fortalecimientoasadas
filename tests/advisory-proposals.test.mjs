@@ -111,6 +111,13 @@ test('el catálogo comercial usa códigos únicos y protege la edición por revi
  assert.equal(updated.revision,2);assert.equal(updated.price,21500);assert.equal(updated.tax,0);
 });
 
+test('un producto con existencias no se convierte en servicio',async()=>{
+ const item={code:'MED-001',name:'Medidor',type:'Servicio',unit:'servicio',price:20000,tax:13};let updated=false;
+ const sb=async(route,options)=>{if(route.startsWith('/rest/v1/starwater_inventory?'))return [{stock:3}];if(options?.method==='PATCH')updated=true;return [];};
+ await assert.rejects(call('catalog?kind=commercial',{item,revision:1},deps({admin:true},sb)),e=>e.status===409);
+ assert.equal(updated,false);
+});
+
 test('la cotización conserva el código y aplica el IVA por línea, incluidas las líneas antiguas',()=>{
  const item={name:'Medidor de agua',type:'Producto',unit:'unidad',price:20000,quantity:1,tax:13};
  const quote={name:'Cliente de prueba',date:'2026-12-05',validity:15,items:[item,{...item,code:'med-001',tax:0}]};

@@ -30,8 +30,7 @@
 .cq-product-list .cq-record h3{font-size:16px;margin:2px 0}
 .cq-product-code{font-size:12px;font-weight:700;color:#126571;overflow-wrap:anywhere}
 .cq-product-more{margin-top:12px}
-.cq-product-editor{margin:14px 0;padding:12px;border:1px solid #dce6e9;border-radius:10px;background:#f7fafb}
-#cq-catalog-title{font-size:17px}
+.cq-manage-link{display:inline-flex;align-items:center;color:#126571;font-size:13px;font-weight:700;text-decoration:none;margin:0 0 8px}.cq-manage-link:hover{text-decoration:underline}
 /* Commercial quote sheet */
 .cq-sheet-meta{display:grid;grid-template-columns:minmax(220px,2fr) minmax(140px,.8fr) minmax(170px,1fr);gap:16px;align-items:end}
 .cq-sheet .cq-disclosure{margin-top:12px}
@@ -88,7 +87,7 @@
 <p id="cq-access" role="status">Verificando acceso administrativo…</p><div id="cq-workspace" hidden>
 <div class="cq-views" role="group" aria-label="Vistas del cotizador">
   <button type="button" id="cq-view-quote" aria-controls="cq-quote-panel" aria-pressed="true">Cotizador</button>
-  <button type="button" id="cq-view-products" aria-controls="cq-product-panel" aria-pressed="false">Mis productos</button>
+  <button type="button" id="cq-view-products" aria-controls="cq-product-panel" aria-pressed="false">Elegir productos</button>
 </div>
 <div id="cq-quote-panel">
 <form id="cq-form" class="cq-card cq-sheet">
@@ -124,7 +123,7 @@
     <p id="cq-code-status" class="cq-help" role="status"></p>
     <div class="cq-quote-tools">
       <button type="button" id="cq-add">+ Agregar fila</button>
-      <button type="button" class="cq-quiet-button" id="cq-open-products">Ver mis productos</button>
+      <button type="button" class="cq-quiet-button" id="cq-open-products">Buscar producto</button>
     </div>
   </div>
   <div class="cq-sheet-bottom">
@@ -160,36 +159,8 @@
 </div>
 <section id="cq-product-panel" aria-labelledby="cq-product-title" hidden>
   <div class="cq-card">
-    <h2 id="cq-product-title">Mis productos y servicios</h2>
-<details class="cq-product-editor sw-saved-archive" id="cq-catalog">
-  <summary>
-    <span class="archive-heading">
-      <span class="archive-title" id="cq-catalog-title">Nuevo producto o servicio</span>
-    </span>
-    <span class="archive-toggle"><span class="archive-open">Abrir ficha</span><span class="archive-close">Ocultar</span></span>
-  </summary>
-  <div class="archive-body">
-    <form id="cq-catalog-form">
-      <fieldset class="cq-catalog-fields">
-        <div class="cq-form-grid">
-          <label>Código<input name="code" maxlength="40" placeholder="Ej. MED-001" required></label>
-          <label class="cq-wide">Nombre<input name="name" maxlength="130" placeholder="Ej. Medidor de ½″ para agua potable" required></label>
-          <label>Tipo<select name="type"><option>Producto</option><option>Servicio</option></select></label>
-          <label>Unidad<select name="unit"></select></label>
-          <label>Precio unitario sin IVA (₡)<input name="price" type="number" min=".01" max="1000000000" step=".01" required></label>
-          <label>IVA predeterminado<select name="tax"><option value="13">13 %</option><option value="0">0 % · Exonerado / no sujeto</option></select></label>
-          <label class="cq-wide">Detalle / especificación<textarea name="description" maxlength="250"></textarea></label>
-        </div>
-        <p class="cq-help">Podés ajustar el precio y el IVA de cada línea al cotizar.</p>
-        <div class="cq-catalog-actions">
-          <button class="cq-primary" type="submit" id="cq-catalog-save">Guardar en el catálogo</button>
-          <button type="button" id="cq-catalog-new">Nueva ficha</button>
-        </div>
-      </fieldset>
-    </form>
-    <p class="cq-help" id="cq-catalog-status" role="status"></p>
-  </div>
-</details>
+    <p class="cq-help">Buscá un producto o servicio del catálogo de Mi negocio y agregalo a esta cotización. Podés ajustar el precio en esta cotización sin cambiar su ficha.</p>
+    <a class="cq-manage-link" href="/mi-negocio.html#productos">Administrar productos en Mi negocio ↗</a>
     <form class="cq-add" id="cq-product-search-form">
       <label>Buscar por código o nombre<input type="search" id="cq-product-query" maxlength="100" placeholder="Ej. MED-001 o medidor"></label>
       <button type="submit">Buscar</button>

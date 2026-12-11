@@ -1,4 +1,4 @@
-import {units,normalizeCommercial,validReference,totals,lineAmounts,money,commercialFilename,normalizeCatalogItem,productCode} from './commercial-quote-model.js';
+import {units,normalizeCommercial,validReference,totals,lineAmounts,money,commercialFilename,productCode} from './commercial-quote-model.js';
 import {makeCommercialPDF} from './commercial-quote-pdf.js';
 const $=id=>document.getElementById(id),form=$('cq-form'),lines=$('cq-lines'),list=$('cq-list'),today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'}),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let id=crypto.randomUUID(),reference='',editing=null,rows=[],offset=0,busy=false,loading=false,dirty=false;
@@ -77,15 +77,11 @@ $('cq-add').addEventListener('click',()=>{
  const row=add();
  if(row){dirty=true;row.querySelector('[data-field="code"]').focus();}
 });
-const catalogForm=$('cq-catalog-form'),catalogFields=catalogForm.elements;
-const catalogStatus=$('cq-catalog-status'),codeStatus=$('cq-code-status');
-const catalogFieldset=catalogForm.querySelector('fieldset');
+const codeStatus=$('cq-code-status');
 const productList=$('cq-product-list'),productStatus=$('cq-product-status'),productMore=$('cq-product-more');
-const productQuery=$('cq-product-query'),catalogDetails=$('cq-catalog');
+const productQuery=$('cq-product-query');
 const itemFields=['code','name','type','description','unit','price','tax'];
-let catalogRevision=null;
-let products=[],productSearch='',productRequest=0,productOffset=0,productsLoaded=false;
-catalogFields.unit.innerHTML=options(units,'unidad');
+let products=[],productSearch='',productRequest=0,productOffset=0,productsLoaded=false,productTimer;
 function showView(isProducts){
  $('cq-view-quote').setAttribute('aria-pressed',String(!isProducts));
  $('cq-view-products').setAttribute('aria-pressed',String(isProducts));
@@ -101,7 +97,6 @@ function drawProducts(){
    <p><strong>${money(item.price)}</strong> por ${esc(item.unit)} sin IVA · IVA ${item.tax} %</p></div>
    <div class="cq-record-actions">
     <button type="button" class="cq-primary" data-catalog-use="${code}">Agregar al cotizador</button>
-    <button type="button" data-catalog-edit="${code}" aria-label="Editar ${name}">Editar</button>
    </div>
   </article>`;
  }).join('');
@@ -131,65 +126,21 @@ $('cq-view-quote').addEventListener('click',()=>showView(false));
 $('cq-view-products').addEventListener('click',()=>showView(true));
 $('cq-open-products').addEventListener('click',()=>{showView(true);productQuery.focus();});
 $('cq-product-search-form').addEventListener('submit',e=>{e.preventDefault();refreshProducts(productQuery.value.trim());});
-productQuery.addEventListener('input',()=>{if(!productQuery.value.trim()&&productSearch)refreshProducts('');});
+productQuery.addEventListener('input',()=>{clearTimeout(productTimer);productTimer=setTimeout(()=>refreshProducts(productQuery.value.trim()),180);});
 productMore.addEventListener('click',()=>refreshProducts(productSearch,true));
 productList.addEventListener('click',e=>{
- const button=e.target.closest('[data-catalog-use],[data-catalog-edit]');
+ const button=e.target.closest('[data-catalog-use]');
  if(!button)return;
- const item=products.find(row=>row.code===(button.dataset.catalogUse||button.dataset.catalogEdit));
+ const item=products.find(row=>row.code===button.dataset.catalogUse);
  if(!item)return;
- if(button.dataset.catalogEdit){
-  if(catalogFieldset.disabled)return;
-  showCatalogItem(item);
-  catalogDetails.open=true;
-  catalogStatus.textContent='';
-  catalogFields.name.focus();
-  return;
- }
  if(busy){productStatus.textContent='Esperá a que termine la operación de la cotización.';return;}
  if(lines.children.length>=25){productStatus.textContent='La cotización ya tiene 25 líneas.';return;}
  showView(false);
  if(addQuoteItem({...empty,...item},'quantity'))codeStatus.textContent=item.code+' · '+item.name+' se agregó a la cotización.';
 });
-function showCatalogItem(item){
- for(const name of itemFields)catalogFields[name].value=item[name];
- catalogFields.code.readOnly=true;
- catalogRevision=item.revision;
- $('cq-catalog-title').textContent='Editar producto o servicio';
- $('cq-catalog-save').textContent='Guardar cambios';
-}
 async function lookup(code){
  return (await api('catalog?'+new URLSearchParams({code:productCode(code)}))).item;
 }
-async function catalogAction(action){
- if(catalogFieldset.disabled)return;
- catalogFieldset.disabled=true;
- catalogStatus.textContent='Procesando…';
- try{await action();}catch(e){catalogStatus.textContent=e.message;}
- finally{catalogFieldset.disabled=false;}
-}
-$('cq-catalog-new').addEventListener('click',()=>{
- catalogForm.reset();
- catalogFields.code.readOnly=false;
- catalogRevision=null;
- $('cq-catalog-title').textContent='Nuevo producto o servicio';
- $('cq-catalog-save').textContent='Guardar en el catálogo';
- catalogStatus.textContent='';
- catalogFields.code.focus();
-});
-catalogForm.addEventListener('submit',e=>{
- e.preventDefault();
- catalogAction(async()=>{
-  const item=Object.fromEntries(itemFields.map(key=>[key,catalogFields[key].value]));
-  const normalized=normalizeCatalogItem({...item,price:Number(item.price),tax:Number(item.tax)});
-  const saved=await api('catalog',{item:normalized,revision:catalogRevision});
-  showCatalogItem(saved.item);
-  suggestedItems.clear();
-  codeOptions.replaceChildren();
-  catalogStatus.textContent=saved.item.code+' · '+saved.item.name+' se guardó en el catálogo.';
-  refreshProducts();
- });
-});
 const codeOptions=$('cq-code-options');
 let suggestedItems=new Map(),suggestionTimer,suggestionRequest=0;
 const pendingCodes=new WeakMap();
@@ -264,4 +215,5 @@ list.addEventListener('click',async e=>{const b=e.target.closest('[data-edit],[d
 const b64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(blob);});
 form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;let p;try{p=read();}catch(err){notice(err.message,true);return;}const save=e.submitter?.id==='cq-save';lock(true);notice(save?'Guardando el documento…':'Preparando PDF…');try{if(!reference){const assigned=await api('number',{id});if(!validReference(assigned.reference))throw Error('No se pudo asignar el número de cotización.');reference=assigned.reference;update();}p=normalizeCommercial(p,reference);const pdf=await makeCommercialPDF(p,reference);if(save){const result=await api('save',{id,revision:editing?.revision??null,proposal:p,pdf:await b64(pdf)});editing=result.row;dirty=false;$('cq-save').textContent='Guardar cambios';notice('Cotización guardada. Puede descargarla desde el archivo comercial.');await refresh();}else{const url=URL.createObjectURL(pdf),a=document.createElement('a');a.href=url;a.download=commercialFilename(p);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('PDF descargado sin guardar los datos del cliente ni enviar la cotización.');}}catch(err){notice(err.message,true);}finally{lock(false);}});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&productsLoaded)refreshProducts(productQuery.value.trim());});
 (async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'}),who=await r.json();if(!r.ok||who.admin!==true||who.external===true)throw Error('Esta herramienta es exclusiva de la Administración de Star Water.');reset();$('cq-workspace').hidden=false;$('cq-access').hidden=true;if(location.hash==='#productos')showView(true);refresh();}catch(e){$('cq-access').textContent=e.message;}})();
