@@ -95,9 +95,13 @@ a.star-card:hover .star-card-link {
 .star-solutions .actions{margin:18px 0 0}
 .star-solutions + .section{padding-block:clamp(38px,5vw,64px)}
 
+/* A consistent reading rhythm across the public pages. */
+main > .section:not(.hero-water):not(.consult-hero):not(.fugas-hero):not(.star-solutions):not(.star-solutions + .section){padding-block:clamp(52px,5vw,72px)}
+
 @media(max-width:760px){
   .star-solutions{padding-block:38px 20px}
   .star-solutions + .section{padding-block:34px 46px}
+  main > .section:not(.hero-water):not(.consult-hero):not(.fugas-hero):not(.star-solutions):not(.star-solutions + .section){padding-block:46px}
 }
 
 @media (max-width: 620px) {
