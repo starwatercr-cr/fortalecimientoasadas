@@ -260,7 +260,7 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
    if(!doc||doc.filename!==docRef.name||doc.type!==docRef.type)fail('El adjunto no pertenece a esta ASADA.',403);
   }
  }
- if(new TextEncoder().encode(JSON.stringify(payload)).length>(input.kind==='project'?50000:10000))fail('El registro es demasiado extenso. Reduzca las observaciones o la cantidad de fuentes.',413);
+ if(new TextEncoder().encode(JSON.stringify(payload)).length>(input.kind==='project'?50000:input.kind==='cash_projection'?90000:10000))fail('El registro es demasiado extenso. Reduzca las observaciones o la cantidad de fuentes.',413);
  const row={payload,updated_by:who.user.id,updated_at:new Date().toISOString()};
  let result;
  if(old){result=await sb('/rest/v1/panel_records?'+scope+'&id=eq.'+old.id+'&version=eq.'+input.version+'&deleted=eq.false',{method:'PATCH',body:{...row,version:input.version+1,deleted:input.archive===true},prefer:'return=representation'});if(!result.length)fail('Otra persona actualizó este registro. Recargue los datos antes de editarlo.',409);}
@@ -289,7 +289,9 @@ function validate(kind,p,y,fail){
   const lines=p.lines.map(line=>{
    if(!line||!['in','out'].includes(line.type)||typeof line.label!=='string'||!line.label.trim()||line.label.length>60||!Array.isArray(line.values)||line.values.length!==12)fail('Revise el nombre y los 12 meses de cada rubro.');
    const values=line.values.map(n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>1e12)fail('Revise los montos mensuales.');return Math.round(n*100)/100;});
-   return {type:line.type,label:line.label.trim(),values};
+   const notes=line.notes===undefined?Array(12).fill(''):line.notes;
+   if(!Array.isArray(notes)||notes.length!==12||notes.some(note=>typeof note!=='string'||note.length>240))fail('Revise las notas mensuales de la proyección.');
+   return {type:line.type,label:line.label.trim(),values,notes:notes.map(note=>note.trim())};
   });
   return {opening,lines};
  }
