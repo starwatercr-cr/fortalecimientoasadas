@@ -194,11 +194,11 @@ function projectionEditor(){
  if(!canEdit)return;
  const record=items('cash_projection')[0],p=record?.payload||projectionDefaults(),editor=$('#sw-editor');
  const group=(type,title)=>'<h3>'+title+'</h3><div class="sw-table-wrap sw-cash-wrap" tabindex="0" role="region" aria-label="'+title+'"><table class="sw-cash-table"><thead><tr><th scope="col">Concepto</th>'+months.map(m=>'<th scope="col">'+m+'</th>').join('')+'<th scope="col">Repetir monto</th><th scope="col">Acciones</th></tr></thead><tbody data-lines="'+type+'"></tbody></table></div><button class="sw-btn" type="button" data-projection-add="'+type+'">Agregar '+(type==='in'?'ingreso':'gasto')+'</button>';
- editor.innerHTML='<h2>Editar flujo proyectado · '+year+'</h2><form id="sw-projection-form"><p>Use el mes esperado de cobro o pago. Puede cambiar el nombre de cualquier rubro.</p>'+amount('opening','Saldo inicial estimado ₡',p.opening).replace('min="0"','min="-1000000000000"')+group('in','Ingresos esperados')+group('out','Egresos esperados')+'<p id="sw-error" role="alert"></p><div class="sw-head"><button class="sw-btn primary" type="submit">Guardar proyección</button><button class="sw-btn" type="button" data-cancel>Cancelar</button></div></form>';
+ editor.innerHTML='<h2>Editar flujo proyectado · '+year+'</h2><form id="sw-projection-form"><p>Use el mes esperado de cobro o pago. Puede cambiar el nombre de cualquier rubro y agregar una nota privada a cada monto.</p>'+amount('opening','Saldo inicial estimado ₡',p.opening).replace('min="0"','min="-1000000000000"')+group('in','Ingresos esperados')+group('out','Egresos esperados')+'<p id="sw-error" role="alert"></p><div class="sw-head"><button class="sw-btn primary" type="submit">Guardar proyección</button><button class="sw-btn" type="button" data-cancel>Cancelar</button></div></form>';
  const f=$('#sw-projection-form');
- const add=(type,line={label:'',values:Array(12).fill(0)})=>{
+ const add=(type,line={label:'',values:Array(12).fill(0),notes:Array(12).fill('')})=>{
   const row=document.createElement('tr');
-  row.innerHTML='<th scope="row"><input data-label aria-label="Nombre del rubro" maxlength="60" required value="'+esc(line.label)+'"></th>'+line.values.map((n,i)=>'<td><input data-value aria-label="'+months[i]+' · monto en colones" style="min-width:7rem" type="number" min="0" max="1000000000000" step="0.01" value="'+(n||'')+'"></td>').join('')+
+  row.innerHTML='<th scope="row"><input data-label aria-label="Nombre del rubro" maxlength="60" required value="'+esc(line.label)+'"></th>'+line.values.map((n,i)=>{const note=line.notes?.[i]||'';return '<td><input data-value aria-label="'+months[i]+' · monto en colones" style="min-width:7rem" type="number" min="0" max="1000000000000" step="0.01" value="'+(n||'')+'"><details class="sw-projection-note"><summary>'+ (note?'Ver nota':'Añadir nota') +'</summary><textarea data-note aria-label="Nota de '+months[i]+'" maxlength="240" rows="3" placeholder="¿Qué incluye este monto?">'+esc(note)+'</textarea></details></td>';}).join('')+
   '<td><select data-source aria-label="Mes de origen">'+months.slice(0,-1).map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('')+'</select> <button type="button" class="sw-btn" data-projection-repeat>Copiar a meses siguientes</button></td><td><button type="button" class="sw-btn" data-projection-remove>Quitar</button></td>';
   f.querySelector('[data-lines="'+type+'"]').append(row);return row;
  };
@@ -216,7 +216,7 @@ function projectionEditor(){
  };
  f.onsubmit=ev=>{
   ev.preventDefault();if(busy||loading)return;
-  const lines=[...f.querySelectorAll('[data-lines]')].flatMap(body=>[...body.rows].map(row=>({type:body.dataset.lines,label:row.querySelector('[data-label]').value.trim(),values:[...row.querySelectorAll('[data-value]')].map(i=>Number(i.value))})));
+  const lines=[...f.querySelectorAll('[data-lines]')].flatMap(body=>[...body.rows].map(row=>({type:body.dataset.lines,label:row.querySelector('[data-label]').value.trim(),values:[...row.querySelectorAll('[data-value]')].map(i=>Number(i.value)),notes:[...row.querySelectorAll('[data-note]')].map(i=>i.value.trim())})));
   if(!lines.length||lines.some(x=>!x.label)){$('#sw-error').textContent='Agregue al menos un rubro y complete su nombre.';return;}
   save('cash_projection',{opening:Number(f.elements.opening.value),lines},record);
  };
