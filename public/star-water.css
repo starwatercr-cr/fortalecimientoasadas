@@ -90,6 +90,16 @@ a.star-card:hover .star-card-link {
   scroll-margin-top: 7rem;
 }
 
+/* Keep the platform overview connected to the next section. */
+.star-solutions{padding-block:clamp(42px,5vw,68px) 28px}
+.star-solutions .actions{margin:18px 0 0}
+.star-solutions + .section{padding-block:clamp(38px,5vw,64px)}
+
+@media(max-width:760px){
+  .star-solutions{padding-block:38px 20px}
+  .star-solutions + .section{padding-block:34px 46px}
+}
+
 @media (max-width: 620px) {
   .star-card-grid {
     grid-template-columns: 1fr;
