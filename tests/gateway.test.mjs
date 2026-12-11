@@ -81,6 +81,12 @@ test('todos los documentos de la biblioteca se entregan con sesión y permanecen
  }
 });
 test('inicio usa cookie HttpOnly y no expone tokens al navegador',async()=>{mock();const r=await handler(req('api=login',{email:'user@example.test',password:'a long test password'}));assert.equal(r.status,200);const set=r.headers.get('set-cookie');assert(set.includes('HttpOnly')&&set.includes('Secure')&&set.includes('SameSite=Lax'));assert.equal((await r.json()).access_token,undefined);});
+test('un rechazo de contraseña ofrece una explicación sin revelar si el correo existe',async()=>{
+ globalThis.fetch=async(url)=>{const u=new URL(url);if(u.pathname==='/auth/v1/token')return Response.json({error_code:'invalid_credentials'},{status:400});throw Error('Unexpected endpoint');};
+ const response=await handler(req('api=login',{email:'persona@example.test',password:'incorrecta'},''));
+ assert.equal(response.status,401);
+ assert.match((await response.json()).error,/Correo o contraseña incorrectos/);
+});
 test('solicitud desde otro sitio no inicia ni cambia sesión',async()=>{const request=new Request('https://example.netlify.app/.netlify/functions/gateway?api=login',{method:'POST',headers:{origin:'https://attacker.test'},body:'{}'});assert.equal((await handler(request)).status,403);});
 test('rutas arbitrarias y recorridos de directorio no entregan archivos',async()=>{for(const f of ['../public/index.html','../../etc/passwd','assets/../../.env'])assert.equal((await handler(req('file='+encodeURIComponent(f)))).status,404);});
 test('sin configuración falla cerrado; nunca entrega herramientas',async()=>{const previous=process.env.SUPABASE_URL;delete process.env.SUPABASE_URL;try{assert.equal((await handler(req('file=herramientas.html'))).status,503);}finally{process.env.SUPABASE_URL=previous;}});
