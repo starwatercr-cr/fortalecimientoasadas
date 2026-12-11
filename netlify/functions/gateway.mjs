@@ -182,9 +182,15 @@ async function dispatch(request,authorize=authorizeToken){
     return json({ok:true,ready:false,message:'Revise su correo para confirmar el acceso. Después ingrese con su correo y contraseña. Los 5 días comienzan con su primer ingreso.'},201);
    }
    if(api==='registration-request'&&request.method==='POST'){
-    const input=await body(request,4096),email=text(input.email,254).toLowerCase(),name=text(input.name,160),contact=text(input.contact,120),phone=text(input.phone,30),legal=text(input.legal,30).replace(/[\s-]/g,''),role=input.role;
+    const input=await body(request,4096),email=text(input.email,254).toLowerCase(),name=text(input.name,160),contact=text(input.contact,120),phone=text(input.phone,30),legal=text(input.legal,30).replace(/\D/g,''),role=input.role;
     if(input.website)return json({ok:true},201); // Honeypot for automated form submissions.
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<3||contact.length<3||!/^[0-9]{10}$/.test(legal)||phone.replace(/\D/g,'').length<8||!['Administración','Junta Directiva'].includes(role)||input.accept!==true)throw new PublicError(400,'Revise los datos de la ASADA y confirme que está autorizado para enviar la solicitud.');
+    if(name.length<3)throw new PublicError(400,'Escriba el nombre completo de la ASADA.');
+    if(!/^[0-9]{10}$/.test(legal))throw new PublicError(400,'La cédula jurídica debe tener 10 dígitos. Puede escribirla con o sin guiones.');
+    if(contact.length<3)throw new PublicError(400,'Escriba el nombre de la persona encargada.');
+    if(phone.replace(/\D/g,'').length<8)throw new PublicError(400,'Escriba un teléfono de contacto con al menos 8 dígitos.');
+    if(!['Administración','Junta Directiva'].includes(role))throw new PublicError(400,'Seleccione su función en la ASADA.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new PublicError(400,'Revise el correo electrónico para recibir el acceso.');
+    if(input.accept!==true)throw new PublicError(400,'Confirme que está autorizado para enviar la solicitud.');
     const since=new Date(Date.now()-3600000).toISOString();
     const recent=await sb('/rest/v1/platform_registration_requests?select=id&created_at=gte.'+encodeURIComponent(since),{count:true,prefer:'count=exact'});
     if(recent>=50)throw new PublicError(429,'Hay muchas solicitudes. Intente más tarde.');

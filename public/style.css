@@ -169,3 +169,5 @@ main :is(.level-photo,.pipe-photo){margin:12px 0}
 @media(min-width:761px) and (max-width:1350px){.home-header.is-scrolled .nav{min-height:68px}.home-header.is-scrolled .brand{width:150px}}
 @media(max-width:760px){.home-header.is-scrolled .nav{min-height:66px}.home-header.is-scrolled .brand{width:138px}}
 @media(prefers-reduced-motion:reduce){.home-header,.home-header .nav,.home-header .brand,.home-header .platform-entry{transition:none}}
+
+.access-page .access-field-hint{font-size:.8rem;font-weight:400;color:#627c80;line-height:1.4}

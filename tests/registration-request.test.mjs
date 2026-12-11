@@ -49,3 +49,12 @@ test('registro público queda pendiente y sólo una persona administradora puede
  assert.equal(status,'approved');assert.equal(userCreated,true);assert.equal(asadaActive,true);
  assert(calls.some(c=>c.path==='/rest/v1/memberships'&&c.method==='POST'&&c.body.asada_id===ASADA));
 });
+
+test('registro identifica el dato incorrecto antes de guardar una solicitud',async()=>{
+ let requests=0;globalThis.fetch=async()=>{requests++;throw Error('No debería consultar la base');};
+ const legal=await handler(req('registration-request',{...payload,legal:'3-002-12345'}));
+ assert.equal(legal.status,400);assert.match((await legal.json()).error,/cédula jurídica.*10 dígitos/i);
+ const phone=await handler(req('registration-request',{...payload,phone:'12345'}));
+ assert.equal(phone.status,400);assert.match((await phone.json()).error,/teléfono.*8 dígitos/i);
+ assert.equal(requests,0);
+});
