@@ -23,6 +23,13 @@ export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,
   const proposals=await sb(root+'technical_study_proposals?select=id,payload,previous_id,created_at&order=created_at.desc&limit=300');
   return json({proposals:proposals.map(p=>({id:p.id,previous_id:p.previous_id,created_at:p.created_at,client:p.payload?.asadaName||'',reference:p.payload?.reference||'',amount_cents:p.payload?.priceCents+(p.payload?.taxMode==='added'?Math.round(p.payload.priceCents*p.payload.taxRateBps/10000):0)}))});
  }
+ if(api==='business-procurement-data'&&method==='GET'){
+  const [suppliers,moves]=await Promise.all([
+   sb(root+'starwater_suppliers?select=*&order=name.asc&limit=500'),
+   sb(root+'starwater_stock_moves?select=*&order=movement_date.desc,created_at.desc&limit=1000')
+  ]);
+  return json({suppliers,moves});
+ }
  if(method!=='POST')fail('Operación no disponible.',404);
  const input=await body(request,5000);
  if(api==='business-engagement-save'){
@@ -64,14 +71,38 @@ export async function starwaterBusiness(api,request,{sb,authorized,sessionToken,
   const rows=await sb(root+'starwater_inventory?id=eq.'+input.id+'&select=id,sku,min_stock',{method:'PATCH',body:{min_stock:min},prefer:'return=representation'});
   if(!rows.length)fail('Producto no disponible.',404);return json({record:rows[0]});
  }
+ if(api==='business-inventory-settings'){
+  const min=input?.min_stock,target=input?.target_stock,supplier=input?.supplier_id||null;
+  if(!uuid(input?.id)||!Number.isSafeInteger(min)||!Number.isSafeInteger(target)||min<0||target<min||target>1000000||supplier&&!uuid(supplier))fail('Revisá el mínimo, la cantidad deseada y el proveedor.');
+  if(supplier){const rows=await sb(root+'starwater_suppliers?id=eq.'+supplier+'&active=eq.true&select=id');if(!rows.length)fail('Seleccione un proveedor activo.',409);}
+  const rows=await sb(root+'starwater_inventory?id=eq.'+input.id+'&select=id,sku,min_stock,target_stock,supplier_id',{method:'PATCH',body:{min_stock:min,target_stock:target,supplier_id:supplier},prefer:'return=representation'});
+  if(!rows.length)fail('Producto no disponible.',404);return json({record:rows[0]});
+ }
+ if(api==='business-supplier-save'){
+  const fields={name:160,contact:160,phone:50,email:254,terms:500,lead_time:160,notes:1000},record={};
+  for(const [key,max] of Object.entries(fields)){if(typeof input?.[key]!=='string'||input[key].length>max)fail('Revisá los datos del proveedor.');record[key]=input[key].trim();}
+  if(!record.name||record.email&&!/^\S+@\S+\.\S+$/.test(record.email)||input.id&&!uuid(input.id)||input.active!==undefined&&typeof input.active!=='boolean')fail('Revisá el nombre y el correo del proveedor.');
+  record.updated_at=new Date().toISOString();
+  if(input.id){
+   if(input.active===false){const linked=await sb(root+'starwater_inventory?supplier_id=eq.'+input.id+'&select=id&limit=1');if(linked.length)fail('Asigná otro proveedor a los productos antes de desactivarlo.',409);}
+   const rows=await sb(root+'starwater_suppliers?id=eq.'+input.id+'&select=*',{method:'PATCH',body:{...record,active:input.active!==false},prefer:'return=representation'});
+   if(!rows.length)fail('Proveedor no disponible.',404);return json({record:rows[0]});
+  }
+  const rows=await sb(root+'starwater_suppliers?select=*',{method:'POST',body:{...record,created_by:who.user.id},prefer:'return=representation'});
+  return json({record:rows[0]},201);
+ }
  if(api==='business-stock-move'){
-  if(!uuid(input?.item_id)||!['entrada','salida'].includes(input?.direction)||!Number.isSafeInteger(input?.quantity)||input.quantity<1||input.quantity>1000000||typeof input?.note!=='string'||input.note.length>300)fail('Revisá la cantidad del movimiento.');
-  const [item]=await sb(root+'starwater_inventory?id=eq.'+input.item_id+'&select=sku');
+  const date=input?.movement_date,actor=input?.responsible,reference=input?.reference||'',supplier=input?.supplier_id||null;
+  const currentDay=new Date().toLocaleDateString('en-CA',{timeZone:'America/Costa_Rica'});
+  if(!uuid(input?.item_id)||!uuid(input?.request_id)||!['entrada','salida'].includes(input?.direction)||!Number.isSafeInteger(input?.quantity)||input.quantity<1||input.quantity>1000000||!isDate(date)||date>currentDay||typeof input?.note!=='string'||!input.note.trim()||input.note.length>300||typeof actor!=='string'||!actor.trim()||actor.length>160||typeof reference!=='string'||reference.length>160||supplier&&(!uuid(supplier)||input.direction!=='entrada'))fail('Revisá la fecha, cantidad, responsable y motivo del movimiento.');
+  const [item]=await sb(root+'starwater_inventory?id=eq.'+input.item_id+'&select=sku,stock');
   if(!item)fail('Producto no disponible.',404);
   const [product]=await sb(root+'commercial_catalog?code=eq.'+encodeURIComponent(item.sku)+'&type=eq.Producto&select=code');
   if(!product)fail('Este artículo ya no figura como producto en el cotizador.',409);
-  const stock=await sb(root+'rpc/starwater_move_stock',{method:'POST',body:{p_item:input.item_id,p_direction:input.direction,p_quantity:input.quantity,p_note:input.note.trim(),p_actor:who.user.id}});
-  return json({stock});
+  if(input.direction==='salida'&&input.quantity>item.stock)fail('La salida supera las existencias disponibles.',409);
+  if(supplier){const rows=await sb(root+'starwater_suppliers?id=eq.'+supplier+'&active=eq.true&select=id');if(!rows.length)fail('Seleccione un proveedor activo para la entrada.',409);}
+  const result=await sb(root+'rpc/starwater_procurement_move',{method:'POST',body:{p_item:input.item_id,p_direction:input.direction,p_quantity:input.quantity,p_note:input.note.trim(),p_actor:who.user.id,p_date:date,p_responsible:actor.trim(),p_reference:reference.trim(),p_supplier:supplier,p_request:input.request_id}});
+  return json(result);
  }
  if(api==='business-note-save'){
   const title=plain(input?.title,500),due=input?.due_date||null;

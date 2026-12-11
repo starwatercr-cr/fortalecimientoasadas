@@ -51,8 +51,42 @@ test('inventory uses the quote catalog name and excludes services',async()=>{
 });
 
 test('stock movements reject products no longer listed as products in the quote catalog',async()=>{
- const input={item_id:id,direction:'salida',quantity:1,note:'Entrega'};let moved=false;
- const sb=async url=>{if(url.includes('starwater_inventory'))return [{sku:'MED-01'}];if(url.includes('commercial_catalog'))return [];moved=true;return [];};
+ const input={item_id:id,direction:'salida',quantity:1,note:'Entrega',movement_date:'2026-12-10',responsible:'Administración',reference:'',request_id:'44a81049-9e44-4c43-b72b-4d0c82f1463b'};let moved=false;
+ const sb=async url=>{if(url.includes('starwater_inventory'))return [{sku:'MED-01',stock:2}];if(url.includes('commercial_catalog'))return [];moved=true;return [];};
  await assert.rejects(starwaterBusiness('business-stock-move',new Request('https://solucionesstarwater.com/api/business-stock-move',{method:'POST'}),context(sb,owner,input)),{status:409});
  assert.equal(moved,false);
+});
+
+test('procurement settings require the desired quantity to cover the minimum',async()=>{
+ let touched=false;const input={id,min_stock:5,target_stock:3,supplier_id:null};
+ await assert.rejects(starwaterBusiness('business-inventory-settings',request,context(async()=>{touched=true;return [];},owner,input)),{status:400});
+ assert.equal(touched,false);
+});
+
+test('stock movements require a responsible person, date, and reason before writing',async()=>{
+ let touched=false;const input={item_id:id,direction:'entrada',quantity:2,movement_date:'2026-12-10',note:'Compra',responsible:'',reference:'',request_id:'44a81049-9e44-4c43-b72b-4d0c82f1463b'};
+ await assert.rejects(starwaterBusiness('business-stock-move',request,context(async()=>{touched=true;return [];},owner,input)),{status:400});
+ assert.equal(touched,false);
+});
+
+test('stock movements reject a sale that exceeds verified stock',async()=>{
+ const input={item_id:id,direction:'salida',quantity:3,movement_date:'2026-12-10',note:'Entrega',responsible:'Administración',reference:'',request_id:'44a81049-9e44-4c43-b72b-4d0c82f1463b'};let moved=false;
+ const sb=async url=>{if(url.includes('starwater_inventory'))return [{sku:'MED-01',stock:2}];if(url.includes('commercial_catalog'))return [{code:'MED-01'}];moved=true;return [];};
+ await assert.rejects(starwaterBusiness('business-stock-move',request,context(sb,owner,input)),{status:409});
+ assert.equal(moved,false);
+});
+
+test('procurement movement passes its responsible person and receipt to the atomic stock operation',async()=>{
+ const input={item_id:id,direction:'entrada',quantity:4,movement_date:'2026-12-10',note:'Compra de medidores',responsible:'Starlen',reference:'FAC-17',supplier_id:null,request_id:'44a81049-9e44-4c43-b72b-4d0c82f1463b'};
+ let rpc;
+ const sb=async(url,options)=>{if(url.includes('starwater_inventory'))return [{sku:'MED-01',stock:2}];if(url.includes('commercial_catalog'))return [{code:'MED-01'}];if(url.includes('rpc/starwater_procurement_move')){rpc=options.body;return {stock:6,move_id:id};}throw Error('unexpected query');};
+ const result=await starwaterBusiness('business-stock-move',request,context(sb,owner,input));
+ assert.equal(result.stock,6);assert.equal(rpc.p_responsible,'Starlen');assert.equal(rpc.p_reference,'FAC-17');assert.equal(rpc.p_request,input.request_id);
+});
+
+test('a supplier linked to a product cannot be deactivated',async()=>{
+ const input={id,name:'Proveedor',contact:'',phone:'',email:'',terms:'',lead_time:'',notes:'',active:false};let patched=false;
+ const sb=async(url,options)=>{if(url.includes('starwater_inventory'))return [{id}];patched=true;return [];};
+ await assert.rejects(starwaterBusiness('business-supplier-save',request,context(sb,owner,input)),{status:409});
+ assert.equal(patched,false);
 });
