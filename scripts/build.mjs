@@ -4,7 +4,7 @@ import {checkClientSyntax} from './check-client-syntax.mjs';
 await checkClientSyntax();
 await rm('build',{recursive:true,force:true});
 const oldAccess=new Set(['activar.html','cuenta.html','administrar.html','portal-session.js']);
-await cp('public','build',{recursive:true,filter:src=>!oldAccess.has(path.basename(src))});
+await cp('public','build',{recursive:true,filter:src=>!oldAccess.has(path.basename(src))&&path.relative('public',src).split(path.sep)[0]!=='public'});
 // Normalize the shared marketing menu on older pages as part of the public build.
 async function updateProgramMenu(dir){
  for(const entry of await readdir(dir,{withFileTypes:true})){
