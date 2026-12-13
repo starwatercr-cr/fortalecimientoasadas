@@ -75,3 +75,16 @@
 @media(max-width:800px){.fugas-fieldwork-intro{display:block}.fugas-fieldwork-intro>p{margin-top:1rem}.fugas-fieldwork-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,clamp(190px,36vw,300px))}.fugas-fieldwork-featured{grid-row:span 2}}
 @media(max-width:520px){.fugas-fieldwork-grid{grid-template-rows:repeat(3,210px);gap:.55rem}.fugas-fieldwork-card{border-radius:9px}.fugas-fieldwork-card figcaption{padding:.75rem}.fugas-fieldwork-card figcaption span{font-size:.58rem}.fugas-fieldwork-card figcaption strong{font-size:.88rem}}
 @media(prefers-reduced-motion:reduce){.fugas-fieldwork-card img{transition:none}}
+
+/* Shorter first view and clearer service path. */
+.fugas-hero{min-height:0;padding:clamp(3rem,5vw,4.5rem) 0}
+.fugas-hero h1{max-width:16ch;font-size:clamp(2.6rem,5vw,4.25rem)}
+.fugas-lead{max-width:54ch;line-height:1.55}
+.fugas-region{max-width:55ch}
+.fugas-visit{background:#fff}
+.fugas-visit .section-intro{max-width:68ch}
+.fugas-visit .fugas-steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.75rem,2vw,1.25rem)}
+.fugas-visit .fugas-steps li{padding:clamp(1.25rem,2vw,1.8rem);background:#f8fbfa}
+.fugas-step-number{display:block;font-size:.74rem;font-weight:800;letter-spacing:.12em;color:#087b78;margin-bottom:1.5rem}
+.fugas-visit-note{margin:1.25rem 0 0;color:#4d6971;font-size:.95rem}
+@media(max-width:720px){.fugas-hero{min-height:0;padding:2.75rem 0 3rem}.fugas-visit .fugas-steps{grid-template-columns:1fr}.fugas-step-number{margin-bottom:.7rem}}
