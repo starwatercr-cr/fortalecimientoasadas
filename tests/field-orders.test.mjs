@@ -8,8 +8,8 @@ const who={user:{id:U},asada:{id:A,name:'ASADA Ejemplo'},role:'Administración'}
 const p={date:'2026-11-28',title:'Reparar fuga',sector:'Sector de prueba',responsible:'Fontanero',due:'2026-12-01',priority:'Urgente',description:'Reparar tubería',resolution:'',state:'Pendiente'};
 const report={reportedBy:'Persona de prueba',resolution:'Reparación terminada',materials:[{name:'Tubería PVC',quantity:2.5,unit:'m'}],photo:{type:'image/jpeg',data:Buffer.from([255,216,255,217]).toString('base64')}};
 const request=(api,input)=>new Request('https://test/api/'+api,{method:input===undefined?'GET':'POST',headers:input===undefined?{}:{'Content-Type':'application/json'},body:input===undefined?undefined:JSON.stringify(input)});
-function fixture(){
- let row={id:ID,asada_id:A,version:1,payload:{...p},updated_by:U};const calls=[],photos=[];
+function fixture(initialPayload=p){
+ let row={id:ID,asada_id:A,version:1,payload:{...initialPayload},updated_by:U};const calls=[],photos=[];
  const sb=async(route,opts)=>{calls.push(route);const q=new URL('https://test'+route).searchParams;
  if(route.startsWith('/rest/v1/asadas'))return [{id:A,name:'ASADA Ejemplo'}];
  if(q.has('asada_id')&&q.get('asada_id')!=='eq.'+A)return [];
@@ -39,6 +39,10 @@ test('revocation, scope and permission checks preserve private staff workflow',a
  const d=await (await f.call('field-order-share',{asada:A,id:ID,version:1})).json(),token=new URL(d.url).hash.slice(1);
  await f.call('field-order-revoke',{asada:A,id:ID,version:2});
  await assert.rejects(f.call('field-order-check',{token},null),e=>e.status===410);
+});
+test('an unassigned availability visit cannot be shared with a plumber',async()=>{
+ const f=fixture({...p,needsScheduling:true,responsible:'Pendiente de asignar'});
+ await assert.rejects(f.call('field-order-share',{asada:A,id:ID,version:1}),e=>e.status===409);
 });
 test('description required, materials and photo optional, malformed inputs rejected',()=>{
  const fail=m=>{throw Error(m);};assert.equal(validateFieldReport({...report,photo:null,materials:[]},fail).photo,null);
