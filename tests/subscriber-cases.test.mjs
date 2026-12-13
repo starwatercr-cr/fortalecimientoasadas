@@ -56,6 +56,24 @@ test('issuing an oficio closes the case once and preserves it during email follo
  assert.equal(row.payload.origin,'web');
  assert.equal(row.payload.log.at(-1).note,'Correo enviado');
 });
+test('a subscriber claim creates one linked field order and scopes the lookup to its ASADA',async()=>{
+ const caseRow={id:ID,case_year:2026,case_no:4,version:1,payload:{...base},attachments:[]};let order;
+ const sb=async(route,options)=>{
+  if(route.startsWith('/rest/v1/subscriber_cases'))return route.includes('asada_id=eq.'+A)?[caseRow]:[];
+  if(route.startsWith('/rest/v1/panel_records')){
+   assert(route.includes('asada_id=eq.'+A)||options?.body?.asada_id===A);
+   if(options?.method==='POST'){order={id:B,version:1,...options.body};return [order];}
+   return order?[order]:[];
+  }
+  throw Error(route);
+ };
+ const d=deps(who,sb),input={asada:A,id:ID,version:1,responsible:'Fontanero',sector:'Centro',due:'2026-12-20',priority:'Prioritaria'};
+ const created=await(await casesAPI('cases-order-create',req('cases-order-create',input),d)).json();
+ assert.equal(created.order.payload.sourceCaseId,ID);assert.match(created.order.payload.description,/AT-2026-0004/);
+ await assert.rejects(casesAPI('cases-order-create',req('cases-order-create',input),d),e=>e.status===409);
+ const found=await(await casesAPI('cases-orders',req('cases-orders?asada='+A+'&id='+ID),d)).json();assert.equal(found.orders[0].id,B);
+ await assert.rejects(casesAPI('cases-orders',req('cases-orders?asada='+B+'&id='+ID),d),e=>e.status===403);
+});
 test('public invitation is hashed, cannot submit twice, and never exposes case details',async()=>{
  let invite,used=false;const sb=async(route,opts)=>{if(route.includes('subscriber_case_invites')&&opts?.method==='POST'){invite=opts.body;return null;}if(route.includes('rpc/submit_subscriber_case')){assert.equal(opts.body.p_hash,invite.token_hash);assert.equal(opts.body.p_payload.state,'Recibido');if(used)return [];used=true;return [{case_year:2026,case_no:2,id:ID}];}throw Error(route);};
  const d=deps(who,sb),r=await (await casesAPI('cases-invite',req('cases-invite',{asada:A}),d)).json(),token=new URL(r.url).hash.slice(1);assert.equal(token.length,43);assert.equal(invite.token_hash.length,64);assert.notEqual(token,invite.token_hash);
