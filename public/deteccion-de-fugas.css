@@ -53,3 +53,25 @@
 .fugas-page #preguntas-fugas{padding:clamp(36px,4.5vw,60px) 0}
 .fugas-page #preguntas-fugas .seo-faq{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 @media(max-width:760px){.fugas-guide-inner{align-items:flex-start;flex-direction:column;gap:16px}.fugas-guide-inner .button{width:100%}.fugas-page #preguntas-fugas .seo-faq{grid-template-columns:1fr}}
+
+/* Field photography: a quiet editorial grid of real inspections. */
+.fugas-fieldwork{background:#f7faf9}
+.fugas-fieldwork-intro{display:flex;justify-content:space-between;align-items:end;gap:2rem;margin-bottom:clamp(1.5rem,3vw,2.5rem)}
+.fugas-fieldwork-intro h2{font-size:clamp(2rem,4vw,3.25rem);line-height:1.1;letter-spacing:-.035em;margin:.2rem 0 0}
+.fugas-fieldwork-intro .eyebrow{margin:0;color:#0b7473}
+.fugas-fieldwork-intro>p{max-width:38ch;margin:0;color:#45636e;line-height:1.65}
+.fugas-fieldwork-grid{display:grid;grid-template-columns:1.35fr repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,clamp(220px,27vw,345px));gap:clamp(.65rem,1.3vw,1.1rem)}
+.fugas-fieldwork-card{position:relative;isolation:isolate;overflow:hidden;margin:0;border-radius:12px;background:#0b333b;color:#fff}
+.fugas-fieldwork-featured{grid-row:span 2}
+.fugas-fieldwork-card::after{content:"";position:absolute;inset:40% 0 0;z-index:-1;background:linear-gradient(transparent,#082e36b8)}
+.fugas-fieldwork-card img{position:relative;z-index:-2;display:block;width:100%;height:100%;object-fit:cover;object-position:center 47%;transition:transform .55s ease}
+.fugas-fieldwork-card:nth-child(2) img{object-position:center 58%}
+.fugas-fieldwork-card:nth-child(5) img{object-position:center 56%}
+.fugas-fieldwork-card:hover img{transform:scale(1.035)}
+.fugas-fieldwork-card figcaption{position:absolute;inset:auto 0 0;padding:clamp(1rem,2vw,1.6rem);display:grid;gap:.15rem}
+.fugas-fieldwork-card figcaption span{font-size:.68rem;font-weight:800;letter-spacing:.13em;color:#a7f0e9}
+.fugas-fieldwork-card figcaption strong{font-size:clamp(1rem,1.5vw,1.35rem);line-height:1.2}
+.fugas-fieldwork-note{margin:1rem 0 0;color:#55717a;font-size:.88rem}
+@media(max-width:800px){.fugas-fieldwork-intro{display:block}.fugas-fieldwork-intro>p{margin-top:1rem}.fugas-fieldwork-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,clamp(190px,36vw,300px))}.fugas-fieldwork-featured{grid-row:span 2}}
+@media(max-width:520px){.fugas-fieldwork-grid{grid-template-rows:repeat(3,210px);gap:.55rem}.fugas-fieldwork-card{border-radius:9px}.fugas-fieldwork-card figcaption{padding:.75rem}.fugas-fieldwork-card figcaption span{font-size:.58rem}.fugas-fieldwork-card figcaption strong{font-size:.88rem}}
+@media(prefers-reduced-motion:reduce){.fugas-fieldwork-card img{transition:none}}
