@@ -5,6 +5,13 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 let asada='',name='',canEdit=false,rows=[],next=null,editing=null,current=null,busy=false,dirty=false,mode='new';
 let caseOrders=[];
 let recentItems=[],recentNext=null,activityView='recent',activityMonth=today().slice(0,7),calendarItems=[],selectedDay=today(),calendarLoaded='';
+let pdfToolsPromise;
+function pdfTools(){
+ if(!pdfToolsPromise)pdfToolsPromise=Promise.all(['/assets/jspdf.umd.min.js','/assets/minutes-fonts.js','/document-fonts.js?v=1','/letterhead.js?v=41'].map(src=>new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar el generador PDF. Intente de nuevo.'));document.head.append(script);
+ }))).catch(error=>{pdfToolsPromise=null;throw error;});
+ return pdfToolsPromise;
+}
 async function api(route,input){const r=await fetch('/api/'+route,{method:input===undefined?'GET':'POST',headers:input===undefined?{}:{'Content-Type':'application/json'},body:input===undefined?undefined:JSON.stringify(input),credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo completar la operación.');return d;}
 const ep=(route,q={})=>route+'?'+new URLSearchParams({asada,...q});
 async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),input,select,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
@@ -101,9 +108,11 @@ function draw(){const q=norm($('search').value),state=$('filter-state').value,vi
  $('rows').innerHTML=visible.length?visible.map(r=>{const p=r.payload,late=p.due&&p.due<today();return '<article class="minutes-list-row"><div><span class="minutes-tag '+(late?'case-tag-late':'')+'">'+esc(reference(r))+' · '+esc(p.state)+(late?' · Vencido':'')+'</span><h3>'+esc(p.subject)+'</h3><small>'+esc(p.name)+' · '+esc(p.type)+' · '+dateLabel(p.date)+(p.subscriber?' · Paja '+esc(p.subscriber):'')+'</small></div><button type="button" data-open="'+esc(r.id)+'">Abrir expediente →</button></article>';}).join(''):'<p>No hay expedientes que coincidan.</p>';$('more').hidden=next===null;
 }
 async function invitations(){if(!canEdit)return;const d=await api(ep('cases-invites'));$('invite-list').innerHTML=d.rows.length?d.rows.map(r=>'<div class="minutes-attachment-row"><span>Generado '+dateLabel(r.created_at)+' · Vence '+dateLabel(r.expires_at)+'</span><button type="button" data-revoke="'+esc(r.id)+'">Revocar</button></div>').join(''):'<p>No hay enlaces pendientes.</p>';}
-async function load(append=false){if(!asada){$('case-list').hidden=true;$('case-activity').hidden=true;$('new-case').hidden=true;$('case-invite').hidden=true;return;}const d=await api(ep('cases-list',{year:$('filter-year').value,offset:append?next||0:0}));name=d.asada.name;canEdit=d.canEdit;rows=append?[...rows,...d.rows]:d.rows;next=d.next;$('new-case').hidden=!canEdit;$('case-invite').hidden=!canEdit;$('case-list').hidden=false;$('case-activity').hidden=false;draw();if(!append){loadRecent();if(activityView==='calendar')loadCalendar();}if(!append&&canEdit)try{await invitations();}catch{$('invite-list').textContent='No se pudieron consultar los enlaces pendientes.';}}
+async function load(append=false){if(!asada){$('case-list').hidden=true;$('case-activity').hidden=true;$('new-case').hidden=true;$('case-invite').hidden=true;return;}const d=await api(ep('cases-list',{year:$('filter-year').value,offset:append?next||0:0}));name=d.asada.name;canEdit=d.canEdit;rows=append?[...rows,...d.rows]:d.rows;next=d.next;$('new-case').hidden=!canEdit;$('case-invite').hidden=!canEdit;$('case-list').hidden=false;$('case-activity').hidden=false;draw();if(!append){loadRecent();if(activityView==='calendar')loadCalendar();}if(!append&&canEdit)invitations().catch(()=>{$('invite-list').textContent='No se pudieron consultar los enlaces pendientes.';});}
 async function pdf(r,download=true){
- const p=r.payload,C=window.jspdf?.jsPDF,fonts=window.SWMinutesFonts;if(!C||!fonts)throw Error('No se cargó el generador PDF. Actualice la página.');if(!p.response||!p.responseDate)throw Error('Registre la respuesta y su fecha.');
+ const p=r.payload;if(!p.response||!p.responseDate)throw Error('Registre la respuesta y su fecha.');
+ await pdfTools();
+ const C=window.jspdf?.jsPDF,fonts=window.SWMinutesFonts;if(!C||!fonts)throw Error('No se cargó el generador PDF. Intente de nuevo.');
  const doc=new C({unit:'mm',format:'a4',putOnlyUsedFonts:true,compress:true});for(const [style,key] of [['normal','regular'],['bold','semibold']]){const f='Atencion-'+key+'.ttf';doc.addFileToVFS(f,fonts[key]);doc.addFont(f,'Atencion',style);}
  const ink=[30,46,57],teal=[14,90,100],muted=[79,98,110],x=19,right=191,w=172;let y=20,head=null;
  try{head=await window.SWLetterhead.load(asada);}catch{}
