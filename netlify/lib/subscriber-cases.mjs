@@ -49,8 +49,32 @@ export async function casesAPI(api,request,{sb,authorized,sessionToken,body,uuid
  if(api==='cases-get'&&method==='GET')return json({record:await get(url.searchParams.get('id'))});
  if(api==='cases-list'&&method==='GET'){
   const raw=url.searchParams.get('year')||'',y=Number(raw),offset=Number(url.searchParams.get('offset')||0);if(raw&&(!Number.isInteger(y)||y<1900||y>2200)||!Number.isInteger(offset)||offset<0||offset>100000)fail('Revise el período.');
-  const rows=await sb(table+'?'+scope+(raw?'&case_year=eq.'+y:'')+'&select=*&order=received_date.desc,case_no.desc&limit=101&offset='+offset);
+  const rows=await sb(table+'?'+scope+(raw?'&case_year=eq.'+y:'')+'&select=*&order=updated_at.desc,id.desc&limit=101&offset='+offset);
   return json({asada,canEdit,rows:rows.slice(0,100),next:rows.length>100?offset+100:null});
+ }
+ if(api==='cases-activity'&&method==='GET'){
+  const co=Number(url.searchParams.get('caseOffset')||0),oo=Number(url.searchParams.get('orderOffset')||0);
+  if(!Number.isInteger(co)||co<0||co>100000||!Number.isInteger(oo)||oo<0||oo>100000)fail('Revise la paginación.');
+  const [cases,orders]=await Promise.all([
+   sb(table+'?'+scope+'&select=id,case_year,case_no,updated_at,received_date,payload&order=updated_at.desc,id.desc&limit=26&offset='+co),
+   sb('/rest/v1/panel_records?'+scope+'&kind=eq.service_order&deleted=eq.false&select=id,year,updated_at,payload&order=updated_at.desc,id.desc&limit=26&offset='+oo)
+  ]);
+  const all=[...cases.map(r=>({kind:'case',id:r.id,reference:reference(r),title:r.payload.subject,state:r.payload.state,person:r.payload.name,date:r.received_date,updatedAt:r.updated_at})),...orders.map(r=>({kind:'order',id:r.id,year:r.year,caseId:r.payload.sourceCaseId||'',title:r.payload.title,state:r.payload.state,person:r.payload.responsible,date:r.payload.due,updatedAt:r.updated_at}))].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
+  const items=all.slice(0,25),nextCase=co+items.filter(x=>x.kind==='case').length,nextOrder=oo+items.filter(x=>x.kind==='order').length;
+  return json({items,next:all.length>25||cases.length===26||orders.length===26?{caseOffset:nextCase,orderOffset:nextOrder}:null});
+ }
+ if(api==='cases-calendar'&&method==='GET'){
+  const month=url.searchParams.get('month')||'';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))fail('Seleccione un mes válido.');
+  const start=month+'-01',end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);
+  const [received,followups,orders,replies,completed]=await Promise.all([
+   sb(table+'?'+scope+'&received_date=gte.'+start+'&received_date=lt.'+end+'&select=id,case_year,case_no,received_date,payload&order=received_date.asc&limit=501'),
+   sb(table+'?'+scope+'&'+encodeURIComponent('payload->>due')+'=gte.'+start+'&'+encodeURIComponent('payload->>due')+'=lt.'+end+'&select=id,case_year,case_no,payload&limit=501'),
+   sb('/rest/v1/panel_records?'+scope+'&kind=eq.service_order&deleted=eq.false&'+encodeURIComponent('payload->>due')+'=gte.'+start+'&'+encodeURIComponent('payload->>due')+'=lt.'+end+'&select=id,year,payload&limit=501'),
+   sb(table+'?'+scope+'&'+encodeURIComponent('payload->>responseDate')+'=gte.'+start+'&'+encodeURIComponent('payload->>responseDate')+'=lt.'+end+'&select=id,case_year,case_no,payload&limit=501'),
+   sb('/rest/v1/panel_records?'+scope+'&kind=eq.service_order&deleted=eq.false&'+encodeURIComponent('payload->>fieldCompletedAt')+'=gte.'+start+'&'+encodeURIComponent('payload->>fieldCompletedAt')+'=lt.'+end+'&select=id,year,payload&limit=501')
+  ]);
+  const items=[...received.map(r=>({kind:'case',date:r.received_date,id:r.id,title:r.payload.subject,label:reference(r),state:r.payload.state,type:'Recibida'})),...followups.filter(r=>r.payload.due>=start&&r.payload.due<end).map(r=>({kind:'case',date:r.payload.due,id:r.id,title:r.payload.subject,label:reference(r),state:r.payload.state,type:'Seguimiento'})),...replies.filter(r=>r.payload.responseDate>=start&&r.payload.responseDate<end).map(r=>({kind:'case',date:r.payload.responseDate,id:r.id,title:r.payload.subject,label:reference(r),state:r.payload.state,type:'Oficio'})),...orders.filter(r=>r.payload.due>=start&&r.payload.due<end).map(r=>({kind:'order',date:r.payload.due,id:r.id,year:r.year,caseId:r.payload.sourceCaseId||'',title:r.payload.title,label:'Orden de trabajo',state:r.payload.state,type:'Trabajo previsto'})),...completed.filter(r=>r.payload.fieldCompletedAt?.slice(0,10)>=start&&r.payload.fieldCompletedAt?.slice(0,10)<end).map(r=>({kind:'order',date:r.payload.fieldCompletedAt.slice(0,10),id:r.id,year:r.year,caseId:r.payload.sourceCaseId||'',title:r.payload.title,label:'Orden de trabajo',state:r.payload.state,type:'Trabajo reportado'}))].sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));
+  return json({items,limited:[received,followups,orders,replies,completed].some(rows=>rows.length===501)});
  }
  if(api==='cases-file'&&method==='GET'){
   const r=await get(url.searchParams.get('id')),a=r.attachments.find(x=>x.id===url.searchParams.get('file'));
