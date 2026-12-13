@@ -16,6 +16,18 @@
 .fugas-calendar{background:white;border:1px solid #cfdee4;border-radius:.75rem;overflow:hidden}
 .fugas-calendar iframe{width:100%;height:760px;display:block;border:0}
 .fugas-page #reservar{scroll-margin-top:6rem}
+.fugas-agenda-dialog{width:min(960px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:1px solid #c9dedf;border-radius:18px;background:#fff;color:#173b44;box-shadow:0 24px 90px #092b3a55;overflow:auto}
+.fugas-agenda-dialog::backdrop{background:#062934b8}
+.fugas-agenda-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:22px 26px 14px}
+.fugas-agenda-dialog-head .eyebrow{margin:0 0 6px;color:#087b78}
+.fugas-agenda-dialog-head h2{margin:0 0 6px;font-size:clamp(1.35rem,3vw,1.8rem)}
+.fugas-agenda-dialog-head p:last-child{margin:0;color:#4b6670}
+.fugas-agenda-close{flex:none;border:1px solid #cbdfe1;border-radius:9px;background:#f6faf9;color:#184750;padding:10px 13px;font:inherit;font-weight:700;cursor:pointer}
+.fugas-agenda-close span{font-size:1.3em;vertical-align:middle;margin-left:4px}
+.fugas-agenda-close:focus-visible{outline:3px solid #087b78;outline-offset:2px}
+.fugas-agenda-dialog iframe{display:block;width:100%;height:min(700px,calc(100dvh - 175px));min-height:360px;border:0}
+.fugas-agenda-fallback{margin:0;padding:10px 26px 18px;font-size:.9rem}
+@media(max-width:720px){.fugas-agenda-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.fugas-agenda-dialog-head{padding:16px;gap:8px}.fugas-agenda-close{padding:8px}.fugas-agenda-dialog iframe{height:calc(100dvh - 180px);min-height:400px}.fugas-agenda-fallback{padding:9px 16px 16px}}
 @media(max-width:720px){.fugas-hero{min-height:calc(100svh - 76px);padding:4rem 0}.fugas-water-background{inset:0}.fugas-hero::before{background:linear-gradient(180deg,#072b34bc 0%,#072b3492 68%,#072b345c 100%)}.fugas-process-grid{grid-template-columns:1fr}.fugas-process-grid>img{height:320px;max-width:32rem;margin-inline:auto}.fugas-calendar iframe{height:920px}}
 
 .fugas-video-section{background:#eaf5f5}
