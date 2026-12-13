@@ -50,6 +50,7 @@ const mime={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8',
 class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY'};
 const json=(value,status=200,extra={})=>new Response(JSON.stringify(value),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8',...extra}});
+const clientIdentity=who=>({email:who.user.email,admin:who.admin,billingAccess:canManageBilling(who),asada:who.asada,role:who.role,external:who.external===true,modules:who.modules||[],fullName:who.fullName||'',expires:who.expires||null,termsPending:who.termsPending===true,termsVersion:TRIAL_TERMS_VERSION});
 function config(){const base=process.env.SUPABASE_URL?.replace(/\/$/,'');const publicKey=process.env.SUPABASE_ANON_KEY;const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!base||!publicKey||!secret)throw new PublicError(503,'El acceso privado está pendiente de configuración. Contacte a Star Water.');return {base,publicKey,secret};}
 async function sb(endpoint,{method='GET',body,token,publicKey=false,prefer,count=false}={}){
  const c=config();const key=publicKey?c.publicKey:c.secret;
@@ -250,7 +251,7 @@ if(api==='login'&&request.method==='POST'){
     const who=await authorized(session?.access_token);
     return withCookies(json({ok:true,admin:who.admin}),sessionCookies(session,input.remember===true));
    }
-   if(api==='me'&&request.method==='GET'){const who=await authorized(sessionToken(request));return json({email:who.user.email,admin:who.admin,billingAccess:canManageBilling(who),asada:who.asada,role:who.role,external:who.external===true,modules:who.modules||[],fullName:who.fullName||'',expires:who.expires||null,termsPending:who.termsPending===true,termsVersion:TRIAL_TERMS_VERSION});}
+   if(api==='me'&&request.method==='GET'){const who=await authorized(sessionToken(request));return json(clientIdentity(who));}
    if(api==='password'&&request.method==='POST'){
     const token=sessionToken(request);await authorized(token);const input=await body(request);if(typeof input.password!=='string'||input.password.length<8||input.password.length>128)throw new PublicError(400,'Use una contraseña de 8 a 128 caracteres.');
     await sb('/auth/v1/user',{method:'PUT',publicKey:true,token,body:{password:input.password}});return json({ok:true});
@@ -366,6 +367,15 @@ if(api==='login'&&request.method==='POST'){
    const [html,css,script]=await Promise.all(['mi-negocio.html','mi-negocio.css','mi-negocio.js'].map(name=>readFile(path.join(root,name),'utf8')));
    // One authenticated document avoids two more account checks for its CSS and JS.
    const bundled=html.replace(/<link rel="stylesheet" href="\/mi-negocio\.css\?v=\d+">/,`<style>${css}</style>`).replace(/<script defer src="\/mi-negocio\.js\?v=\d+"><\/script>/,'').replace('</body>',`<script>${script}</script></body>`);
+   return new Response(withIcons(bundled),{headers:responseHeaders});
+  }
+  if(file==='herramientas.html'){
+   const [html,script]=await Promise.all(['herramientas.html','tools-page.js'].map(name=>readFile(path.join(root,name),'utf8')));
+   // The document already passed authorization: render its identity and module
+   // together, so opening the workspace needs no extra guarded asset or /api/me.
+   const identity=JSON.stringify(clientIdentity(who)).replace(/</g,'\\u003c').replace(/&/g,'\\u0026');
+   const bundled=html.replace(/<script type="module" src="tools-page\.js\?v=[^"]+"><\/script>/,'')
+    .replace('</body>',`<script type="application/json" id="sw-identity">${identity}</script><script type="module">${script.replace(/<\/script/gi,'<\\/script')}</script></body>`);
    return new Response(withIcons(bundled),{headers:responseHeaders});
   }
   if(file.endsWith('.html'))return new Response(withIcons(await readFile(path.join(root,file),'utf8')),{headers:responseHeaders});
