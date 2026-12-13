@@ -38,6 +38,8 @@ function edit(r=null,view='new'){
  showField('case-sent-date','sentDate',isFollowup&&isClosed);
  $('editor-title').textContent=isNew?'Nuevo expediente':(isFollowup?'Dar seguimiento · ':'Preparar oficio de respuesta · ')+reference(r);
  $('case-submit').textContent=isNew?'Guardar expediente':isFollowup?'Guardar seguimiento':'Guardar oficio y cerrar expediente';
+ $('case-technical-context').hidden=view!=='letter';
+ if(view==='letter')showTechnicalContext(r.id);
  $('case-editor').hidden=false;
  $('case-editor').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -48,10 +50,16 @@ function detail(r){hideEditor();current=r;const p=r.payload,a=r.attachments||[],
 }
 function showOrderLink(url){$('case-order-link').innerHTML='<p>Enlace privado válido por siete días. Compartir solo con el fontanero asignado:</p><input readonly aria-label="Enlace para el fontanero" value="'+esc(url)+'"><button type="button" data-order-copy>Copiar enlace</button>'; }
 const stamp=s=>s?new Date(s).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'short',timeStyle:'short'}):'';
-function orderSummary(o){
+function orderSummary(o,actions=true){
  const p=o.payload,materials=Array.isArray(p.fieldMaterials)?p.fieldMaterials:[];
  const report=p.fieldCompletedAt?'<div class="case-field-report"><strong>Informe del fontanero</strong><p><b>Trabajo realizado:</b> '+esc(p.resolution||'Sin descripción.')+'</p>'+(p.fieldReportedBy?'<p>Reportado por: '+esc(p.fieldReportedBy)+'</p>':'')+(p.fieldReceivedAt?'<p>Recibida: '+esc(stamp(p.fieldReceivedAt))+'</p>':'')+(p.fieldStartedAt?'<p>Inicio: '+esc(stamp(p.fieldStartedAt))+'</p>':'')+'<p>Informe enviado: '+esc(stamp(p.fieldCompletedAt))+'</p>'+(materials.length?'<p><b>Materiales utilizados</b></p><ul>'+materials.map(m=>'<li>'+esc(m.name)+' · '+esc(m.quantity)+' '+esc(m.unit)+'</li>').join('')+'</ul>':'<p>No se registraron materiales.</p>')+(p.fieldPhoto?'<a class="minutes-button" href="/api/'+esc(ep('field-order-photo',{id:o.id}))+'">Descargar fotografía del trabajo ↓</a>':'')+'<p>'+((p.fieldReviewedAt?'Revisado por la administración: '+esc(stamp(p.fieldReviewedAt)):'Pendiente de revisión administrativa.'))+'</p></div>':'';
- return '<article class="case-order-row"><div><strong>'+esc(p.title)+'</strong><small>'+esc(p.state)+' · '+esc(p.responsible)+' · Prevista: '+dateLabel(p.due)+'</small>'+report+'</div>'+(canEdit&&p.state!=='Terminada'?'<button type="button" data-order-share="'+esc(o.id)+'">Generar enlace para el fontanero</button>':'')+'</article>';
+ return '<article class="case-order-row"><div><strong>'+esc(p.title)+'</strong><small>'+esc(p.state)+' · '+esc(p.responsible)+' · Prevista: '+dateLabel(p.due)+'</small>'+report+'</div>'+(actions&&canEdit&&p.state!=='Terminada'?'<button type="button" data-order-share="'+esc(o.id)+'">Generar enlace para el fontanero</button>':'')+'</article>';
+}
+async function showTechnicalContext(id){
+ const box=$('case-technical-context');box.innerHTML='<h3>Informe técnico para preparar la respuesta</h3><p>Consultando la orden de trabajo…</p>';
+ try{const d=await api(ep('cases-orders',{id}));if(editing?.id!==id||mode!=='letter')return;
+  box.innerHTML='<h3>Informe técnico para preparar la respuesta</h3><p>Use los hechos verificados para redactar el oficio. El informe interno no se copia automáticamente.</p>'+(d.orders.length?d.orders.map(o=>orderSummary(o,false)).join(''):'<p>No hay órdenes de trabajo vinculadas a este expediente.</p>');
+ }catch(e){if(editing?.id===id&&mode==='letter')box.innerHTML='<h3>Informe técnico</h3><p>'+esc(e.message)+' Actualice el expediente antes de responder.</p>';}
 }
 async function loadOrders(id){
  const box=$('case-orders');if(!box)return;
