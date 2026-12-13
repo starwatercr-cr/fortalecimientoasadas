@@ -74,6 +74,15 @@ test('a subscriber claim creates one linked field order and scopes the lookup to
  const found=await(await casesAPI('cases-orders',req('cases-orders?asada='+A+'&id='+ID),d)).json();assert.equal(found.orders[0].id,B);
  await assert.rejects(casesAPI('cases-orders',req('cases-orders?asada='+B+'&id='+ID),d),e=>e.status===403);
 });
+test('recent activity mixes cases and orders by update time, and calendar uses their scheduled dates',async()=>{
+ const record={id:ID,case_year:2026,case_no:5,received_date:'2026-12-12',updated_at:'2026-12-12T18:00:00Z',payload:{...base,subject:'Reclamo del medidor',due:'2026-12-13'}};
+ const order={id:B,year:2026,created_at:'2026-12-12T19:00:00Z',updated_at:'2026-12-12T20:00:00Z',payload:{title:'Revisar medidor',state:'Terminada',responsible:'Fontanero',due:'2026-12-13',sourceCaseId:ID}};
+ const sb=async route=>{assert(route.includes('asada_id=eq.'+A));return route.includes('panel_records')?[order]:[record];},d=deps(who,sb);
+ const recent=await(await casesAPI('cases-activity',req('cases-activity?asada='+A),d)).json();assert.deepEqual(recent.items.map(x=>x.kind),['order','case']);assert.equal(recent.next,null);
+ const calendar=await(await casesAPI('cases-calendar',req('cases-calendar?asada='+A+'&month=2026-12'),d)).json();assert(calendar.items.some(x=>x.type==='Recibida'&&x.date==='2026-12-12'));assert(calendar.items.some(x=>x.type==='Seguimiento'&&x.date==='2026-12-13'));assert(calendar.items.some(x=>x.type==='Trabajo previsto'&&x.date==='2026-12-13'));
+ await assert.rejects(casesAPI('cases-calendar',req('cases-calendar?asada='+A+'&month=2026-13'),d),e=>e.status===400);
+ assert.match(readFileSync('netlify/lib/subscriber-cases.mjs','utf8'),/order=updated_at\.desc,id\.desc&limit=101/);
+});
 test('public invitation is hashed, cannot submit twice, and never exposes case details',async()=>{
  let invite,used=false;const sb=async(route,opts)=>{if(route.includes('subscriber_case_invites')&&opts?.method==='POST'){invite=opts.body;return null;}if(route.includes('rpc/submit_subscriber_case')){assert.equal(opts.body.p_hash,invite.token_hash);assert.equal(opts.body.p_payload.state,'Recibido');if(used)return [];used=true;return [{case_year:2026,case_no:2,id:ID}];}throw Error(route);};
  const d=deps(who,sb),r=await (await casesAPI('cases-invite',req('cases-invite',{asada:A}),d)).json(),token=new URL(r.url).hash.slice(1);assert.equal(token.length,43);assert.equal(invite.token_hash.length,64);assert.notEqual(token,invite.token_hash);
