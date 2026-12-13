@@ -5,6 +5,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica'}).format(new Date());
 const dateLabel=s=>s?new Date(s+'T12:00:00Z').toLocaleDateString('es-CR',{timeZone:'UTC'}):'—';
 let asada='',asadaName='',canEdit=false,rows=[],next=null,current=null,editing=null,busy=false,dirty=false;
+let pdfToolsPromise;
+function pdfTools(){
+ if(!pdfToolsPromise)pdfToolsPromise=Promise.all(['/assets/jspdf.umd.min.js','/assets/minutes-fonts.js','/document-fonts.js?v=1','/letterhead.js?v=41'].map(src=>new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar el formato PDF. Intente de nuevo.'));document.head.append(script);
+ }))).catch(error=>{pdfToolsPromise=null;throw error;});
+ return pdfToolsPromise;
+}
 async function api(name,body){const r=await fetch('/api/'+name,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'No fue posible completar la operación.');return d;}
 const ep=(name,extra={})=>name+'?'+new URLSearchParams({asada,...extra});
 async function action(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button:not(#portal-logout):not(.sw-workspace-logout),select,input,textarea')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(x=>x.disabled=false);}}
@@ -27,8 +34,9 @@ function detail(r){hideEditor();current=r;const p=r.payload;const att=r.attachme
  $('minute-detail').hidden=false;$('minute-detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function pdf(r){
+ await pdfTools();
  const C=window.jspdf?.jsPDF,fonts=window.SWMinutesFonts;
- if(!C||!fonts)throw Error('No se cargó el formato de la minuta. Actualice la página.');
+ if(!C||!fonts)throw Error('No se cargó el formato de la minuta. Intente de nuevo.');
  const doc=new C({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true}),p=r.payload,W=210,margin=19,edge=W-margin,width=W-margin*2,maxY=271;
  for(const [family,style,key] of [['MinutesSans','normal','regular'],['MinutesSans','bold','semibold'],['MinutesSerif','normal','title']]){
   const name='Minutes-'+key+'.ttf';doc.addFileToVFS(name,fonts[key]);doc.addFont(name,family,style);
