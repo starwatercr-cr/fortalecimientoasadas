@@ -11,8 +11,8 @@ const base={date:'2026-11-28',type:'Consulta',name:'Persona de prueba',subscribe
 const req=(api,data)=>new Request('https://test/api/'+api,{method:data===undefined?'GET':'POST',body:data===undefined?undefined:JSON.stringify(data)});
 const deps=(w,sb,storage=async()=>{throw Error('unexpected storage');})=>({authorized:async()=>w,sessionToken:()=>'',body:r=>r.json(),uuid:v=>typeof v==='string'&&/^[0-9a-f-]{36}$/.test(v),json:(d,status=200)=>Response.json(d,{status}),PublicError,sb,storage});
 const fail=m=>{throw Error(m);};
-test('tool catalog exposes attention and availability without resurrecting analysis',()=>{
- const tools=allowedTools(who).filter(t=>t.areas.includes('cobros'));assert.deepEqual(tools.map(t=>t.id),['atencion','disponibilidades','morosidad']);assert(!allowedTools({...who,external:true,modules:['abonados']}).some(t=>t.id==='atencion'));
+test('tool catalog opens attention for availability without a duplicate card',()=>{
+ const tools=allowedTools(who).filter(t=>t.areas.includes('cobros'));assert.deepEqual(tools.map(t=>t.id),['atencion','morosidad']);assert(!allowedTools({...who,external:true,modules:['abonados']}).some(t=>t.id==='atencion'));
 });
 test('case validation requires response before closing; public submission cannot set state',()=>{
  assert.equal(validateCase(base,fail).state,'Recibido');
