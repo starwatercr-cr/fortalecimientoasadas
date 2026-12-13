@@ -217,6 +217,11 @@ export async function panelAPI(api,request,{sb,authorized,sessionToken,body,uuid
   }
  }
  if(!input.archive&&input.kind==='service_order'&&old)payload=preserveFieldReport(payload,old.payload);
+ if(!input.archive&&input.kind==='service_order'&&old?.payload.sourceCaseId)payload.sourceCaseId=old.payload.sourceCaseId;
+ if(!input.archive&&input.kind==='service_order'&&payload.sourceCaseId){
+  const related=(await sb('/rest/v1/subscriber_cases?asada_id=eq.'+asada.id+'&id=eq.'+payload.sourceCaseId+'&select=id'))?.[0];
+  if(!related)fail('El expediente relacionado no pertenece a esta ASADA.',403);
+ }
  if(!input.archive&&input.kind==='service_outage'&&old)payload={...payload,documentId:old.payload.documentId||'',restoredAt:old.payload.restoredAt||'',restoredBy:old.payload.restoredBy||'',restorationNote:old.payload.restorationNote||''};
  if(!input.archive&&['service_order','service_outage'].includes(input.kind)&&payload.pointId){
   if(!uuid(payload.pointId))fail('Seleccione un punto válido.');
@@ -407,7 +412,9 @@ function validate(kind,p,y,fail){
  }
  if(kind==='service_order'){
   if(!['Pendiente','En proceso','Terminada'].includes(p.state)||!['Normal','Prioritaria','Urgente'].includes(p.priority))fail('Revise el estado y la prioridad.');
-  return {date:date('date'),title:str('title',300),sector:str('sector',160),responsible:str('responsible',160),due:date('due','any'),priority:p.priority,state:p.state,pointId:p.pointId?str('pointId',36):'',description:str('description',1500,false),resolution:str('resolution',1500,false),documentId:p.documentId?str('documentId',36):''};
+  const sourceCaseId=p.sourceCaseId?str('sourceCaseId',36):'';
+  if(sourceCaseId&&!/^[-0-9a-f]{36}$/i.test(sourceCaseId))fail('El expediente relacionado no es válido.');
+  return {date:date('date'),title:str('title',300),sector:str('sector',160),responsible:str('responsible',160),due:date('due','any'),priority:p.priority,state:p.state,pointId:p.pointId?str('pointId',36):'',description:str('description',1500,false),resolution:str('resolution',1500,false),documentId:p.documentId?str('documentId',36):'',...(sourceCaseId?{sourceCaseId}:{})};
  }
  if(kind==='service_outage'){
   if(!['En curso','Restablecido'].includes(p.state))fail('Revise el estado de la interrupción.');
