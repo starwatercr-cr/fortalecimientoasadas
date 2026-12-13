@@ -94,10 +94,16 @@ function sessionToken(request){return requestTokens.get(request)||cookieValue(re
 async function authorizeToken(token){if(!token)throw new PublicError(401,'Inicie sesión para acceder.');let user;try{user=await sb('/auth/v1/user',{token,publicKey:true});}catch(e){if(e.status===401)throw new PublicError(401,'La sesión terminó. Inicie sesión de nuevo.');throw e;}
  if(!user?.id)throw new PublicError(401,'Inicie sesión de nuevo.');
  const uid=encodeURIComponent(user.id);
- const admins=await sb('/rest/v1/platform_admins?user_id=eq.'+uid+'&active=eq.true&select=user_id');
- if(admins?.length)return {user,admin:true,asada:null,role:'Star Water'};
  const membershipQuery='/rest/v1/memberships?user_id=eq.'+uid+'&active=eq.true&select=user_id,role,asada_id,full_name,external,allowed_modules,expires_at,asadas(id,name,active,access_kind,trial_started_at,trial_ends_at)';
- let rows=await sb(membershipQuery);
+ // Both lookups depend on the verified identity, but not on each other.
+ const [adminLookup,membershipLookup]=await Promise.allSettled([
+  sb('/rest/v1/platform_admins?user_id=eq.'+uid+'&active=eq.true&select=user_id'),
+  sb(membershipQuery)
+ ]);
+ if(adminLookup.status==='rejected')throw adminLookup.reason;
+ if(adminLookup.value?.length)return {user,admin:true,asada:null,role:'Star Water'};
+ if(membershipLookup.status==='rejected')throw membershipLookup.reason;
+ let rows=membershipLookup.value;
  if(!rows?.length&&user.email_confirmed_at){
   // Do not recreate an inactive membership or use editable user metadata.
   const existing=await sb('/rest/v1/memberships?user_id=eq.'+uid+'&select=user_id');
