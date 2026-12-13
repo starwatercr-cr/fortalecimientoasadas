@@ -57,6 +57,7 @@ export async function fieldOrdersAPI(api,request,{sb,authorized,sessionToken,bod
  const p=r.payload;
  if(api==='field-order-share'){
   if(p.state==='Terminada')fail('La orden ya está terminada.',409);
+  if(p.needsScheduling===true||p.responsible==='Pendiente de asignar')fail('Asigne un fontanero y programe la visita antes de compartir la orden.',409);
   const token=randomBytes(32).toString('base64url'),expiresAt=new Date(Date.now()+7*86400000).toISOString();
   await update(r,{...p,fieldTokenHash:hash(token),fieldExpiresAt:expiresAt,fieldIssuedBy:who.user.id},who.user.id);
   return json({url:'https://solucionesstarwater.com/orden-de-trabajo.html#'+token,expiresAt},201);
