@@ -14,7 +14,7 @@ test('herramientas: página real carga enlaces, busca y cambia favoritas con ses
  assert.deepEqual(readPreferences(who,s).recent,['bodega']);
  events['sw-tools:click']({target:{closest:()=>({dataset:{star:'bodega'}})}});assert.deepEqual(readPreferences(who,s).favorites,['bodega']);events['sw-search:input']({target:{value:''}});events['sw-tools:click']({target:{closest:()=>({dataset:{tab:'favorites'}})}});assert(els['sw-grid'].innerHTML.includes('bodega.html'));assert(!els['sw-grid'].innerHTML.includes('panel-gestion.html'));});
 
-test('menú unificado: 34 herramientas, cinco áreas y vistas de panel distintas',()=>{assert.equal(TOOLS.length,34);assert.equal(TOOLS.filter(t=>!t.external).length,32);assert.equal(new Set(TOOLS.flatMap(t=>t.areas)).size,5);assert(TOOLS.every(t=>t.areas.length===1));assert.equal(new Set(TOOLS.filter(t=>t.view).map(t=>t.view)).size,13);const s=mem();rememberVisit(who,'/panel-gestion.html',s,'?module=statements');assert.deepEqual(readPreferences(who,s).recent,['estados']);assert(!allowedTools({...who,external:true,modules:['agua']}).some(t=>t.view));});
+test('menú unificado: 33 herramientas, cinco áreas y vistas de panel distintas',()=>{assert.equal(TOOLS.length,33);assert.equal(TOOLS.filter(t=>!t.external).length,31);assert.equal(new Set(TOOLS.flatMap(t=>t.areas)).size,5);assert(TOOLS.every(t=>t.areas.length===1));assert.equal(new Set(TOOLS.filter(t=>t.view).map(t=>t.view)).size,13);const s=mem();rememberVisit(who,'/panel-gestion.html',s,'?module=statements');assert.deepEqual(readPreferences(who,s).recent,['estados']);assert(!allowedTools({...who,external:true,modules:['agua']}).some(t=>t.view));});
 
 test('Star Water abre su espacio comercial y las cuentas de ASADA conservan su directorio',async()=>{
  const html=fs.readFileSync('private/herramientas.html','utf8');
@@ -64,7 +64,7 @@ test('Agua y operación muestra Balance Hídrico y no ofrece Mapa del acueducto'
 
 test('acuerdos de pago pertenecen a Junta Directiva; calendario y facturación no aparecen en el menú',()=>{assert(filterTools(who,{area:'junta'}).some(t=>t.id==='pagos'));assert(!filterTools(who,{area:'cobros'}).some(t=>t.id==='pagos'));assert(!TOOLS.some(t=>['calendar','facturacion'].includes(t.id)));});
 
-test('Abonados y cobros conserva morosidad y retira el análisis de abonados incluso de favoritos y recientes',()=>{assert.deepEqual(filterTools(who,{area:'cobros'}).map(x=>x.id),['atencion','disponibilidades','morosidad']);const p=readPreferences(who,{getItem:()=>JSON.stringify({favorites:['abonados','morosidad'],recent:['abonados']})});assert.deepEqual(p,{favorites:['morosidad'],recent:[]});assert(protectedFiles.has('abonados.html'));assert(protectedFiles.has('atencion-abonados.html'));});
+test('Abonados y cobros tiene una sola entrada para atención y conserva morosidad',()=>{assert.deepEqual(filterTools(who,{area:'cobros'}).map(x=>x.id),['atencion','morosidad']);const p=readPreferences(who,{getItem:()=>JSON.stringify({favorites:['abonados','disponibilidades','morosidad'],recent:['disponibilidades']})});assert.deepEqual(p,{favorites:['morosidad'],recent:[]});assert(protectedFiles.has('disponibilidades.html'));assert(protectedFiles.has('atencion-abonados.html'));});
 
 test('Prioridades de la Administración stays in the existing workspace without adding a sidebar item',()=>{
  const home=fs.readFileSync('private/herramientas.html','utf8'),legacy=fs.readFileSync('private/decision-center.html','utf8'),script=fs.readFileSync('private/tools-page.js','utf8');
