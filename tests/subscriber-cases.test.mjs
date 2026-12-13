@@ -89,3 +89,11 @@ test('response generates actual unbranded PDF with recipient, case number and re
  const js=readFileSync('private/atencion-abonados.js','utf8');vm.runInContext("const dateLabel=s=>s;const reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');"+js.slice(js.indexOf('async function pdf('),js.indexOf("$('new-case').onclick")),c);
  await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert(lines.some(x=>x.includes('AT-2026-0001')));assert(lines.some(x=>x.includes('Persona de prueba')));assert(lines.some(x=>x.includes('Oficio de respuesta')));assert(lines.includes('Ana Rodríguez'));assert(lines.includes('Presidencia de Junta Directiva'));assert(!lines.some(x=>/Star Water|Nota interna|Revisión del servicio/i.test(x)));
 });
+test('linked order shows the plumber report, materials and private photo in the subscriber case',()=>{
+ const script=readFileSync('private/atencion-abonados.js','utf8');
+ const source=script.slice(script.indexOf('const stamp='),script.indexOf('async function loadOrders('));
+ const context={Intl,Date,canEdit:true,esc:s=>String(s).replaceAll('<','&lt;'),dateLabel:s=>s,ep:(route,q)=>route+'?asada='+A+'&id='+q.id};
+ vm.createContext(context);vm.runInContext(source+';globalThis.render=orderSummary;',context);
+ const html=context.render({id:ID,payload:{title:'Atender AT-2026-0005',state:'Terminada',responsible:'Fontanero',due:'2026-12-13',fieldCompletedAt:'2026-12-13T02:00:46Z',fieldReportedBy:'Star',resolution:'Revisó el medidor',fieldMaterials:[{name:'Empaque',quantity:2,unit:'unidad'}],fieldPhoto:{path:'private/photo.jpg'}}});
+ assert.match(html,/Revisó el medidor/);assert.match(html,/Empaque · 2 unidad/);assert.match(html,/field-order-photo/);assert.match(html,/Pendiente de revisión administrativa/);
+});
