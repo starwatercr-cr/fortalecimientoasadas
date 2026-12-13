@@ -35,6 +35,18 @@ test('cada operación verifica la sesión una vez aunque varias capas pidan perm
 });
 test('miembros no pueden listar ni modificar permisos administrativos',async()=>{mock();assert.equal((await handler(req('api=admin-list'))).status,403);assert.equal((await handler(req('api=admin-toggle',{kind:'asada',id:memberID,active:false}))).status,403);});
 test('sesión autorizada sirve las herramientas desde el directorio privado',async()=>{mock();const r=await handler(req('file=herramientas.html'));assert.equal(r.status,200);assert((await r.text()).includes('Mi espacio de trabajo'));});
+test('el espacio de trabajo lleva el módulo y la identidad tras una sola comprobación',async()=>{
+ mock();const upstream=globalThis.fetch;let checks=0;
+ globalThis.fetch=async(url,options)=>{if(new URL(url).pathname==='/auth/v1/user')checks++;return upstream(url,options);};
+ const response=await handler(req('file=herramientas.html'));
+ const html=await response.text();
+ assert.equal(checks,1);
+ assert.match(html,/<script type="application\/json" id="sw-identity">/);
+ assert.match(html,/<script type="module">import \{filterTools/);
+ assert.doesNotMatch(html,/<script type="module" src="tools-page\.js/);
+ assert.match(html,/"email":"user@example\.test"/);
+ assert.equal(response.headers.get('cache-control'),'no-store, private');
+});
 test('solo la cuenta de Star Water puede descargar la propuesta de POA',async()=>{
  const file='assets/propuesta-poa-presupuesto-2027.pdf';
  assert(protectedFiles.has(file));
