@@ -20,6 +20,14 @@ test('case validation requires response before closing; public submission cannot
  assert.equal(validateCase({...base,state:'Resuelto',response:'Respuesta',responseDate:'2026-11-29'},fail).response,'Respuesta');
  const p=validateCase({...base,state:'Cerrado',responsible:'fake'},fail,{publicIntake:true});assert.equal(p.state,'Recibido');assert.equal(p.responsible,'');assert.equal(p.channel,'Formulario web');
 });
+const availability={identity:'1-1234-5678',capacity:'Propietario',location:'Santa Rita de Florencia, cerca de la escuela',property:'123456',plan:'A-12345',landNote:'',purpose:'Vivienda',services:'1',detail:'Casa nueva',map:'',entity:'',email:'cliente@example.test'};
+test('water availability captures property and demand without trusting incomplete requests',()=>{
+ const p=validateCase({...base,type:'Disponibilidad de agua',availability},fail,{publicIntake:true});
+ assert.equal(p.availability.location,availability.location);assert.equal(p.availability.services,1);
+ assert.throws(()=>validateCase({...base,type:'Disponibilidad de agua',availability:{...availability,services:'0'}},fail,{publicIntake:true}));
+ assert.throws(()=>validateCase({...base,type:'Disponibilidad de agua',availability:{...availability,property:'',plan:'',landNote:''}},fail,{publicIntake:true}));
+ assert.equal(validateCase({...base,type:'Disponibilidad de agua',availability:{...availability,property:'',plan:'',landNote:'En proceso de segregación'}},fail,{publicIntake:true}).availability.landNote,'En proceso de segregación');
+});
 test('case records preserve tracking and scope, reject stale update and unsafe attachment',async()=>{
  let row;const calls=[];const sb=async(route,opts)=>{calls.push(route);if(opts?.method==='POST'){assert.equal(opts.body.asada_id,A);row={...opts.body,id:ID,case_no:1,version:1,attachments:[]};return [row];}assert(route.includes('asada_id=eq.'+A));if(opts?.method==='PATCH'){assert(route.includes('version=eq.'+row.version));row={...row,...opts.body};}return row?[row]:[];};
  const d=deps(who,sb,async(method,path)=>{assert(path.startsWith(A+'/'+ID+'/'));return {url:'https://storage.example/signed'};}),call=(api,data)=>casesAPI(api.split('?')[0],req(api,data),d);
@@ -90,12 +98,32 @@ test('public invitation is hashed, cannot submit twice, and never exposes case d
  const submit=()=>casesAPI('cases-public-submit',req('cases-public-submit',{token,payload:base,accept:true}),pub);
  const data=await (await submit()).json();assert.deepEqual(data,{reference:'AT-2026-0002'});await assert.rejects(submit(),e=>e.status===410);
 });
+test('one-use invitation permits only limited availability documents on its own case',async()=>{
+ const token='a'.repeat(43),row={id:ID,version:1,payload:{type:'Disponibilidad de agua'},attachments:[]};let stored=0;
+ const sb=async(route,opts)=>{
+  if(route.includes('subscriber_case_invites'))return [{asada_id:A,case_id:ID,created_by:ID}];
+  if(route.includes('subscriber_cases')){assert(route.includes('asada_id=eq.'+A));if(opts?.method==='PATCH'){row.attachments=opts.body.attachments;row.version=opts.body.version;return [{id:ID}];}return [row];}
+  throw Error(route);
+ };
+ const d=deps(who,sb,async(method,path)=>{assert.equal(method,'POST');assert(path.startsWith(A+'/'+ID+'/'));stored++;});
+ const upload=kind=>casesAPI('cases-public-upload',new Request('https://test/api/cases-public-upload',{method:'POST',headers:{'Content-Type':'application/pdf','X-Case-Token':token,'X-Case-Document':kind},body:'%PDF-test'}),{...d,authorized:()=>{throw Error('public upload should not require login');}});
+ assert.equal((await upload('Plano')).status,200);assert.equal(row.attachments[0].name,'Plano.pdf');assert.equal(stored,1);
+ assert.equal((await upload('Plano')).status,200);assert.equal(stored,1);
+ await assert.rejects(upload('Otro'),e=>e.status===400);
+});
+test('the pending field visit can be assigned only to its linked ASADA case',async()=>{
+ const record={id:ID,version:1,payload:{...base}},order={id:B,version:1,payload:{state:'Pendiente',sourceCaseId:ID,needsScheduling:true,responsible:'Pendiente de asignar',sector:'Santa Rita'}};
+ const sb=async(route,opts)=>{if(route.includes('subscriber_cases'))return [record];if(route.includes('panel_records')){if(opts?.method==='PATCH'){order.version=opts.body.version;order.payload=opts.body.payload;return [order];}return [order];}throw Error(route);};
+ const input={asada:A,id:ID,order:B,version:1,responsible:'Fontanero',sector:'Santa Rita',due:'2099-01-01',priority:'Normal'};
+ const d=deps(who,sb),result=await(await casesAPI('cases-order-assign',req('cases-order-assign',input),d)).json();assert.equal(result.order.payload.needsScheduling,false);assert.equal(result.order.payload.responsible,'Fontanero');
+ await assert.rejects(casesAPI('cases-order-assign',req('cases-order-assign',{...input,version:2}),d),e=>e.status===409);
+});
 test('response generates actual unbranded PDF with recipient, case number and response only',async()=>{
  const c={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Intl,Date};c.window=c;c.self=c;vm.createContext(c);
  for(const file of ['jspdf.umd.min.js','minutes-fonts.js'])vm.runInContext(readFileSync('private/assets/'+file,'utf8'),c);
  c.asada=A;c.name='ASADA Ejemplo';let generated,lines=[];const C=c.jspdf.jsPDF;c.jspdf.jsPDF=function(opts){const doc=new C(opts),original=doc.text;doc.text=function(v,...a){lines.push(String(v));return original.call(this,v,...a);};doc.save=()=>{generated=Buffer.from(doc.output('arraybuffer'));};return doc;};
  c.r={id:ID,case_year:2026,case_no:1,payload:{...base,response:'Oficio de respuesta a la solicitud.',responseDate:'2026-11-29',signer:'Ana Rodríguez',signerRole:'Presidencia de Junta Directiva',log:[{note:'Nota interna'}]}};
- const js=readFileSync('private/atencion-abonados.js','utf8');vm.runInContext("const dateLabel=s=>s;const reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');"+js.slice(js.indexOf('async function pdf('),js.indexOf("$('new-case').onclick")),c);
+ const js=readFileSync('private/atencion-abonados.js','utf8');vm.runInContext("const pdfTools=async()=>{};const dateLabel=s=>s;const reference=r=>'AT-'+r.case_year+'-'+String(r.case_no).padStart(4,'0');"+js.slice(js.indexOf('async function pdf('),js.indexOf("$('new-case').onclick")),c);
  await vm.runInContext('pdf(r)',c);assert.equal(generated.subarray(0,4).toString(),'%PDF');assert(lines.some(x=>x.includes('AT-2026-0001')));assert(lines.some(x=>x.includes('Persona de prueba')));assert(lines.some(x=>x.includes('Oficio de respuesta')));assert(lines.includes('Ana Rodríguez'));assert(lines.includes('Presidencia de Junta Directiva'));assert(!lines.some(x=>/Star Water|Nota interna|Revisión del servicio/i.test(x)));
 });
 test('linked order shows the plumber report, materials and private photo in the subscriber case',()=>{
