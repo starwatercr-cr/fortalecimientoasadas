@@ -46,6 +46,7 @@ export async function casesAPI(api,request,{sb,authorized,sessionToken,body,uuid
  let asada=who.asada;if(who.admin){if(!uuid(requested))fail('Seleccione una ASADA.');asada=(await sb('/rest/v1/asadas?id=eq.'+requested+'&active=eq.true&select=id,name'))?.[0];if(!asada)fail('ASADA no disponible.',403);}else if(!asada?.id||requested&&requested!==asada.id)fail('No tiene acceso a esta ASADA.',403);
  const scope='asada_id=eq.'+asada.id;
  const get=async id=>{if(!uuid(id))fail('Expediente inválido.');const r=(await sb(table+'?'+scope+'&id=eq.'+id+'&select=*'))?.[0];if(!r)fail('Expediente no disponible.',404);return r;};
+ if(api==='cases-get'&&method==='GET')return json({record:await get(url.searchParams.get('id'))});
  if(api==='cases-list'&&method==='GET'){
   const raw=url.searchParams.get('year')||'',y=Number(raw),offset=Number(url.searchParams.get('offset')||0);if(raw&&(!Number.isInteger(y)||y<1900||y>2200)||!Number.isInteger(offset)||offset<0||offset>100000)fail('Revise el período.');
   const rows=await sb(table+'?'+scope+(raw?'&case_year=eq.'+y:'')+'&select=*&order=received_date.desc,case_no.desc&limit=101&offset='+offset);
@@ -57,7 +58,26 @@ export async function casesAPI(api,request,{sb,authorized,sessionToken,body,uuid
   const signed=await storage('SIGN_DOWNLOAD',a.path),link=new URL(signed.url);link.searchParams.set('download',a.name);
   return new Response(null,{status:302,headers:{Location:link.toString(),'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer'}});
  }
+ if(api==='cases-orders'&&method==='GET'){
+  const r=await get(url.searchParams.get('id'));
+  const orders=await sb('/rest/v1/panel_records?'+scope+'&kind=eq.service_order&deleted=eq.false&'+encodeURIComponent('payload->>sourceCaseId')+'=eq.'+r.id+'&select=id,year,version,payload&order=created_at.desc&limit=30');
+  return json({orders});
+ }
  if(!canEdit)fail('La administración o Junta Directiva gestionan los expedientes.',403);
+ if(api==='cases-order-create'&&method==='POST'){
+  const r=await get(input.id);
+  if(input.version!==r.version)fail('El expediente cambió. Actualice antes de crear la orden.',409);
+  const str=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():fail('Complete los datos de la orden.');
+  const responsible=str(input.responsible,160),sector=str(input.sector,160),due=input.due,priority=input.priority;
+  if(!validDate(due)||!['Normal','Prioritaria','Urgente'].includes(priority))fail('Revise la fecha y la prioridad.');
+  const existing=await sb('/rest/v1/panel_records?'+scope+'&kind=eq.service_order&deleted=eq.false&'+encodeURIComponent('payload->>sourceCaseId')+'=eq.'+r.id+'&select=id,payload&limit=30');
+  if(existing.some(o=>o.payload.state!=='Terminada'))fail('Ya hay una orden abierta para este expediente. Revísela antes de crear otra.',409);
+  const title=('Atender '+reference(r)+' · '+r.payload.subject).slice(0,300),description=('Expediente '+reference(r)+' · Paja '+(r.payload.subscriber||'sin indicar')+'\n'+r.payload.description).slice(0,1500);
+  const date=today(),payload={date,title,sector,responsible,due,priority,state:'Pendiente',pointId:'',description,resolution:'',documentId:'',sourceCaseId:r.id};
+  const created=(await sb('/rest/v1/panel_records?select=id,year,version,payload',{method:'POST',body:{asada_id:asada.id,year:Number(date.slice(0,4)),kind:'service_order',payload,created_by:who.user.id,updated_by:who.user.id},prefer:'return=representation'}))?.[0];
+  if(!created)fail('No se pudo crear la orden.',500);
+  return json({order:created},201);
+ }
  if(api==='cases-invites'&&method==='GET')return json({rows:await sb(invites+'?'+scope+'&used_at=is.null&revoked_at=is.null&expires_at=gt.'+encodeURIComponent(now)+'&select=id,created_at,expires_at&order=created_at.desc&limit=50')});
  if(api==='cases-invite-revoke'&&method==='POST'){
   if(!uuid(input.id))fail('Enlace inválido.');
