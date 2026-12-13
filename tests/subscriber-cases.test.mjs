@@ -96,4 +96,6 @@ test('linked order shows the plumber report, materials and private photo in the 
  vm.createContext(context);vm.runInContext(source+';globalThis.render=orderSummary;',context);
  const html=context.render({id:ID,payload:{title:'Atender AT-2026-0005',state:'Terminada',responsible:'Fontanero',due:'2026-12-13',fieldCompletedAt:'2026-12-13T02:00:46Z',fieldReportedBy:'Star',resolution:'Revisó el medidor',fieldMaterials:[{name:'Empaque',quantity:2,unit:'unidad'}],fieldPhoto:{path:'private/photo.jpg'}}});
  assert.match(html,/Revisó el medidor/);assert.match(html,/Empaque · 2 unidad/);assert.match(html,/field-order-photo/);assert.match(html,/Pendiente de revisión administrativa/);
+ assert(!context.render({id:ID,payload:{title:'Orden terminada',state:'Pendiente',responsible:'Fontanero',due:'2026-12-13'}},false).includes('data-order-share'));
+ assert.match(readFileSync('private/atencion-abonados.html','utf8'),/id="case-technical-context"/);
 });
