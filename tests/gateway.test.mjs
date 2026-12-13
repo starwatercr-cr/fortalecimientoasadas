@@ -25,6 +25,22 @@ test('la página privada redirige sin sesión; scripts y PDF no se entregan',asy
 test('una ASADA suspendida no puede abrir herramientas ni archivos',async()=>{mock({active:false});for(const file of ['herramientas.html','finanzas.js'])assert.equal((await handler(req('file='+file))).status,403);});
 test('una persona ajena no hereda la membresía de otra ASADA',async()=>{mock({foreign:true});assert.equal((await handler(req('api=me'))).status,403);});
 test('un miembro accede solo a su identidad y ASADA',async()=>{mock();const r=await handler(req('api=me'));assert.equal(r.status,200);const d=await r.json();assert.equal(d.asada.name,'ASADA A');assert.equal(d.admin,false);});
+test('la comprobación de administración y membresía corre en paralelo sin bloquear al administrador',async()=>{
+ mock({admin:true});const upstream=globalThis.fetch;let release,adminFinished=false;
+ const waiting=new Promise(resolve=>{release=resolve;});
+ globalThis.fetch=async(url,options)=>{
+  const path=new URL(url).pathname;
+  if(path==='/rest/v1/platform_admins'){await waiting;adminFinished=true;}
+  if(path==='/rest/v1/memberships'){
+   release();return new Response('Unavailable',{status:503});
+  }
+  return upstream(url,options);
+ };
+ const response=await handler(req('api=me'));
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).admin,true);
+ assert.equal(adminFinished,true);
+});
 test('cada operación verifica la sesión una vez aunque varias capas pidan permisos',async()=>{
  mock();const upstream=globalThis.fetch;let checks=0;
  globalThis.fetch=async(url,options)=>{if(new URL(url).pathname==='/auth/v1/user')checks++;return upstream(url,options);};
