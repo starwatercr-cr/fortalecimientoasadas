@@ -115,9 +115,10 @@ bookingDialog.addEventListener('click',event=>{if(event.target===bookingDialog)b
 bookingDialog.addEventListener('close',()=>bookingOpen.focus());
 $('sw-search').addEventListener('input',e=>{search=e.target.value;render();});$('sw-mobile').addEventListener('click',()=>{$('sw-mobile').setAttribute('aria-expanded',String(root.querySelector('.sw-side').classList.toggle('sw-expanded')));});
 (async()=>{try{
- const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
- const d=await r.json();
- if(!r.ok)throw Error(d.error||'No fue posible consultar su acceso.');
+ const initial=document.getElementById('sw-identity');
+ const r=initial?null:await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+ const d=initial?JSON.parse(initial.textContent):await r.json();
+ if(r&&!r.ok)throw Error(d.error||'No fue posible consultar su acceso.');
  if(d.termsPending){location.replace('/condiciones-prueba.html');return;}
  who=d;
  const admin=who.admin===true&&who.external!==true;
