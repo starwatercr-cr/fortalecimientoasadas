@@ -4,6 +4,19 @@
 .star-platform.hero-water.sw-full-cover{min-height:calc(100vh - 76px);min-height:calc(100svh - 76px)}
 @media(min-width:761px){.star-platform.hero-water.sw-full-cover{min-height:calc(100vh - 80px);min-height:calc(100svh - 80px)}}
 @media(min-width:1351px){.star-platform.hero-water.sw-full-cover{min-height:calc(100vh - 90px);min-height:calc(100svh - 90px)}}
+
+.platform-agenda-dialog{width:min(960px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:1px solid #c9dedf;border-radius:18px;background:#fff;color:#173b44;box-shadow:0 24px 90px #092b3a55;overflow:auto}
+.platform-agenda-dialog::backdrop{background:#062934b8}
+.platform-agenda-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:22px 26px 14px}
+.platform-agenda-head .eyebrow{margin:0 0 6px;color:#087b78}
+.platform-agenda-head h2{margin:0 0 6px;font-size:clamp(1.35rem,3vw,1.8rem)}
+.platform-agenda-head p:last-child{margin:0;color:#4b6670}
+.platform-agenda-close{flex:none;border:1px solid #cbdfe1;border-radius:9px;background:#f6faf9;color:#184750;padding:10px 13px;font:inherit;font-weight:700;cursor:pointer}
+.platform-agenda-close span{font-size:1.3em;vertical-align:middle;margin-left:4px}
+.platform-agenda-close:focus-visible{outline:3px solid #087b78;outline-offset:2px}
+.platform-agenda-dialog iframe{display:block;width:100%;height:min(700px,calc(100dvh - 175px));min-height:360px;border:0}
+.platform-agenda-fallback{margin:0;padding:10px 26px 18px;font-size:.9rem}
+@media(max-width:720px){.platform-agenda-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.platform-agenda-head{padding:16px;gap:8px}.platform-agenda-close{padding:8px}.platform-agenda-dialog iframe{height:calc(100dvh - 180px);min-height:400px}.platform-agenda-fallback{padding:9px 16px 16px}}
 </style></head><body>
 <a class="skip" href="#inicio">Ir al contenido</a>
 <header class="site-header"><div class="wrap nav"><a aria-label='Star Water inicio' class='brand' href='/#inicio'><img src="assets/logo.png" alt="Star Water Soluciones Innovadoras" width="452" height="128"></a><button class="menu-toggle" aria-expanded="false" aria-controls="nav-links">Menú</button><nav id="nav-links" aria-label="Navegación principal"><a href='/programa'>Programa</a><a href="/deteccion-de-fugas">Detección de fugas</a><a href='/tienda'>Tienda de equipos</a><a class='platform-entry' href='/acceso'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg><span>Ingresar a la plataforma</span></a></nav></div></header>
@@ -13,7 +26,7 @@
 <div class="wrap hero-grid"><div class="hero-copy">
   <h1>Plataforma para ASADAS</h1>
   <p>Organice las finanzas, la administración y la operación del acueducto en un solo espacio. Ponga la información a disposición de la Junta Directiva y del equipo que la usa a diario.</p>
-  <div class="actions"><a class="button primary" href="/acceso?prueba=registro">Probar gratis por 5 días</a><a class="button light" href="#inversion">Ver precios</a><a class="button light" href="https://calendar.app.google/7nqaWZFPCLkuv8gz8" target="_blank" rel="noopener noreferrer">Agendar 1:1 con Starlen</a></div>
+  <div class="actions"><a class="button primary" href="/acceso?prueba=registro">Probar gratis por 5 días</a><a class="button light" href="#inversion">Ver precios</a><button class="button light" type="button" id="abrir-agenda-1a1" aria-haspopup="dialog" aria-controls="agenda-1a1-dialog">Agendar 1:1 con Starlen</button></div>
 </div></div></section>
 <section class="section star-solutions"><div class="wrap"><h2>Herramientas para el trabajo diario</h2>
 <div class="star-card-grid">
@@ -26,6 +39,25 @@
 </div></section>
 <section class="section"><div class="wrap"><h2>De la información a las decisiones</h2><p>Aprenda a organizar acuerdos, responsables, plazos y controles mensuales para que su ASADA no dependa de una sola persona.</p><a href="/gestion-de-asadas">Leer la guía de gestión administrativa de ASADAS →</a> · <a href="/programa">Conocer la asesoría y el acompañamiento</a></div></section>
 <section class="section pale" id="inversion"><div class="wrap"><div class="asada-plans-heading"><h2>Precios mensuales de la plataforma</h2><p>Precios en colones para ASADAS con exoneración vigente. Cada plan incluye tres cuentas individuales.</p></div><div class="asada-price-grid platform-tiers"><article class="asada-price-card"><h3>1–1.000 abonados</h3><p class="asada-price"><strong>₡50.000</strong><span>por mes</span></p></article><article class="asada-price-card"><h3>1.001–2.000 abonados</h3><p class="asada-price"><strong>₡65.000</strong><span>por mes</span></p></article><article class="asada-price-card"><h3>2.001–5.000 abonados</h3><p class="asada-price"><strong>₡85.000</strong><span>por mes</span></p></article></div><p><strong>ASADAS no exoneradas:</strong> se agrega el 13 % de IVA al precio indicado.</p><a class="button primary" href="/acceso?prueba=registro">Probar gratis por 5 días</a></div></section>
-<section class="section pale" id="agenda"><div class="wrap"><div class="section-intro"><p class="eyebrow">ATENCIÓN A LAS ASADAS</p><h2>Agende una sesión</h2><p>Reserve una sesión virtual para conversar sobre la plataforma, dar seguimiento al programa o revisar otra necesidad de su ASADA.</p></div><div class="booking-info"><p><strong>Hasta tres representantes de la ASADA.</strong> Tengan disponibles los documentos relacionados con los temas que desean revisar.</p><p>Al reservar, indique el nombre de su ASADA y los temas que desean trabajar. Revise la zona horaria que muestra el calendario antes de confirmar.</p></div><div class="booking-calendar"><iframe src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2sQNIUenf4SWupBYoYpQfRb3v0BlgmYFMPZuXIhLsaTbdGkEjHqbPEcdt4CXr3tzeoX-iSCUng?gv=true" title="Reservar sesión virtual con Star Water" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="booking-fallback">También puede <a href="https://calendar.app.google/7nqaWZFPCLkuv8gz8" target="_blank" rel="noopener">abrir la agenda de Star Water en otra pestaña</a>.</p></div></section>
+<section class="section pale" id="agenda"><div class="wrap"><div class="section-intro"><p class="eyebrow">ATENCIÓN A LAS ASADAS</p><h2>Agende una sesión</h2><p>Reserve una sesión virtual para conversar sobre la plataforma, dar seguimiento al programa o revisar otra necesidad de su ASADA.</p></div><div class="booking-info"><p><strong>Hasta tres representantes de la ASADA.</strong> Tengan disponibles los documentos relacionados con los temas que desean revisar.</p><p>Al reservar, indique el nombre de su ASADA y los temas que desean trabajar. Revise la zona horaria que muestra el calendario antes de confirmar.</p></div><div class="booking-calendar"><iframe src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2sQNIUenf4SWupBYoYpQfRb3v0BlgmYFMPZuXIhLsaTbdGkEjHqbPEcdt4CXr3tzeoX-iSCUng?gv=true&hl=es" title="Reservar sesión virtual con Star Water" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="booking-fallback">También puede <a href="https://calendar.app.google/7nqaWZFPCLkuv8gz8" target="_blank" rel="noopener">abrir la agenda de Star Water en otra pestaña</a>.</p></div></section>
 </main><footer class="star-footer"><div class="wrap footer-main"><div class="footer-brand"><img src="assets/logo.png" width="452" height="128" alt="Star Water"></div><div class="footer-about"><strong>Star Water Ingeniería</strong><a href="mailto:info@starwater.cr">info@starwater.cr</a><small>Cédula Jurídica: 3 101 797664 · Costa Rica</small></div><div class="footer-links"><div class="footer-social" aria-label="Redes sociales de Star Water"><a href="https://www.facebook.com/profile.php?id=61569046044409" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Star Water" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 21v-8.1h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.5a22 22 0 0 0-2.5-.1c-2.5 0-4.2 1.5-4.2 4.3v2.1H8v3.1h2.8V21z"/></svg></a><a href="https://www.linkedin.com/company/star-water-ingenieria/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn de Star Water" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM3 9h3v12H3V9Zm5 0h2.9v1.6h.1A3.2 3.2 0 0 1 13.9 9c3.2 0 3.8 2 3.8 4.6V21h-3v-6.6c0-1.6 0-2.7-1.8-2.7s-2 1.4-2 2.6V21H8V9Z"/></svg></a></div><a class="footer-home" href="/#inicio">Volver al inicio</a></div></div></footer>
-<a class="whatsapp-float" href="https://wa.me/50673006172?text=Hola%2C%20quisiera%20informaci%C3%B3n%20sobre%20los%20servicios%20de%20Star%20Water." target="_blank" rel="noopener" aria-label="Escribir a Star Water por WhatsApp al 7300-6172"><img src="assets/whatsapp.svg" width="32" height="32" alt="" aria-hidden="true"><span class="whatsapp-tip" aria-hidden="true">Escríbanos por WhatsApp</span></a></body></html>
+<a class="whatsapp-float" href="https://wa.me/50673006172?text=Hola%2C%20quisiera%20informaci%C3%B3n%20sobre%20los%20servicios%20de%20Star%20Water." target="_blank" rel="noopener" aria-label="Escribir a Star Water por WhatsApp al 7300-6172"><img src="assets/whatsapp.svg" width="32" height="32" alt="" aria-hidden="true"><span class="whatsapp-tip" aria-hidden="true">Escríbanos por WhatsApp</span></a>
+<dialog class="platform-agenda-dialog" id="agenda-1a1-dialog" aria-labelledby="agenda-1a1-titulo">
+ <div class="platform-agenda-head"><div><p class="eyebrow">SESIÓN VIRTUAL PARA ASADAS</p><h2 id="agenda-1a1-titulo">Agendar 1:1 con Starlen</h2><p>Elegí un horario disponible e indicá el nombre de tu ASADA y los temas que querés conversar.</p></div><button type="button" class="platform-agenda-close" aria-label="Cerrar agenda">Cerrar <span aria-hidden="true">×</span></button></div>
+ <iframe title="Agenda 1:1 con Starlen" loading="lazy" data-src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2sQNIUenf4SWupBYoYpQfRb3v0BlgmYFMPZuXIhLsaTbdGkEjHqbPEcdt4CXr3tzeoX-iSCUng?gv=true&hl=es" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+ <p class="platform-agenda-fallback"><a href="https://calendar.app.google/7nqaWZFPCLkuv8gz8" target="_blank" rel="noopener">Abrir la agenda en otra pestaña</a></p>
+</dialog>
+<script>
+(() => {
+  const trigger = document.getElementById('abrir-agenda-1a1');
+  const dialog = document.getElementById('agenda-1a1-dialog');
+  const frame = dialog.querySelector('iframe');
+  trigger.addEventListener('click', () => {
+    if (!dialog.showModal) { location.hash = 'agenda'; return; }
+    if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+    dialog.showModal();
+  });
+  dialog.querySelector('.platform-agenda-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+})();
+</script></body></html>
