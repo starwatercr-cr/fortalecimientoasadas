@@ -1,13 +1,13 @@
-const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión',poa:'POA y presupuesto para ASADAS'};
-const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
+const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión',poa:'POA y presupuesto para ASADAS',sello:'Sello Regulatorio de Calidad'};
+const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',cluster:'Clúster',currentStatus:'Tipo de solicitud',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
 const params=new URLSearchParams(location.search);
 const requested=params.get('caso');
-const poaInbox=params.get('servicio')==='poa';
+const serviceFilter=['poa','sello'].includes(params.get('servicio'))?params.get('servicio'):null;
 const archiveFolder=params.get('carpeta')==='archivadas';
 function folderLink(archived,allServices=false){
   const query=new URLSearchParams();
-  if(poaInbox&&!allServices)query.set('servicio','poa');
+  if(serviceFilter&&!allServices)query.set('servicio',serviceFilter);
   if(archived)query.set('carpeta','archivadas');
   return '/solicitudes-clientes.html'+(query.size?'?'+query:'');
 }
@@ -17,8 +17,8 @@ inboxLink.href=folderLink(false);
 archiveLink.href=folderLink(true);
 (archiveFolder?archiveLink:inboxLink).setAttribute('aria-current','page');
 if(archiveFolder)document.getElementById('inbox-title').textContent='Archivadas';
-if(poaInbox){
-  document.getElementById('requests-title').textContent='Solicitudes de POA y presupuesto';
+if(serviceFilter){
+  document.getElementById('requests-title').textContent=serviceFilter==='poa'?'Solicitudes de POA y presupuesto':'Solicitudes de Sello Regulatorio';
   const allRequests=document.getElementById('all-requests');
   allRequests.href=folderLink(archiveFolder,true);
   allRequests.hidden=false;
@@ -329,7 +329,7 @@ async function load(){
   more.disabled=true;
   notice.textContent='Cargando solicitudes…';
   try{
-    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(poaInbox?'&kind=poa':'')+(archiveFolder?'&folder=archive':'');
+    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(serviceFilter?'&kind='+serviceFilter:'')+(archiveFolder?'&folder=archive':'');
     const result=await api('list?'+query);
     for(const row of result.rows) add(row);
     const found=filter();

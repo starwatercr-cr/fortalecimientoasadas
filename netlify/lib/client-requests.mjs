@@ -1,5 +1,5 @@
 const route = '/rest/v1/client_requests';
-const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto'};
+const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto', sello:'Sello Regulatorio de Calidad'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
 const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
@@ -8,6 +8,7 @@ const fields = {
   negativa: ['operator','responseDate','reason'],
   proyecto: ['projectType','stage','units'],
   poa: ['asadaName','subscribers','financialStatements'],
+  sello: ['asadaName','subscribers','financialStatements','cluster','currentStatus'],
   fuente: ['sourceProcedure','sourceType','sourceName','sourceLocation','sourceUse','sourceFlow','hasMeasurements','interestedIdentification','sourceDemand']
 };
 const required = {disponibilidad:'use', negativa:'operator', proyecto:'projectType'};
@@ -22,13 +23,15 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     for (const field of fields[kind]) details[field]=clean(field,500);
     const validContact=details.name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) && details.location;
     const validPhone=details.phone.replace(/\D/g,'').length>=8;
-    if (kind==='poa') {
+    if (kind==='poa' || kind==='sello') {
       if (details.phone && !validPhone) {
         throw new PublicError(400,'El teléfono o WhatsApp debe tener al menos 8 dígitos. También puede dejarlo en blanco.');
       }
       if (!validContact || !details.asadaName ||
           !/^[1-9]\d{0,6}$/.test(details.subscribers) ||
-          !['Sí','No','En preparación','No lo sé'].includes(details.financialStatements)) {
+          !['Sí','No','En preparación','No lo sé'].includes(details.financialStatements) ||
+          (kind==='sello' && (!['A','B','C','D','No lo sé'].includes(details.cluster) ||
+            !['Primera solicitud','Renovación','No lo sé'].includes(details.currentStatus)))) {
         throw new PublicError(400,'Revise el nombre de la ASADA, la cantidad de usuarios, la ubicación, los estados financieros y los datos de contacto.');
       }
     } else if (!validContact || !validPhone || !details.description || (required[kind] && !details[required[kind]])) {
