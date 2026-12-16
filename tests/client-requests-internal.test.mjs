@@ -40,3 +40,21 @@ test('the administrator adds later files while preserving prior documents',async
   assert.deepEqual(await response.json(),{ok:true,documentSlots:[1,2]});
   await assert.rejects(post('client-request-documents',{documents:[png]},deps(()=>assert.fail('No storage'),async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
 });
+
+test('six document slots are retained and a seventh is rejected',async()=>{
+  const files=Array.from({length:6},(_,index)=>({...pdf,slot:index+1}));
+  let row={kind:'negativa',details:{documentSlots:[1,2,3]},attachment:JSON.stringify(files.slice(0,3)),attachment_type:'star-water/negative-documents'};
+  const d=deps(async(route,options)=>{
+    if(options?.method==='PATCH'){
+      assert.deepEqual(options.body.details.documentSlots,[1,2,3,4,5,6]);
+      assert.equal(JSON.parse(options.body.attachment).length,6);
+      row={...row,...options.body};return [{id}];
+    }
+    return [row];
+  });
+  const response=await post('client-request-documents',{documents:files.slice(3)},d);
+  assert.deepEqual((await response.json()).documentSlots,[1,2,3,4,5,6]);
+  await assert.rejects(post('client-request-documents',{documents:[{...pdf,slot:7}]},d),{status:400});
+  const file=await clientRequests('client-request-file',new Request('https://example.test/api/client-request-file?id='+id+'&document=negativa-6'),d);
+  assert.equal(file.status,200);
+});

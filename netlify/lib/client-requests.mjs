@@ -5,16 +5,16 @@ const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
 const negativeFileTypes = {'application/pdf':'JVBERi0','image/png':'iVBORw0KGgo','image/jpeg':'/9j/'};
 function validateNegativeDocuments(documents, PublicError) {
-  if (!Array.isArray(documents) || documents.length<1 || documents.length>3) throw new PublicError(400,'Adjunte entre uno y tres documentos.');
+  if (!Array.isArray(documents) || documents.length<1 || documents.length>6) throw new PublicError(400,'Adjunte entre uno y seis documentos.');
   const slots=new Set();
   let total=0;
   for(const document of documents){
     const {slot,value,type}=document || {};
-    if(![1,2,3].includes(slot) || slots.has(slot) || typeof value!=='string' || value.length>2796204 ||
+    if(![1,2,3,4,5,6].includes(slot) || slots.has(slot) || typeof value!=='string' || value.length>2796204 ||
       !Object.hasOwn(negativeFileTypes,type) || !value.startsWith(negativeFileTypes[type]) ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new PublicError(400,'Revise los documentos. Use PDF, PNG o JPG de hasta 2 MB cada uno.');
     total+=Buffer.from(value,'base64').length;
-    if(total>3145728 || Buffer.from(value,'base64').length>2097152) throw new PublicError(400,'Los archivos deben pesar hasta 2 MB cada uno y 3 MB en total.');
+    if(total>6291456 || Buffer.from(value,'base64').length>2097152) throw new PublicError(400,'Los archivos deben pesar hasta 2 MB cada uno y 6 MB por expediente.');
     slots.add(slot);
   }
   return [...slots].sort();
@@ -110,6 +110,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const input=await body(request,4250000);
     const incoming=input?.documents;
     validateNegativeDocuments(incoming,PublicError);
+    if(incoming.reduce((total,document)=>total+Buffer.from(document.value,'base64').length,0)>3145728) throw new PublicError(400,'Guarde hasta 3 MB de documentos por vez.');
     const [row]=await sb(route+'?id=eq.'+id+'&select=kind,details,attachment,attachment_type');
     if(!row || row.kind!=='negativa') throw new PublicError(404,'Caso no encontrado.');
     const existing=row.attachment_type===negativeBundleType ? JSON.parse(row.attachment || '[]') :
@@ -150,7 +151,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   }
   if (api==='client-request-file' && request.method==='GET') {
     const file=new URL(request.url).searchParams.get('document');
-    const slot=file?.match(/^negativa-([1-3])$/);
+    const slot=file?.match(/^negativa-([1-6])$/);
     if (file!==null && file!=='plano' && !slot) throw new PublicError(404,'Documento no disponible.');
     const column=file==='plano'?'source_plan':'attachment';
     const [row]=await sb(route+'?id=eq.'+id+'&select=kind,'+column+','+column+'_type');

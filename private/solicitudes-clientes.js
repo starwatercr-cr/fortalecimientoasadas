@@ -3,11 +3,13 @@ const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',f
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
 const params=new URLSearchParams(location.search);
 const requested=params.get('caso');
-const serviceFilter=['poa','sello'].includes(params.get('servicio'))?params.get('servicio'):null;
+const serviceFilter=['poa','sello','todos'].includes(params.get('servicio')) ? (params.get('servicio')==='todos'?null:params.get('servicio')) : 'negativa';
 const archiveFolder=params.get('carpeta')==='archivadas';
 function folderLink(archived,allServices=false){
   const query=new URLSearchParams();
-  if(serviceFilter&&!allServices)query.set('servicio',serviceFilter);
+  if(allServices)query.set('servicio','todos');
+  else if(serviceFilter && serviceFilter!=='negativa')query.set('servicio',serviceFilter);
+  else if(!serviceFilter)query.set('servicio','todos');
   if(archived)query.set('carpeta','archivadas');
   return '/solicitudes-clientes.html'+(query.size?'?'+query:'');
 }
@@ -17,11 +19,18 @@ inboxLink.href=folderLink(false);
 archiveLink.href=folderLink(true);
 (archiveFolder?archiveLink:inboxLink).setAttribute('aria-current','page');
 if(archiveFolder)document.getElementById('inbox-title').textContent='Archivadas';
-if(serviceFilter){
+if(serviceFilter && serviceFilter!=='negativa'){
+  document.title=(serviceFilter==='poa'?'Solicitudes de POA y presupuesto':'Solicitudes de Sello Regulatorio')+' | Star Water';
   document.getElementById('requests-title').textContent=serviceFilter==='poa'?'Solicitudes de POA y presupuesto':'Solicitudes de Sello Regulatorio';
+  document.querySelector('.requests-new-case').hidden=true;
   const allRequests=document.getElementById('all-requests');
   allRequests.href=folderLink(archiveFolder,true);
-  allRequests.hidden=false;
+}else if(!serviceFilter){
+  document.title='Todas las solicitudes | Star Water';
+  document.getElementById('requests-title').textContent='Todas las solicitudes';
+  document.querySelector('.requests-new-case').hidden=true;
+  document.getElementById('all-requests').textContent='Ver negativas de agua';
+  document.getElementById('all-requests').href=archiveFolder?'/solicitudes-clientes.html?carpeta=archivadas':'/solicitudes-clientes.html';
 }
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
@@ -80,7 +89,7 @@ async function api(action, input){
   if(!response.ok) throw Error(result.error);
   return result;
 }
-const negativeFields=['negativeResponse','originalRequest','supportingDocument'];
+const negativeFields=['negativeResponse','originalRequest','supportingDocument','additionalDocument1','additionalDocument2','additionalDocument3'];
 async function selectedDocuments(form){
   const documents=negativeFields.flatMap((field,index)=>{
     const file=form.elements[field]?.files?.[0];
@@ -292,7 +301,7 @@ function render(entry){
   }
   if(row.attachment_type==='star-water/negative-documents'){
     const documents=article.querySelector('.requests-documents');
-    const labels=['Descargar negativa','Descargar solicitud original','Descargar documento de respaldo'];
+    const labels=['Descargar negativa','Descargar solicitud original','Descargar documento de respaldo','Descargar documento adicional 1','Descargar documento adicional 2','Descargar documento adicional 3'];
     for (const slot of row.details?.documentSlots || []) {
       const link=document.createElement('a');
       link.href='/api/client-request-file?document=negativa-'+slot+'&id='+encodeURIComponent(row.id);
