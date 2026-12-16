@@ -3,6 +3,22 @@ const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de ag
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
 const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
+const negativeFileTypes = {'application/pdf':'JVBERi0','image/png':'iVBORw0KGgo','image/jpeg':'/9j/'};
+function validateNegativeDocuments(documents, PublicError) {
+  if (!Array.isArray(documents) || documents.length<1 || documents.length>3) throw new PublicError(400,'Adjunte entre uno y tres documentos.');
+  const slots=new Set();
+  let total=0;
+  for(const document of documents){
+    const {slot,value,type}=document || {};
+    if(![1,2,3].includes(slot) || slots.has(slot) || typeof value!=='string' || value.length>2796204 ||
+      !Object.hasOwn(negativeFileTypes,type) || !value.startsWith(negativeFileTypes[type]) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new PublicError(400,'Revise los documentos. Use PDF, PNG o JPG de hasta 2 MB cada uno.');
+    total+=Buffer.from(value,'base64').length;
+    if(total>3145728 || Buffer.from(value,'base64').length>2097152) throw new PublicError(400,'Los archivos deben pesar hasta 2 MB cada uno y 3 MB en total.');
+    slots.add(slot);
+  }
+  return [...slots].sort();
+}
 const fields = {
   disponibilidad: ['use','operator'],
   negativa: ['operator','responseDate','reason'],
@@ -14,14 +30,17 @@ const fields = {
 const required = {disponibilidad:'use', negativa:'operator', proyecto:'projectType'};
 
 export async function clientRequests(api, request, {sb, owner, body, uuid, json, PublicError}) {
-  if (api==='client-request-submit' && request.method==='POST') {
+  if (['client-request-submit','client-request-create'].includes(api) && request.method==='POST') {
+    const internal=api==='client-request-create';
+    if(internal) await owner();
     const input=await body(request,4250000);
     const clean=(key,max)=>typeof input?.[key]==='string' ? input[key].trim().slice(0,max) : '';
     const kind=clean('kind',20), id=clean('id',36);
-    if (!uuid(id) || !Object.hasOwn(kinds,kind) || input.accept!==true || clean('website',150)) throw new PublicError(400,'Revise los datos de la consulta.');
+    if (!uuid(id) || !Object.hasOwn(kinds,kind) || (internal ? kind!=='negativa' : input.accept!==true || kind==='negativa') || clean('website',150)) throw new PublicError(400,'Revise los datos de la consulta.');
     const details={name:clean('name',140),email:clean('email',254),phone:clean('phone',35),location:clean('location',250),ownerName:clean('ownerName',140),ownerIdentification:clean('ownerIdentification',40),description:clean('description',3000)};
     for (const field of fields[kind]) details[field]=clean(field,500);
-    const validContact=details.name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) && details.location;
+    const validContact=details.name && (internal && !details.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) && details.location;
+    if(internal) details.intakeSource='WhatsApp · registrado por Star Water';
     const validPhone=details.phone.replace(/\D/g,'').length>=8;
     if (kind==='poa' || kind==='sello') {
       if (details.phone && !validPhone) {
@@ -57,15 +76,8 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     }
     if (input.documents!==undefined) {
       const documents=input.documents;
-      if (kind!=='negativa' || input.attachment || !Array.isArray(documents) || documents.length<1 || documents.length>3) throw new PublicError(400,'Adjunte hasta tres documentos para la negativa.');
-      const slots=new Set();
-      for (const document of documents) {
-        const {slot,value,type}=document || {};
-        if (![1,2,3].includes(slot) || slots.has(slot)) throw new PublicError(400,'Revise los documentos adjuntos.');
-        validateFile(value,type);
-        slots.add(slot);
-      }
-      details.documentSlots=[...slots];
+      if (kind!=='negativa' || input.attachment) throw new PublicError(400,'Documento no permitido para este trámite.');
+      details.documentSlots=validateNegativeDocuments(documents,PublicError);
       recordFiles.attachment=JSON.stringify(documents.map(({slot,value,type})=>({slot,value,type})));
       recordFiles.attachment_type=negativeBundleType;
     }
@@ -94,6 +106,20 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if (api==='client-request-documents' && request.method==='POST') {
+    const input=await body(request,4250000);
+    const incoming=input?.documents;
+    validateNegativeDocuments(incoming,PublicError);
+    const [row]=await sb(route+'?id=eq.'+id+'&select=kind,details,attachment,attachment_type');
+    if(!row || row.kind!=='negativa') throw new PublicError(404,'Caso no encontrado.');
+    const existing=row.attachment_type===negativeBundleType ? JSON.parse(row.attachment || '[]') :
+      row.attachment && Object.hasOwn(types,row.attachment_type) ? [{slot:1,value:row.attachment,type:row.attachment_type}] : [];
+    const updated=[...new Map([...existing,...incoming].map(document=>[document.slot,document])).values()].sort((a,b)=>a.slot-b.slot);
+    const slots=validateNegativeDocuments(updated,PublicError);
+    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:JSON.stringify(updated),attachment_type:negativeBundleType,details:{...row.details,documentSlots:slots}}});
+    if(!saved) throw new PublicError(404,'Caso no encontrado.');
+    return json({ok:true,documentSlots:slots});
+  }
   if (api==='client-request-archive' && request.method==='POST') {
     const input=await body(request);
     if (typeof input.archived!=='boolean') throw new PublicError(400,'Indique si desea archivar o devolver la solicitud.');

@@ -99,3 +99,5 @@
   border-color: #912b26;
   color: #78231f;
 }
+
+.requests-new-case{margin-bottom:1.3rem}.requests-new-case summary{cursor:pointer;font-weight:750;color:#075b65;font-size:1.05rem;list-style:none}.requests-new-case summary::-webkit-details-marker{display:none}.requests-new-case[open] summary{margin-bottom:1rem}.requests-new-case p{color:#446271}.requests-new-case .intake-grid{margin-block:1rem}.requests-new-case form label{display:block}.requests-new-case .requests-files{border:1px solid #d2e3e7;border-radius:.8rem;padding:1rem;margin:1rem 0}.requests-files label{margin:.8rem 0}.requests-document-form{border-top:1px solid #d2e3e7;margin-top:1rem;padding-top:1rem}.requests-document-form .intake-grid{margin:.7rem 0 1rem}.requests-document-form p{color:#446271}

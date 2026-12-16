@@ -1,5 +1,5 @@
 const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión',poa:'POA y presupuesto para ASADAS',sello:'Sello Regulatorio de Calidad'};
-const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',cluster:'Clúster',currentStatus:'Tipo de solicitud',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
+const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',cluster:'Clúster',currentStatus:'Tipo de solicitud',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',intakeSource:'Origen del caso',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
 const params=new URLSearchParams(location.search);
 const requested=params.get('caso');
@@ -80,6 +80,43 @@ async function api(action, input){
   if(!response.ok) throw Error(result.error);
   return result;
 }
+const negativeFields=['negativeResponse','originalRequest','supportingDocument'];
+async function selectedDocuments(form){
+  const documents=negativeFields.flatMap((field,index)=>{
+    const file=form.elements[field]?.files?.[0];
+    return file ? [{slot:index+1,file}] : [];
+  });
+  if(documents.some(({file})=>file.size>2097152) || documents.reduce((total,{file})=>total+file.size,0)>3145728)
+    throw Error('Los archivos deben pesar hasta 2 MB cada uno y 3 MB en total.');
+  const readFile=file=>new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
+  return Promise.all(documents.map(async({slot,file})=>({slot,type:file.type,value:await readFile(file)})));
+}
+const newForm=document.getElementById('requests-new-form');
+const newStatus=document.getElementById('requests-new-status');
+let newCaseId;
+newForm.addEventListener('input',()=>{if(!newForm.querySelector('button[type=submit]').disabled)newCaseId=undefined;});
+newForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const save=newForm.querySelector('button[type=submit]');
+  if(save.disabled)return;
+  save.disabled=true;
+  newStatus.textContent='Guardando expediente…';
+  try{
+    newCaseId ||= crypto.randomUUID();
+    const data=new FormData(newForm);
+    negativeFields.forEach(field=>data.delete(field));
+    const documents=await selectedDocuments(newForm);
+    const input={...Object.fromEntries(data),id:newCaseId};
+    if(documents.length) input.documents=documents;
+    const result=await api('create',input);
+    location.assign('/solicitudes-clientes.html?caso='+encodeURIComponent(result.id));
+  }catch(error){newStatus.textContent=error.message||'No se pudo guardar el caso.';save.disabled=false;}
+});
 
 let poaAssets;
 
@@ -273,7 +310,24 @@ function render(entry){
     plan.hidden=false;
     plan.href='/api/client-request-file?document=plano&id='+encodeURIComponent(row.id);
   }
-  const form=article.querySelector('form');
+  if(row.kind==='negativa'){
+    const documentsForm=article.querySelector('[data-negative-documents]');
+    documentsForm.hidden=false;
+    documentsForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=documentsForm.querySelector('button[type=submit]');
+      const status=documentsForm.querySelector('[role=status]');
+      button.disabled=true;
+      status.textContent='Guardando documentos…';
+      try{
+        const documents=await selectedDocuments(documentsForm);
+        if(!documents.length)throw Error('Seleccione al menos un documento.');
+        await api('documents?id='+encodeURIComponent(row.id),{documents});
+        location.assign('/solicitudes-clientes.html?caso='+encodeURIComponent(row.id));
+      }catch(error){status.textContent=error.message;button.disabled=false;}
+    });
+  }
+  const form=article.querySelector('[data-followup]');
   const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
   const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
   const setBusy=busy=>{save.disabled=archive.disabled=remove.disabled=busy;};

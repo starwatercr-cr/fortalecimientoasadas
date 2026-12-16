@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solicitudes de clientes | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=4"><script defer src="/solicitudes-clientes.js?v=13"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
+<title>Solicitudes de clientes | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=5"><script defer src="/solicitudes-clientes.js?v=14"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
 <body class="intake-page">
 <header class="site-header"><div class="wrap nav"><a class="brand" href="/herramientas.html" aria-label="Ir a Mi espacio de trabajo"><img src="assets/logo.png" alt="Star Water Soluciones Innovadoras" width="452" height="128"></a><nav class="workspace-header-nav" aria-label="Navegación de la plataforma"><a class="platform-entry" href="/herramientas.html">Mi espacio de trabajo</a></nav></div></header>
 <main>
@@ -8,6 +8,31 @@
     <div><h1 id="requests-title">Solicitudes de clientes</h1><p>Revise las consultas y dé seguimiento a cada caso.</p></div>
     <a class="button outline" href="https://calendar.app.google/tzqcKoUnyX2Jcktt6" target="_blank" rel="noopener noreferrer">Abrir agenda de reservas <span aria-hidden="true">↗</span></a>
   </div>
+  <details class="intake-card requests-new-case" id="new-case">
+    <summary>＋ Registrar caso recibido por WhatsApp</summary>
+    <p>Complete el expediente con la información que le envió el cliente. Puede adjuntar los documentos ahora o agregarlos después desde el caso.</p>
+    <form id="requests-new-form">
+      <input type="hidden" name="kind" value="negativa">
+      <div class="intake-grid">
+        <label>Nombre de contacto<input name="name" maxlength="140" autocomplete="off" required></label>
+        <label>Teléfono o WhatsApp<input name="phone" type="tel" maxlength="35" required></label>
+        <label>Correo electrónico (opcional)<input name="email" type="email" maxlength="254"></label>
+        <label>Ubicación de la propiedad<input name="location" maxlength="250" placeholder="Comunidad, distrito y cantón" required></label>
+        <label>Nombre de persona propietaria o sociedad (opcional)<input name="ownerName" maxlength="140"></label>
+        <label>Cédula o identificación (opcional)<input name="ownerIdentification" maxlength="40"></label>
+        <label>Entidad que respondió<select name="operator" required><option value="">Seleccione</option><option>ASADA</option><option>AyA</option><option>Municipalidad</option><option>Otra entidad</option></select></label>
+        <label>Fecha de la respuesta (opcional)<input name="responseDate" type="date"></label>
+      </div>
+      <label>Motivo indicado en la negativa (opcional)<input name="reason" maxlength="500"></label>
+      <label>Detalle del caso y gestión solicitada<textarea name="description" rows="3" maxlength="3000" required></textarea></label>
+      <fieldset class="requests-files"><legend>Documentos recibidos</legend><p>PDF, PNG o JPG. Hasta 2 MB por archivo y 3 MB en total. Puede completarlos después.</p>
+        <label>Carta o correo de negativa<input type="file" name="negativeResponse" accept="application/pdf,image/png,image/jpeg"></label>
+        <label>Solicitud original de disponibilidad<input type="file" name="originalRequest" accept="application/pdf,image/png,image/jpeg"></label>
+        <label>Plano catastrado u otro respaldo<input type="file" name="supportingDocument" accept="application/pdf,image/png,image/jpeg"></label>
+      </fieldset>
+      <button class="button primary" type="submit">Guardar expediente</button><p id="requests-new-status" role="status" aria-live="polite"></p>
+    </form>
+  </details>
   <div class="requests-inbox">
     <aside class="intake-card requests-sidebar" aria-labelledby="inbox-title">
       <h2 id="inbox-title">Bandeja</h2>
@@ -39,7 +64,8 @@
 <a data-file hidden>Descargar respuesta del operador</a>
 <a data-plan hidden>Descargar plano</a>
 </div>
-<form>
+<form data-negative-documents hidden class="requests-document-form"><h3>Agregar documentos recibidos después</h3><p>El archivo nuevo reemplazará el documento del mismo tipo si ya existe.</p><div class="intake-grid"><label>Carta o correo de negativa<input type="file" name="negativeResponse" accept="application/pdf,image/png,image/jpeg"></label><label>Solicitud original<input type="file" name="originalRequest" accept="application/pdf,image/png,image/jpeg"></label><label>Plano u otro respaldo<input type="file" name="supportingDocument" accept="application/pdf,image/png,image/jpeg"></label></div><button type="submit" class="button outline">Guardar documentos</button><p role="status" aria-live="polite"></p></form>
+<form data-followup>
 <h3>Seguimiento</h3>
 <div class="intake-grid">
 <label>Estado<select name="status"><option>Nuevo</option><option>En revisión</option><option>Pendiente de información</option><option>Cerrado</option></select></label>

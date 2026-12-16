@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Negativa de disponibilidad de agua en Costa Rica | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/consulta-agua.css?v=5"><script defer src="/app.js"></script><script defer src="/consulta-agua.js?v=5"></script><script defer src="/hero-water.js"></script><link rel="canonical" href="https://solucionesstarwater.com/consulta-agua">
+<title>Negativa de disponibilidad de agua en Costa Rica | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/consulta-agua.css?v=6"><script defer src="/app.js"></script><script defer src="/hero-water.js"></script><link rel="canonical" href="https://solucionesstarwater.com/consulta-agua">
 <meta name="description" content="¿Le negaron la disponibilidad de agua? Revisamos la respuesta de su ASADA, AyA o municipalidad y le acompañamos en la gestión administrativa en Costa Rica.">
 <meta property="og:title" content="Negativa de disponibilidad de agua en Costa Rica | Star Water">
 <meta property="og:description" content="¿Le negaron la disponibilidad de agua? Revisamos la respuesta de su ASADA, AyA o municipalidad y le acompañamos en la gestión administrativa en Costa Rica.">
@@ -24,7 +24,7 @@
     <div class="intake-hero-copy">
       <a class="intake-back" href="/servicios-generales">← Servicios generales</a>
       <h1>Negativa de disponibilidad de agua</h1>
-      <p>Complete el formulario con sus datos de contacto y la respuesta que recibió. Revisaremos su caso antes de indicarle los siguientes pasos.</p>
+      <p>Escríbanos por WhatsApp y cuéntenos qué respuesta recibió. Nosotros organizamos la información y los documentos en un expediente privado para darle seguimiento.</p>
     </div>
   </div>
 </section>
@@ -43,45 +43,17 @@
       </details>
       <details>
         <summary>¿Atienden en todo el país?</summary>
-        <p>Sí. Atendemos casos de todo Costa Rica. Puede enviar su solicitud y adjuntar la respuesta que recibió desde el formulario.</p>
+        <p>Sí. Atendemos casos de todo Costa Rica. Escríbanos por WhatsApp y coordinamos la recepción de sus documentos.</p>
       </details>
     </div>
   </div>
   <a class="button primary" href="/assets/presentacion-negativa-disponibilidad-agua-star-water.pdf" download="Star-Water-Negativas-de-Agua.pdf" type="application/pdf">Descargar presentación en PDF</a>
 </section>
-<form id="intake" class="intake-card">
-<select name="kind" hidden aria-label="Tipo de consulta"><option value="negativa" selected>Negativa de disponibilidad de agua</option></select>
-<fieldset class="intake-contact"><legend>Datos de quien presenta la consulta</legend><div class="intake-grid">
-<label>Nombre completo de contacto<input name="name" autocomplete="name" maxlength="140" required></label>
-<label>Teléfono o WhatsApp<input type="tel" name="phone" autocomplete="tel" maxlength="35" required></label>
-<label>Correo electrónico<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
-<label>Ubicación de la propiedad<input name="location" placeholder="Cantón, distrito y comunidad" maxlength="250" required></label>
-</div></fieldset>
-<fieldset><legend>Datos de la persona propietaria</legend>
-<div class="intake-grid">
-<label>Nombre completo o razón social (opcional)<input name="ownerName" maxlength="140"></label>
-<label>Cédula o identificación (opcional)<input name="ownerIdentification" maxlength="40"></label>
-</div>
-</fieldset>
-<fieldset data-kind="negativa" hidden disabled><legend>Respuesta del operador</legend>
-<label>Entidad que respondió<select name="operator" required><option value="">Seleccione</option><option>ASADA</option><option>AyA</option><option>Municipalidad</option><option>Otra entidad</option></select></label>
-<label>Fecha de la respuesta, si la conoce<input type="date" name="responseDate"></label>
-<label>Motivo indicado en la respuesta<input name="reason" maxlength="500"></label>
-<p>Puede adjuntar hasta tres documentos opcionales en PDF, PNG o JPG, de hasta 2 MB por archivo y 3 MB en total.</p>
-<label>Carta o correo de negativa<input type="file" name="negativeResponse" accept="application/pdf,image/png,image/jpeg"></label>
-<label>Solicitud original de disponibilidad<input type="file" name="originalRequest" accept="application/pdf,image/png,image/jpeg"></label>
-<label>Plano catastrado u otro respaldo<input type="file" name="supportingDocument" accept="application/pdf,image/png,image/jpeg"></label>
-</fieldset>
-<label>¿En qué podemos ayudarle?<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
-<div hidden><label>Sitio web<input name="website" autocomplete="off" tabindex="-1"></label></div>
-<label class="intake-accept"><input type="checkbox" name="accept" required> Autorizo a Star Water a utilizar los datos y documentos que envío para revisar esta consulta y contactarme.</label>
-<button class="button primary" id="submit" type="submit" disabled>Enviar consulta</button>
-<noscript>Active JavaScript para enviar el formulario.</noscript>
-</form>
-<p id="message" role="status" aria-live="polite"></p>
-<section id="receipt" class="intake-card" hidden tabindex="-1">
-<h2>Recibimos su consulta</h2><p>Número de caso <strong id="case"></strong></p>
-<p>Revisaremos su caso y le contactaremos por teléfono o correo electrónico para compartirle el resultado o coordinar una reunión si hace falta.</p>
+<section class="intake-card negative-whatsapp" aria-labelledby="negative-contact-title">
+<h2 id="negative-contact-title">Cuéntenos su caso por WhatsApp</h2>
+<p>Envíenos su nombre, ubicación de la propiedad y la respuesta que recibió de la ASADA, el AyA o la municipalidad. Si tiene la solicitud original, el plano catastrado y otros respaldos, también puede compartirlos en la conversación.</p>
+<p>Un integrante de Star Water revisará la información, registrará el expediente y le indicará los siguientes pasos. No necesita llenar un formulario.</p>
+<a class="button primary" href="https://wa.me/50673006172?text=Hola%2C%20necesito%20ayuda%20con%20una%20negativa%20de%20disponibilidad%20de%20agua." target="_blank" rel="noopener noreferrer">Escribir por WhatsApp ↗</a>
 </section>
 </div></main>
 <a class="whatsapp-float" href="https://wa.me/50673006172?text=Hola%2C%20quisiera%20hacer%20una%20consulta%20sobre%20agua." target="_blank" rel="noopener noreferrer" aria-label="Escribir a Star Water por WhatsApp al 7300-6172"><img src="/assets/whatsapp.svg" width="32" height="32" alt="" aria-hidden="true"><span class="whatsapp-tip" aria-hidden="true">Escríbanos por WhatsApp</span></a>
