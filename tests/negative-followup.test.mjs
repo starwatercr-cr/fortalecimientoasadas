@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {clientRequests} from '../netlify/lib/client-requests.mjs';
-import {suggestedDueDate,dueFollowups} from '../netlify/lib/negative-followup.mjs';
+import {suggestedDueDate,dueFollowups,openFollowups} from '../netlify/lib/negative-followup.mjs';
 
 const id='fa59f51a-4d6a-4680-8ead-eb05f872484f';
 class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
@@ -13,6 +13,7 @@ test('each management action gets its own proposed date and pending alerts',()=>
   assert.equal(suggestedDueDate('2026-12-18','business30'),'2027-01-29');
   const rows=[{id,case_number:3,details:{timeline:[{title:'Primera nota',dueDate:'2026-12-17'},{title:'Cerrada',dueDate:'2026-12-17',completedAt:'2026-12-18'}]}}];
   assert.deepEqual(dueFollowups(rows,'2026-12-18').map(item=>item.title),['Primera nota']);
+  assert.deepEqual(openFollowups([{id,details:{timeline:[{title:'Documento enviado a AyA',dueDate:'2027-01-10',recipient:'AyA'}]}}]).map(item=>item.recipient),['AyA']);
 });
 
 test('only admin can record an action and client access excludes private details',async()=>{

@@ -500,6 +500,14 @@ function render(entry){
     setupTimeline(article,row);
     const documentsForm=article.querySelector('[data-negative-documents]');
     documentsForm.hidden=false;
+    const sentToggle=documentsForm.elements.sentDocument;
+    const submissionFields=documentsForm.querySelector('[data-submission-fields]');
+    const sentDate=documentsForm.elements.sentDate;
+    sentDate.value=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    sentToggle.addEventListener('change',()=>{
+      submissionFields.hidden=!sentToggle.checked;
+      for(const name of ['recipient','sentDate','followupDate'])documentsForm.elements[name].required=sentToggle.checked;
+    });
     documentsForm.addEventListener('submit',async event=>{
       event.preventDefault();
       const button=documentsForm.querySelector('button[type=submit]');
@@ -509,7 +517,9 @@ function render(entry){
       try{
         const documents=await selectedDocuments(documentsForm);
         if(!documents.length)throw Error('Seleccione al menos un documento.');
-        await api('documents?id='+encodeURIComponent(row.id),{documents});
+        const input={documents};
+        if(sentToggle.checked)input.submission={recipient:documentsForm.elements.recipient.value,date:sentDate.value,dueDate:documentsForm.elements.followupDate.value,note:documentsForm.elements.submissionNote.value};
+        await api('documents?id='+encodeURIComponent(row.id),input);
         location.assign('/solicitudes-clientes.html?caso='+encodeURIComponent(row.id));
       }catch(error){status.textContent=error.message;button.disabled=false;}
     });
@@ -636,11 +646,31 @@ async function load(){
 }
 more.addEventListener('click',load);
 load();
-api('deadlines').then(({alerts})=>{
-  const banner=document.getElementById('requests-deadlines');
-  if(!alerts.length)return;
-  banner.hidden=false;
-  const heading=document.createElement('strong');heading.textContent=alerts.length+' seguimiento(s) requieren atención';banner.append(heading);
-  const ul=document.createElement('ul');
-  for(const item of alerts){const li=document.createElement('li'),a=document.createElement('a');a.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);a.textContent='SW-'+String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'')+' · '+item.title+' · '+item.dueDate;li.append(a);ul.append(li);}banner.append(ul);
-}).catch(()=>{});
+api('deadlines').then(({followups})=>{
+  const content=document.getElementById('requests-followup-content');
+  const calendar=document.getElementById('requests-followup-date');
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const display=()=>{
+    content.replaceChildren();
+    const selectedDate=calendar.value;
+    const matching=(followups||[]).filter(item=>!selectedDate||item.dueDate===selectedDate);
+    const due=matching.filter(item=>item.dueDate<=today),upcoming=matching.filter(item=>item.dueDate>today);
+    if(!matching.length){content.textContent=selectedDate?'No hay seguimientos para esa fecha.':'No hay seguimientos pendientes.';return;}
+    for(const [title,items] of [['Para atender',due],['Próximos seguimientos',upcoming]]){
+      if(!items.length)continue;
+      const heading=document.createElement('h3');heading.textContent=title+' ('+items.length+')';content.append(heading);
+      const list=document.createElement('ul');
+      for(const item of items.slice(0,selectedDate?100:20)){
+        const li=document.createElement('li'),link=document.createElement('a');
+        link.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);
+        const phone=String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
+        link.textContent=(phone?'SW-'+phone+' · ':'')+item.title+' · '+item.dueDate;
+        li.append(link);list.append(li);
+      }
+      content.append(list);
+      if(items.length>(selectedDate?100:20)){const more=document.createElement('p');more.textContent='Mostrando los primeros '+(selectedDate?100:20)+'; use el calendario para consultar una fecha.';content.append(more);}
+    }
+  };
+  calendar.addEventListener('change',display);
+  display();
+}).catch(()=>{document.getElementById('requests-followup-content').textContent='No se pudieron cargar los seguimientos. Actualice la página.';});

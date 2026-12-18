@@ -1,5 +1,5 @@
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {suggestedDueDate,dueFollowups} from './negative-followup.mjs';
+import {suggestedDueDate,dueFollowups,openFollowups} from './negative-followup.mjs';
 const route = '/rest/v1/client_requests';
 const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto', sello:'Sello Regulatorio de Calidad'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
@@ -108,7 +108,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
       const page=await sb(route+'?kind=eq.negativa&archived_at=is.null&status=neq.Cerrado&select=id,case_number,details&order=created_at.desc&limit=500&offset='+offset);
       rows.push(...page);if(page.length<500)break;
     }
-    return json({alerts:dueFollowups(rows)});
+    return json({alerts:dueFollowups(rows),followups:openFollowups(rows)});
   }
   if (api==='client-request-new-count' && request.method==='GET') {
     const count=await sb(route+'?status=eq.Nuevo&archived_at=is.null&select=id&limit=1',{prefer:'count=exact',count:true});
@@ -197,7 +197,21 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
       row.attachment && Object.hasOwn(types,row.attachment_type) ? [{slot:1,value:row.attachment,type:row.attachment_type}] : [];
     const updated=[...new Map([...existing,...incoming].map(document=>[document.slot,document])).values()].sort((a,b)=>a.slot-b.slot);
     const slots=validateNegativeDocuments(updated,PublicError);
-    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:JSON.stringify(updated),attachment_type:negativeBundleType,details:{...row.details,documentSlots:slots}}});
+    let timeline=Array.isArray(row.details.timeline)?row.details.timeline:[];
+    if(input.submission!==undefined){
+      const submission=input.submission;
+      const recipient=typeof submission?.recipient==='string'?submission.recipient.trim():'';
+      const date=typeof submission?.date==='string'?submission.date.trim():'';
+      const dueDate=typeof submission?.dueDate==='string'?submission.dueDate.trim():'';
+      const note=typeof submission?.note==='string'?submission.note.trim():'';
+      if(!['AyA','ASADA','Municipalidad','ARESEP','Dirección de Aguas (MINAE)','Otra entidad'].includes(recipient)||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!suggestedDueDate(dueDate,'month')||dueDate<date||note.length>1000)
+        throw new PublicError(400,'Indique la entidad, la fecha del envío y la próxima fecha de seguimiento.');
+      if(timeline.length>=100)throw new PublicError(409,'El expediente llegó al límite de gestiones.');
+      timeline=[...timeline,{id:randomBytes(16).toString('hex'),date,title:'Documento enviado a '+recipient,note,recipient,documentSlots:incoming.map(document=>document.slot),term:'custom',dueDate,visibility:'internal',createdAt:new Date().toISOString(),completedAt:null}];
+    }
+    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:JSON.stringify(updated),attachment_type:negativeBundleType,details:{...row.details,documentSlots:slots,timeline}}});
     if(!saved) throw new PublicError(404,'Caso no encontrado.');
     return json({ok:true,documentSlots:slots});
   }

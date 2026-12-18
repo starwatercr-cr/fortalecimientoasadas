@@ -43,6 +43,23 @@ test('the administrator adds later files while preserving prior documents',async
   await assert.rejects(post('client-request-documents',{documents:[png]},deps(()=>assert.fail('No storage'),async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
 });
 
+test('sending a document records one private follow-up with the uploaded file',async()=>{
+  let row={kind:'negativa',details:{name:'Persona de prueba',phone:'88881234',timeline:[]},attachment:null,attachment_type:null};
+  const d=deps(async(_route,options)=>{
+    if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
+    return [row];
+  });
+  const submission={recipient:'Dirección de Aguas (MINAE)',date:'2026-12-18',dueDate:'2027-01-18',note:'Oficio de consulta'};
+  await post('client-request-documents',{documents:[pdf],submission},d);
+  assert.equal(row.details.timeline.length,1);
+  assert.equal(row.details.timeline[0].recipient,'Dirección de Aguas (MINAE)');
+  assert.equal(row.details.timeline[0].dueDate,'2027-01-18');
+  assert.equal(row.details.timeline[0].visibility,'internal');
+  assert.deepEqual(row.details.timeline[0].documentSlots,[1]);
+  await assert.rejects(post('client-request-documents',{documents:[png],submission:{...submission,dueDate:'2026-12-17'}},d),{status:400});
+  assert.equal(row.details.timeline.length,1);
+});
+
 test('six document slots are retained and a seventh is rejected',async()=>{
   const files=Array.from({length:6},(_,index)=>({...pdf,slot:index+1}));
   let row={kind:'negativa',details:{documentSlots:[1,2,3]},attachment:JSON.stringify(files.slice(0,3)),attachment_type:'star-water/negative-documents'};
