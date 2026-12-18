@@ -393,7 +393,7 @@ export default async function handler(request){
  const url=new URL(request.url),api=url.pathname.startsWith('/api/')?url.pathname.slice(5):url.searchParams.get('api');
  // Reject cross-origin writes before inspecting or renewing any credentials.
  if(request.method==='POST'&&request.headers.get('origin')!==url.origin)return json({error:'Origen de la solicitud no autorizado.'},403);
- const refresh=cookieValue(request,refreshName);if(!refresh||['recovery-request','recovery-save','client-request-submit','study-quote-check','study-quote-submit'].includes(api)||api==='login'||api==='logout'||api==='trial-register'||api==='registration-request'||api==='trial-confirm'||!['GET','POST'].includes(request.method))return dispatch(request);
+ const refresh=cookieValue(request,refreshName);if(!refresh||['recovery-request','recovery-save','client-request-submit','client-request-public-view','study-quote-check','study-quote-submit'].includes(api)||api==='login'||api==='logout'||api==='trial-register'||api==='registration-request'||api==='trial-confirm'||!['GET','POST'].includes(request.method))return dispatch(request);
  let renewed=[];
  try{let token=sessionToken(request),who;
   try{who=await authorizeToken(token);}catch(error){if(error.status!==401)throw error;const session=await sb('/auth/v1/token?grant_type=refresh_token',{method:'POST',publicKey:true,body:{refresh_token:refresh}});renewed=sessionCookies(session,true);token=session.access_token;who=await authorizeToken(token);requestTokens.set(request,token);}
