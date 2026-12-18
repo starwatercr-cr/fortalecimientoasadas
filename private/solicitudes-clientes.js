@@ -579,7 +579,7 @@ function render(entry){
 }
 
 function suggestedFollowup(date,term){
-  if(!date||term==='none')return '';
+  if(!date||term==='none'||term==='custom')return '';
   const d=new Date(date+'T12:00:00Z');
   if(Number.isNaN(d.getTime()))return '';
   if(term==='month'){
@@ -593,8 +593,14 @@ function setupTimeline(article,row){
   const form=section.querySelector('[data-timeline-form]'),list=section.querySelector('[data-timeline-list]');
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   form.elements.date.value=today;
-  const recalculate=()=>{form.elements.dueDate.value=suggestedFollowup(form.elements.date.value,form.elements.term.value);form.elements.dueDate.required=form.elements.term.value!=='none';};
+  const recalculate=()=>{if(form.elements.term.value!=='custom')form.elements.dueDate.value=suggestedFollowup(form.elements.date.value,form.elements.term.value);form.elements.dueDate.required=form.elements.term.value!=='none'||!!form.elements.sentFile.files.length;};
   form.elements.date.addEventListener('change',recalculate);form.elements.term.addEventListener('change',recalculate);
+  form.elements.sentFile.addEventListener('change',()=>{
+    const selected=!!form.elements.sentFile.files.length;
+    form.elements.recipient.required=selected;
+    if(selected&&form.elements.term.value==='none')form.elements.term.value='custom';
+    recalculate();
+  });
   const steps=Array.isArray(row.details?.timeline)?row.details.timeline:[];
   const deadlineList=section.querySelector('[data-deadline-list]');
   const pending=steps.filter(step=>step.dueDate&&!step.completedAt&&step.dueDate<=today).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
@@ -604,6 +610,13 @@ function setupTimeline(article,row){
     const li=document.createElement('li'),heading=document.createElement('strong'),meta=document.createElement('p'),note=document.createElement('p');
     heading.textContent=step.title;meta.textContent=step.date+(step.dueDate?' · seguimiento: '+step.dueDate:'')+(step.completedAt?' · atendido':'')+(step.visibility==='internal'?' · interno':' · visible para el cliente');
     note.textContent=step.note||'';li.append(heading,meta,note);
+    if(step.documentName){
+      const file=document.createElement('p');file.textContent='Remitido a '+step.recipient+' · '+step.documentName;li.append(file);
+      if((row.details?.documentSlots||[]).includes(step.documentSlot)){
+        const link=document.createElement('a');link.href='/api/client-request-file?document=negativa-'+step.documentSlot+'&id='+encodeURIComponent(row.id);
+        link.textContent='Descargar archivo actual del expediente ↗';li.append(link);
+      }
+    }
     for(const [action,label] of [['complete',step.completedAt?'Reabrir plazo':'Marcar atendido'],['remove','Quitar gestión']]){
       const button=document.createElement('button');button.type='button';button.className='button outline';button.textContent=label;
       button.addEventListener('click',async()=>{
@@ -617,7 +630,17 @@ function setupTimeline(article,row){
   if(!steps.length)list.textContent='Todavía no hay gestiones registradas.';
   form.addEventListener('submit',async event=>{
     event.preventDefault();const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');button.disabled=true;status.textContent='Guardando gestión…';
-    try{await api('timeline?id='+encodeURIComponent(row.id),{action:'add',...Object.fromEntries(new FormData(form))});location.reload();}catch(error){status.textContent=error.message;button.disabled=false;}
+    try{
+      const input={action:'add',...Object.fromEntries(new FormData(form))};
+      delete input.sentFile;
+      const file=form.elements.sentFile.files[0];
+      if(file){
+        if(file.size>2097152||!['application/pdf','image/png','image/jpeg'].includes(file.type))throw Error('Adjunte un PDF, PNG o JPG de hasta 2 MB.');
+        const value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file);});
+        input.document={name:file.name,type:file.type,value};
+      }
+      await api('timeline?id='+encodeURIComponent(row.id),input);location.reload();
+    }catch(error){status.textContent=error.message;button.disabled=false;}
   });
   const output=section.querySelector('[data-access-output]'),link=section.querySelector('[data-access-link]'),status=section.querySelector('.requests-access [role=status]');
   section.querySelector('[data-access-generate]').addEventListener('click',async()=>{

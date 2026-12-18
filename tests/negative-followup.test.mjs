@@ -33,3 +33,21 @@ test('only admin can record an action and client access excludes private details
   await post('client-request-access',{enabled:false},deps(storage));
   await assert.rejects(post('client-request-public-view',{id,token:access.token},deps(storage)),{status:404});
 });
+
+test('a document sent in the history is stored with its recipient and follow-up date',async()=>{
+  let row={details:{name:'Persona privada',phone:'88881234',timeline:[]},attachment:null,attachment_type:null};
+  const storage=async(_route,options)=>{
+    if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
+    return [row];
+  };
+  const document={name:'Oficio al AyA.pdf',type:'application/pdf',value:Buffer.from('%PDF-1.4\n').toString('base64')};
+  const action={action:'add',date:'2026-12-18',title:'Oficio presentado',note:'Solicitud de información',term:'custom',dueDate:'2027-01-18',visibility:'client',recipient:'AyA',document};
+  assert.equal((await post('client-request-timeline',action,deps(storage))).status,200);
+  assert.equal(row.details.timeline[0].recipient,'AyA');
+  assert.equal(row.details.timeline[0].documentName,'Oficio al AyA.pdf');
+  assert.deepEqual(row.details.documentSlots,[1]);
+  assert.equal(JSON.parse(row.attachment)[0].value,document.value);
+  assert.deepEqual(dueFollowups([{id,details:row.details}],'2027-01-18').map(item=>item.title),['Oficio presentado']);
+  await assert.rejects(post('client-request-timeline',{...action,dueDate:'',document},deps(storage)),{status:400});
+  assert.equal(row.details.timeline.length,1);
+});

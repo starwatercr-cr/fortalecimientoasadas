@@ -139,24 +139,44 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({ok:true,token});
   }
   if(api==='client-request-timeline'&&request.method==='POST'){
-    const input=await body(request,4000);
-    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details');
+    const input=await body(request,4250000);
+    const hasDocument=input?.document!==undefined;
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details'+(hasDocument?',attachment,attachment_type':''));
     if(!row)throw new PublicError(404,'Expediente no encontrado.');
     const timeline=Array.isArray(row.details.timeline)?row.details.timeline:[];
     const clean=(key,max)=>typeof input[key]==='string'?input[key].trim().slice(0,max):'';
     const action=clean('action',20),stepId=clean('stepId',36);
-    let next;
+    let next,files;
     if(action==='complete'||action==='remove'){
+      if(hasDocument)throw new PublicError(400,'No adjunte un archivo al cambiar una gestión anterior.');
       if(!uuid(stepId)||!timeline.some(step=>step.id===stepId))throw new PublicError(404,'Gestión no encontrada.');
       next=action==='remove'?timeline.filter(step=>step.id!==stepId):timeline.map(step=>step.id===stepId?{...step,completedAt:step.completedAt?null:new Date().toISOString()}:step);
     }else if(action==='add'){
       const date=clean('date',10),title=clean('title',150),note=clean('note',2000),term=clean('term',20),dueDate=clean('dueDate',10),visibility=clean('visibility',10);
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||!title||!['none','month','business30'].includes(term)||!['client','internal'].includes(visibility)||
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||!title||!['none','month','business30','custom'].includes(term)||!['client','internal'].includes(visibility)||
         (term==='none'&&dueDate)||(term!=='none'&&(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!suggestedDueDate(dueDate,'month')||dueDate<date)))throw new PublicError(400,'Revise la fecha, el plazo y el detalle de la gestión.');
       if(timeline.length>=100)throw new PublicError(409,'El expediente llegó al límite de gestiones.');
-      next=[...timeline,{id:randomBytes(16).toString('hex'),date,title,note,term,dueDate,visibility,createdAt:new Date().toISOString(),completedAt:null}];
+      const step={id:randomBytes(16).toString('hex'),date,title,note,term,dueDate,visibility,createdAt:new Date().toISOString(),completedAt:null};
+      if(hasDocument){
+        const recipient=clean('recipient',50);
+        if(!['AyA','ASADA','Municipalidad','ARESEP','Dirección de Aguas (MINAE)','Otra entidad'].includes(recipient)||!dueDate)
+          throw new PublicError(400,'Seleccione la entidad destinataria y una fecha de seguimiento para el documento enviado.');
+        const existing=row.attachment_type===negativeBundleType?JSON.parse(row.attachment||'[]'):
+          row.attachment&&Object.hasOwn(types,row.attachment_type)?[{slot:1,value:row.attachment,type:row.attachment_type}]:[];
+        const slot=[1,2,3,4,5,6].find(number=>!existing.some(file=>file.slot===number));
+        if(!slot)throw new PublicError(409,'Los seis espacios de documentos están ocupados. Quite un archivo antes de adjuntar otro.');
+        const document={slot,type:input.document?.type,value:input.document?.value};
+        files=[...existing,document].sort((a,b)=>a.slot-b.slot);
+        validateNegativeDocuments(files,PublicError);
+        step.recipient=recipient;
+        step.documentSlot=slot;
+        step.documentName=typeof input.document?.name==='string'?input.document.name.replace(/[\r\n]/g,' ').trim().slice(0,120):'Documento enviado';
+      }
+      next=[...timeline,step];
     }else throw new PublicError(400,'Acción inválida.');
-    await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details:{...row.details,timeline:next}}});
+    const details={...row.details,timeline:next};
+    if(files)details.documentSlots=files.map(file=>file.slot);
+    await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details,...(files?{attachment:JSON.stringify(files),attachment_type:negativeBundleType}:{})}});
     return json({ok:true,timeline:next});
   }
   if (api==='client-request-edit' && request.method==='POST') {
