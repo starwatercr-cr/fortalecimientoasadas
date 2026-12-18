@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {clientRequests} from '../netlify/lib/client-requests.mjs';
 
 const id='fa59f51a-4d6a-4680-8ead-eb05f872484f';
@@ -18,7 +20,7 @@ test('Star Water registers WhatsApp cases without email and retrieves their case
   });
   const response=await post('client-request-create',{...payload,documents:[pdf]},d);
   assert.equal(response.status,201);
-  assert.equal((await response.json()).caseNumber,'6009-25');
+  assert.equal((await response.json()).caseNumber,'SW-88881234');
   assert.equal(record.details.email,'');
   assert.equal(record.details.intakeSource,'WhatsApp · registrado por Star Water');
   assert.deepEqual(record.details.documentSlots,[1]);
@@ -57,4 +59,34 @@ test('six document slots are retained and a seventh is rejected',async()=>{
   await assert.rejects(post('client-request-documents',{documents:[{...pdf,slot:7}]},d),{status:400});
   const file=await clientRequests('client-request-file',new Request('https://example.test/api/client-request-file?id='+id+'&document=negativa-6'),d);
   assert.equal(file.status,200);
+});
+
+test('full PDF includes the case details while the shareable summary omits personal identifiers',()=>{
+  const ctx={console,TextEncoder,TextDecoder,atob,btoa,navigator:{userAgent:'node'},Blob,setTimeout,clearTimeout,Uint8Array,ArrayBuffer};
+  ctx.window=ctx;ctx.self=ctx;vm.createContext(ctx);
+  for(const file of ['jspdf.umd.min.js','minutes-fonts.js'])vm.runInContext(readFileSync('private/assets/'+file,'utf8'),ctx);
+  const source=readFileSync('private/solicitudes-clientes.js','utf8');
+  vm.runInContext(source.slice(source.indexOf('const labels='),source.indexOf('const list='))+
+    source.slice(source.indexOf('function caseReference('),source.indexOf('function setBadge('))+
+    source.slice(source.indexOf('function makeNegativeReport('),source.indexOf('function enableNegativeReport(')),ctx);
+  const row={kind:'negativa',case_number:25,status:'En revisión',created_at:'2026-12-18T14:00:00Z',
+    details:{name:'Persona de prueba',phone:'8888-1234',email:'privado@example.test',location:'San Carlos',
+      ownerIdentification:'123456789',operator:'ASADA',description:'El agua fue denegada por falta de caudal.',documentSlots:[1,4]}};
+  const assets={fonts:ctx.SWMinutesFonts,logo:'data:image/png;base64,'+readFileSync('public/assets/logo.png').toString('base64')};
+  const make=mode=>{
+    const written=[],C=ctx.jspdf.jsPDF;
+    function jsPDF(options){const doc=new C(options),original=doc.text;doc.text=function(value,...args){written.push(String(value));return original.call(this,value,...args);};return doc;}
+    const doc=ctx.makeNegativeReport(row,mode,{...assets,jsPDF});
+    assert.equal(Buffer.from(doc.output('arraybuffer')).subarray(0,4).toString(),'%PDF');
+    return written.join('\n');
+  };
+  const full=make('full'),summary=make('summary');
+  for(const value of ['SW-88881234','privado@example.test','123456789','Documento adicional 1','falta de caudal'])assert(full.includes(value),value);
+  assert(summary.includes('SW-88881234'));
+  assert(summary.includes('falta de caudal'));
+  assert(!summary.includes('privado@example.test'));
+  assert(!summary.includes('123456789'));
+  const long={...row,details:{...row.details,description:'Detalle de seguimiento y revisión. '.repeat(100)}};
+  const paginated=ctx.makeNegativeReport(long,'full',{...assets,jsPDF:ctx.jspdf.jsPDF});
+  assert(paginated.getNumberOfPages()>1);
 });

@@ -40,6 +40,10 @@ const emptyNotice=archiveFolder?'No hay solicitudes archivadas.':'No hay solicit
 let offset=0, selected=null;
 
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+function caseReference(row){
+  const phone=String(row.details?.phone||'').replace(/\D/g,'');
+  return row.kind==='negativa'&&phone?'SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone):'6009-'+row.case_number;
+}
 function setBadge(badge,state){
   badge.textContent=state;
   badge.dataset.state=state;
@@ -68,13 +72,13 @@ function add(row){
   const title=document.createElement('strong'), meta=document.createElement('span'), badge=document.createElement('span');
   title.textContent=row.details?.asadaName||row.details?.name||types[row.kind];
   meta.className='requests-entry-meta';
-  meta.textContent='6009-'+row.case_number+' · '+types[row.kind];
+  meta.textContent=caseReference(row)+' · '+types[row.kind];
   badge.className='requests-badge';
   setBadge(badge,row.status);
   button.append(title,meta,badge);
   item.append(button);
   list.append(item);
-  const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||''))};
+  const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||'')+' 6009-'+row.case_number)};
   entries.push(entry);
   button.addEventListener('click',()=>select(entry,true));
 }
@@ -138,6 +142,132 @@ function loadPoaScript(url, ready){
     script.onerror=()=>{script.remove();reject(Error('No se pudo cargar el generador del PDF.'));};
     document.head.append(script);
   });
+}
+
+let reportAssets;
+async function getReportAssets(){
+  reportAssets ||= Promise.all([
+    loadPoaScript('/assets/jspdf.umd.min.js',()=>window.jspdf?.jsPDF),
+    loadPoaScript('/assets/minutes-fonts.js',()=>window.SWMinutesFonts),
+    fetch('/assets/logo.png').then(async response=>{
+      if(!response.ok)throw Error('No se pudo cargar el logo.');
+      const blob=await response.blob();
+      return new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('No se pudo leer el logo.'));
+        reader.readAsDataURL(blob);
+      });
+    })
+  ]).catch(error=>{reportAssets=undefined;throw error;});
+  const [,,logo]=await reportAssets;
+  return {jsPDF:window.jspdf.jsPDF,fonts:window.SWMinutesFonts,logo};
+}
+
+function makeNegativeReport(row,mode,{jsPDF,fonts,logo}){
+  const doc=new jsPDF({format:'a4',unit:'mm',compress:true,putOnlyUsedFonts:true});
+  for(const [style,key] of [['normal','regular'],['bold','semibold']]){
+    const file='SW-report-'+style+'.ttf';
+    doc.addFileToVFS(file,fonts[key]);
+    doc.addFont(file,'SWReport',style);
+  }
+  const W=210,H=297,M=18,AW=W-2*M;
+  const ink=[20,55,70],muted=[75,101,113],teal=[8,110,115];
+  const clean=value=>String(value??'').normalize('NFC').replace(/[\x00-\x09\x0B-\x1F\x7F]/g,' ').trim();
+  const date=value=>value?new Date(value).toLocaleString('es-CR',{timeZone:'America/Costa_Rica',dateStyle:'medium',timeStyle:'short'}):'';
+  let y=46;
+  const font=(size=10,bold=false,color=ink)=>{
+    doc.setFont('SWReport',bold?'bold':'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+  };
+  const header=()=>{
+    doc.setFillColor(14,53,64);
+    doc.rect(0,0,W,29,'F');
+    doc.addImage(logo,'PNG',M,8,49,49*128/452);
+    font(8,true,[113,221,208]);
+    doc.text(mode==='full'?'EXPEDIENTE INTERNO':'RESUMEN DEL EXPEDIENTE',W-M,17,{align:'right'});
+  };
+  const ensure=height=>{if(y+height>H-22){doc.addPage();header();y=43;}};
+  const write=(content,{size=10,bold=false,color=ink,gap=3}={})=>{
+    font(size,bold,color);
+    const lines=doc.splitTextToSize(String(content),AW);
+    const step=size*.48;
+    for(let index=0;index<lines.length;){
+      ensure(step+gap);
+      const room=Math.max(1,Math.floor((H-22-y-gap)/step));
+      const part=lines.slice(index,index+room);
+      font(size,bold,color);
+      doc.text(part,M,y,{lineHeightFactor:1.28});
+      y+=part.length*step;
+      index+=part.length;
+      if(index<lines.length){doc.addPage();header();y=43;}
+    }
+    y+=gap;
+  };
+  const field=(label,value)=>{
+    if(value===undefined||value===null||String(value).trim()==='')return;
+    write(label,{size:8.3,bold:true,color:teal,gap:1.2});
+    write(clean(value),{size:10,gap:4});
+  };
+  header();
+  write(mode==='full'?'Ficha completa · Negativa de agua':'Negativa de agua · Resumen del caso',{size:17,bold:true,gap:4});
+  write('Referencia '+caseReference(row),{size:12,bold:true,color:teal,gap:2});
+  write('Registro interno 6009-'+row.case_number+'  ·  Recibido '+date(row.created_at),{size:8.5,color:muted,gap:5});
+  field('Estado actual',row.status);
+  if(mode==='full'){
+    for(const [key,label] of Object.entries(labels)){
+      if(key==='legacyIdentification'||key==='intakeSource')continue;
+      field(label,row.details?.[key]);
+    }
+    field('Identificación registrada anteriormente',row.identification);
+    field('Origen del caso',row.details?.intakeSource);
+    field('Cita confirmada',date(row.appointment));
+    field('Archivado',date(row.archived_at));
+    const slots=row.details?.documentSlots||[];
+    const names=['Carta o correo de negativa','Solicitud original de disponibilidad','Plano u otro respaldo','Documento adicional 1','Documento adicional 2','Documento adicional 3'];
+    const attached=slots.map(slot=>names[slot-1]).filter(Boolean);
+    if(!attached.length&&row.attachment_type)attached.push('Documento adjunto');
+    field('Documentos registrados',attached.length?attached.join(' · '):'Sin documentos adjuntos');
+    write('Los archivos adjuntos se descargan por separado desde el expediente privado.',{size:8.5,color:muted,gap:3});
+  }else{
+    field('Nombre de contacto',row.details?.name);
+    field('Ubicación de la propiedad',row.details?.location);
+    field('Entidad que respondió',row.details?.operator);
+    field('Fecha de la respuesta',row.details?.responseDate);
+    field('Motivo indicado',row.details?.reason);
+    field('Información recibida',row.details?.description);
+    write('Este resumen refleja los datos registrados en el expediente. No constituye una resolución sobre la disponibilidad de agua.',{size:8.5,color:muted,gap:2});
+  }
+  for(let page=1;page<=doc.getNumberOfPages();page++){
+    doc.setPage(page);
+    doc.setDrawColor(210,226,229);
+    doc.line(M,H-17,W-M,H-17);
+    font(8,false,muted);
+    doc.text('Star Water · solucionesstarwater.com',M,H-11);
+    doc.text(page+' / '+doc.getNumberOfPages(),W-M,H-11,{align:'right'});
+  }
+  doc.setProperties({title:(mode==='full'?'Ficha completa':'Resumen')+' - '+caseReference(row),author:'Star Water'});
+  return doc;
+}
+
+function enableNegativeReport(section,row){
+  section.hidden=false;
+  const status=section.querySelector('[role="status"]');
+  for(const [selector,mode,name] of [['[data-report-full]','full','Ficha'],['[data-report-summary]','summary','Resumen']]){
+    const button=section.querySelector(selector);
+    button.addEventListener('click',async()=>{
+      button.disabled=true;
+      status.textContent='Preparando PDF…';
+      try{
+        const assets=await getReportAssets();
+        const doc=makeNegativeReport(row,mode,assets);
+        doc.save(name+'_'+caseReference(row)+'_'+row.case_number+'.pdf');
+        status.textContent='PDF descargado.';
+      }catch(error){status.textContent=error.message||'No fue posible crear el PDF.';}
+      finally{button.disabled=false;}
+    });
+  }
 }
 
 function enablePoaDownload(section,row){
@@ -285,7 +415,7 @@ function render(entry){
   const {row}=entry;
   const article=document.getElementById('request').content.firstElementChild.cloneNode(true);
   article.querySelector('h2').textContent=types[row.kind];
-  article.querySelector('[data-case]').textContent='Caso 6009-'+row.case_number+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'})+(row.archived_at?' · Archivada':'');
+  article.querySelector('[data-case]').textContent='Expediente '+caseReference(row)+' · '+new Date(row.created_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'})+(row.archived_at?' · Archivada':'');
   const badge=article.querySelector('[data-detail-status]');
   setBadge(badge,row.status);
   if(row.kind==='poa') enablePoaDownload(article.querySelector('[data-poa-proposal]'),row);
@@ -320,6 +450,7 @@ function render(entry){
     plan.href='/api/client-request-file?document=plano&id='+encodeURIComponent(row.id);
   }
   if(row.kind==='negativa'){
+    enableNegativeReport(article.querySelector('[data-negative-report]'),row);
     const documentsForm=article.querySelector('[data-negative-documents]');
     documentsForm.hidden=false;
     documentsForm.addEventListener('submit',async event=>{
@@ -356,7 +487,7 @@ function render(entry){
     remove.hidden=false;
     remove.addEventListener('click',async()=>{
       const reference='6009-'+row.case_number;
-      if(!window.confirm('¿Eliminar definitivamente la solicitud '+reference+'? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
+      if(!window.confirm('¿Eliminar definitivamente '+caseReference(row)+' (registro interno '+reference+')? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
       setBusy(true);
       message.textContent='Eliminando solicitud…';
       try{
@@ -378,6 +509,8 @@ function render(entry){
       const data=Object.fromEntries(new FormData(form));
       if(data.appointment) data.appointment+=':00-06:00';
       await api('update?id='+encodeURIComponent(row.id),data);
+      row.status=data.status;
+      row.appointment=data.appointment||null;
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
       message.textContent='Cambios guardados.';

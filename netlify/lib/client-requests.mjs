@@ -84,7 +84,8 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const inserted=await sb(route+'?on_conflict=id&select=case_number',{method:'POST',prefer:'resolution=ignore-duplicates,return=representation',body:{id,kind,details,...recordFiles}});
     const [record]=inserted?.length ? inserted : await sb(route+'?id=eq.'+id+'&select=case_number');
     if (!record?.case_number) throw new PublicError(503,'No pudimos recuperar el número de caso. Intente de nuevo.');
-    const caseNumber='6009-'+record.case_number;
+    const phone=details.phone.replace(/\D/g,'');
+    const caseNumber=kind==='negativa'?'SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone):'6009-'+record.case_number;
     return json({id,caseNumber},201);
   }
   await owner();
@@ -164,7 +165,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
       throw new PublicError(404,'Documento no disponible.');
     }
     if (!value || !Object.hasOwn(types,type)) throw new PublicError(404,'Documento no disponible.');
-    const filename=slot?['respuesta','solicitud-original','respaldo'][Number(slot[1])-1]:file==='plano'?'plano':row.kind==='fuente'?'aforos':'respuesta';
+    const filename=slot?['respuesta','solicitud-original','respaldo','adicional-1','adicional-2','adicional-3'][Number(slot[1])-1]:file==='plano'?'plano':row.kind==='fuente'?'aforos':'respuesta';
     return new Response(Buffer.from(value,'base64'),{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+filename+'.'+types[type]+'"' }});
   }
   throw new PublicError(404,'Acción no disponible.');
