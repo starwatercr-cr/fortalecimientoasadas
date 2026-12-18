@@ -8,7 +8,7 @@ const id='fa59f51a-4d6a-4680-8ead-eb05f872484f';
 class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
 const deps=(sb,owner=async()=>{})=>({sb,owner,PublicError,body:request=>request.json(),uuid:value=>value===id,json:(value,status=200)=>Response.json(value,{status})});
 const payload={id,kind:'negativa',name:'Persona de prueba',phone:'8888-1234',email:'',location:'San Carlos',operator:'ASADA',description:'Negativa recibida por WhatsApp'};
-const post=(action,input,d)=>clientRequests(action,new Request('https://example.test/api/'+action+(action.endsWith('documents')?'?id='+id:''),{method:'POST',body:JSON.stringify(input)}),d);
+const post=(action,input,d)=>clientRequests(action,new Request('https://example.test/api/'+action+(['client-request-documents','client-request-edit','client-request-document-remove'].includes(action)?'?id='+id:''),{method:'POST',body:JSON.stringify(input)}),d);
 const pdf={slot:1,type:'application/pdf',value:Buffer.from('%PDF-1.4\n').toString('base64')};
 const png={slot:2,type:'image/png',value:Buffer.from('iVBORw0KGgo=','base64').toString('base64')};
 
@@ -59,6 +59,49 @@ test('six document slots are retained and a seventh is rejected',async()=>{
   await assert.rejects(post('client-request-documents',{documents:[{...pdf,slot:7}]},d),{status:400});
   const file=await clientRequests('client-request-file',new Request('https://example.test/api/client-request-file?id='+id+'&document=negativa-6'),d);
   assert.equal(file.status,200);
+});
+
+test('the administrator corrects the case without losing attachments or its internal identity',async()=>{
+  const old={intakeSource:'WhatsApp · registrado por Star Water',documentSlots:[1],name:'Persona anterior'};
+  const d=deps(async(route,options)=>{
+    if(options?.method==='PATCH'){
+      assert.equal(options.body.details.phone,'+506 8888-9999');
+      assert.equal(options.body.details.ownerIdentification,'');
+      assert.deepEqual(options.body.details.documentSlots,[1]);
+      assert.equal(options.body.details.intakeSource,old.intakeSource);
+      assert(!('attachment' in options.body));
+      return [{id}];
+    }
+    return [{details:old}];
+  });
+  const response=await post('client-request-edit',{...payload,phone:'+506 8888-9999',ownerIdentification:''},d);
+  assert.equal(response.status,200);
+  await assert.rejects(post('client-request-edit',{...payload,phone:'123'},deps(()=>assert.fail('No storage'))),{status:400});
+  await assert.rejects(post('client-request-edit',payload,deps(()=>assert.fail('No storage'),async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
+});
+
+test('a document can be removed without deleting the expediente or other files',async()=>{
+  const old={kind:'negativa',details:{name:'Persona de prueba',documentSlots:[1,2]},attachment:JSON.stringify([pdf,png]),attachment_type:'star-water/negative-documents'};
+  const d=deps(async(route,options)=>{
+    if(options?.method==='PATCH'){
+      assert.deepEqual(options.body.details.documentSlots,[2]);
+      assert.deepEqual(JSON.parse(options.body.attachment).map(file=>file.slot),[2]);
+      return [{id}];
+    }
+    return [old];
+  });
+  assert.equal((await post('client-request-document-remove',{slot:1},d)).status,200);
+  await assert.rejects(post('client-request-document-remove',{slot:3},d),{status:404});
+  const last=deps(async(route,options)=>{
+    if(options?.method==='PATCH'){
+      assert.equal(options.body.attachment,null);
+      assert.equal(options.body.attachment_type,null);
+      assert.deepEqual(options.body.details.documentSlots,[]);
+      return [{id}];
+    }
+    return [{...old,attachment:JSON.stringify([pdf]),details:{documentSlots:[1]}}];
+  });
+  assert.equal((await post('client-request-document-remove',{slot:1},last)).status,200);
 });
 
 test('full PDF includes the case details while the shareable summary omits personal identifiers',()=>{

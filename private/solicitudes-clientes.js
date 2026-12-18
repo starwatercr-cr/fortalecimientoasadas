@@ -429,6 +429,40 @@ function render(entry){
     description.textContent=values[key];
     details.append(term,description);
   }
+  if(row.kind==='negativa'){
+    const editor=article.querySelector('[data-edit-case]'),editForm=editor.querySelector('[data-edit-form]');
+    editor.hidden=false;
+    for(const name of ['name','phone','email','location','ownerName','ownerIdentification','operator','responseDate','reason','description']){
+      editForm.elements[name].value=row.details?.[name]||'';
+    }
+    editForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=editForm.querySelector('button[type=submit]'),status=editForm.querySelector('[role=status]');
+      button.disabled=true;
+      status.textContent='Guardando correcciones…';
+      try{
+        await api('edit?id='+encodeURIComponent(row.id),Object.fromEntries(new FormData(editForm)));
+        location.assign('/solicitudes-clientes.html?caso='+encodeURIComponent(row.id));
+      }catch(error){status.textContent=error.message;button.disabled=false;}
+    });
+  }
+  const attachRemove=(slot,link)=>{
+    const wrap=document.createElement('div'),button=document.createElement('button');
+    wrap.className='requests-document-item';
+    button.type='button';
+    button.textContent='Quitar';
+    button.setAttribute('aria-label','Quitar '+link.textContent);
+    link.replaceWith(wrap);
+    wrap.append(link,button);
+    button.addEventListener('click',async()=>{
+      if(!window.confirm('¿Quitar este documento del expediente '+caseReference(row)+'? Esta acción no se puede deshacer.'))return;
+      button.disabled=true;
+      try{
+        await api('document-remove?id='+encodeURIComponent(row.id),{slot});
+        location.assign('/solicitudes-clientes.html?caso='+encodeURIComponent(row.id));
+      }catch(error){window.alert(error.message);button.disabled=false;}
+    });
+  };
   if(row.attachment_type==='star-water/negative-documents'){
     const documents=article.querySelector('.requests-documents');
     const labels=['Descargar negativa','Descargar solicitud original','Descargar documento de respaldo','Descargar documento adicional 1','Descargar documento adicional 2','Descargar documento adicional 3'];
@@ -437,12 +471,14 @@ function render(entry){
       link.href='/api/client-request-file?document=negativa-'+slot+'&id='+encodeURIComponent(row.id);
       link.textContent=labels[slot-1];
       documents.append(link);
+      attachRemove(slot,link);
     }
   }else if(row.attachment_type){
     const file=article.querySelector('[data-file]');
     file.hidden=false;
     if(row.kind==='fuente') file.textContent='Descargar aforos';
     file.href='/api/client-request-file?id='+encodeURIComponent(row.id);
+    if(row.kind==='negativa')attachRemove(1,file);
   }
   if(row.source_plan_type){
     const plan=article.querySelector('[data-plan]');

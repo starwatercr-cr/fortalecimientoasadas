@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Registro de negativas de agua | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=6"><script defer src="/solicitudes-clientes.js?v=16"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
+<title>Registro de negativas de agua | Star Water</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/consulta-agua.css"><link rel="stylesheet" href="/star-water.css"><link rel="stylesheet" href="/solicitudes-clientes.css?v=7"><script defer src="/solicitudes-clientes.js?v=17"></script><script type="module" src="/workspace-navigation.js?v=1"></script></head>
 <body class="intake-page">
 <header class="site-header"><div class="wrap nav"><a class="brand" href="/herramientas.html" aria-label="Ir a Mi espacio de trabajo"><img src="assets/logo.png" alt="Star Water Soluciones Innovadoras" width="452" height="128"></a><nav class="workspace-header-nav" aria-label="Navegación de la plataforma"><a class="platform-entry" href="/herramientas.html">Mi espacio de trabajo</a></nav></div></header>
 <main>
@@ -62,6 +62,21 @@
   <span class="requests-badge" data-detail-status></span>
 </header>
 <section class="requests-detail-section"><h3>Datos de la solicitud</h3><dl></dl></section>
+<details data-edit-case class="requests-edit" hidden><summary>Editar datos del expediente</summary><form data-edit-form>
+  <div class="intake-grid">
+    <label>Nombre de contacto<input name="name" maxlength="140" required></label>
+    <label>Teléfono o WhatsApp<input name="phone" type="tel" maxlength="35" required></label>
+    <label>Correo electrónico (opcional)<input name="email" type="email" maxlength="254"></label>
+    <label>Ubicación de la propiedad<input name="location" maxlength="250" required></label>
+    <label>Nombre de persona propietaria o sociedad (opcional)<input name="ownerName" maxlength="140"></label>
+    <label>Cédula o identificación (opcional)<input name="ownerIdentification" maxlength="40"></label>
+    <label>Entidad que respondió<select name="operator" required><option value="">Seleccione</option><option>ASADA</option><option>AyA</option><option>Municipalidad</option><option>Otra entidad</option></select></label>
+    <label>Fecha de la respuesta (opcional)<input name="responseDate" type="date"></label>
+  </div>
+  <label>Motivo indicado en la negativa (opcional)<input name="reason" maxlength="500"></label>
+  <label>Detalle del caso y gestión solicitada<textarea name="description" rows="4" maxlength="3000" required></textarea></label>
+  <button type="submit" class="button primary">Guardar correcciones</button><p role="status" aria-live="polite"></p>
+</form></details>
 <section class="requests-report" data-negative-report hidden aria-label="Descargar información del expediente"><h3>Información del expediente</h3><p>Descargue la ficha con todos los datos registrados o un resumen breve para compartir. Los documentos adjuntos se descargan por separado.</p><div class="requests-report-actions"><button type="button" class="button outline" data-report-full>Descargar ficha completa PDF ↓</button><button type="button" class="button outline" data-report-summary>Descargar resumen PDF ↓</button></div><p role="status" aria-live="polite"></p></section>
 <p data-poa-proposal hidden><button type="button" class="button primary">Descargar propuesta PDF ↓</button><span role="status"></span></p>
 <div class="requests-documents" hidden><h3>Documentos adjuntos</h3>

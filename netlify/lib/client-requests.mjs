@@ -107,6 +107,33 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if (api==='client-request-edit' && request.method==='POST') {
+    const input=await body(request,12000);
+    const clean=(key,max)=>typeof input?.[key]==='string'?input[key].trim().slice(0,max):'';
+    const changes={name:clean('name',140),phone:clean('phone',35),email:clean('email',254),location:clean('location',250),ownerName:clean('ownerName',140),ownerIdentification:clean('ownerIdentification',40),operator:clean('operator',500),responseDate:clean('responseDate',30),reason:clean('reason',500),description:clean('description',3000)};
+    if(!changes.name || changes.phone.replace(/\D/g,'').length<8 || !changes.location || !changes.operator || !changes.description ||
+      (changes.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.email)) ||
+      (changes.responseDate&&!/^\d{4}-\d{2}-\d{2}$/.test(changes.responseDate))) throw new PublicError(400,'Complete el nombre, teléfono, ubicación, entidad y detalle. Revise la fecha y el correo.');
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details');
+    if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    const details={...row.details,...changes};
+    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{details}});
+    if(!saved)throw new PublicError(404,'Expediente no encontrado.');
+    return json({ok:true,details});
+  }
+  if (api==='client-request-document-remove' && request.method==='POST') {
+    const input=await body(request,1000),slot=input?.slot;
+    if(!Number.isInteger(slot)||slot<1||slot>6)throw new PublicError(400,'Seleccione un documento válido.');
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details,attachment,attachment_type');
+    if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    const existing=row.attachment_type===negativeBundleType?JSON.parse(row.attachment||'[]'):
+      row.attachment&&Object.hasOwn(types,row.attachment_type)?[{slot:1,value:row.attachment,type:row.attachment_type}]:[];
+    if(!existing.some(document=>document.slot===slot))throw new PublicError(404,'Documento no encontrado. Actualice el expediente.');
+    const remaining=existing.filter(document=>document.slot!==slot);
+    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:remaining.length?JSON.stringify(remaining):null,attachment_type:remaining.length?negativeBundleType:null,details:{...row.details,documentSlots:remaining.map(document=>document.slot)}}});
+    if(!saved)throw new PublicError(404,'Expediente no encontrado.');
+    return json({ok:true});
+  }
   if (api==='client-request-documents' && request.method==='POST') {
     const input=await body(request,4250000);
     const incoming=input?.documents;
