@@ -230,6 +230,12 @@ function makeNegativeReport(row,mode,{jsPDF,fonts,logo}){
     if(!attached.length&&row.attachment_type)attached.push('Documento adjunto');
     field('Documentos registrados',attached.length?attached.join(' · '):'Sin documentos adjuntos');
     write('Los archivos adjuntos se descargan por separado desde el expediente privado.',{size:8.5,color:muted,gap:3});
+    const timeline=Array.isArray(row.details?.timeline)?row.details.timeline:[];
+    if(timeline.length){write('Historial de gestiones',{size:12,bold:true,color:teal,gap:3});
+      for(const step of [...timeline].sort((a,b)=>b.date.localeCompare(a.date))){
+        field(step.date+' · '+step.title+(step.visibility==='internal'?' (interno)':''),[step.note,step.dueDate?'Seguimiento: '+step.dueDate:'',step.completedAt?'Atendido':''].filter(Boolean).join(' · '));
+      }
+    }
   }else{
     field('Nombre de contacto',row.details?.name);
     field('Ubicación de la propiedad',row.details?.location);
@@ -237,6 +243,10 @@ function makeNegativeReport(row,mode,{jsPDF,fonts,logo}){
     field('Fecha de la respuesta',row.details?.responseDate);
     field('Motivo indicado',row.details?.reason);
     field('Información recibida',row.details?.description);
+    const shared=Array.isArray(row.details?.timeline)?row.details.timeline.filter(step=>step.visibility==='client'):[];
+    if(shared.length){write('Avances compartidos',{size:12,bold:true,color:teal,gap:3});
+      for(const step of [...shared].sort((a,b)=>b.date.localeCompare(a.date)))field(step.date+' · '+step.title,step.note||'Registrado');
+    }
     write('Este resumen refleja los datos registrados en el expediente. No constituye una resolución sobre la disponibilidad de agua.',{size:8.5,color:muted,gap:2});
   }
   for(let page=1;page<=doc.getNumberOfPages();page++){
@@ -487,6 +497,7 @@ function render(entry){
   }
   if(row.kind==='negativa'){
     enableNegativeReport(article.querySelector('[data-negative-report]'),row);
+    setupTimeline(article,row);
     const documentsForm=article.querySelector('[data-negative-documents]');
     documentsForm.hidden=false;
     documentsForm.addEventListener('submit',async event=>{
@@ -557,6 +568,57 @@ function render(entry){
   return article;
 }
 
+function suggestedFollowup(date,term){
+  if(!date||term==='none')return '';
+  const d=new Date(date+'T12:00:00Z');
+  if(Number.isNaN(d.getTime()))return '';
+  if(term==='month'){
+    const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);
+    d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+  }else{let remaining=30;while(remaining){d.setUTCDate(d.getUTCDate()+1);if(![0,6].includes(d.getUTCDay()))remaining--;}}
+  return d.toISOString().slice(0,10);
+}
+function setupTimeline(article,row){
+  const section=article.querySelector('[data-timeline]');section.hidden=false;
+  const form=section.querySelector('[data-timeline-form]'),list=section.querySelector('[data-timeline-list]');
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  form.elements.date.value=today;
+  const recalculate=()=>{form.elements.dueDate.value=suggestedFollowup(form.elements.date.value,form.elements.term.value);form.elements.dueDate.required=form.elements.term.value!=='none';};
+  form.elements.date.addEventListener('change',recalculate);form.elements.term.addEventListener('change',recalculate);
+  const steps=Array.isArray(row.details?.timeline)?row.details.timeline:[];
+  const deadlineList=section.querySelector('[data-deadline-list]');
+  const pending=steps.filter(step=>step.dueDate&&!step.completedAt&&step.dueDate<=today).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  deadlineList.textContent=pending.length?pending.length+' plazo(s) por atender: '+pending.map(step=>step.title+' ('+step.dueDate+')').join('; '):'No hay plazos vencidos ni de hoy en este expediente.';
+  deadlineList.className=pending.length?'requests-deadline-alert':'requests-hint';
+  for(const step of [...steps].sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)))){
+    const li=document.createElement('li'),heading=document.createElement('strong'),meta=document.createElement('p'),note=document.createElement('p');
+    heading.textContent=step.title;meta.textContent=step.date+(step.dueDate?' · seguimiento: '+step.dueDate:'')+(step.completedAt?' · atendido':'')+(step.visibility==='internal'?' · interno':' · visible para el cliente');
+    note.textContent=step.note||'';li.append(heading,meta,note);
+    for(const [action,label] of [['complete',step.completedAt?'Reabrir plazo':'Marcar atendido'],['remove','Quitar gestión']]){
+      const button=document.createElement('button');button.type='button';button.className='button outline';button.textContent=label;
+      button.addEventListener('click',async()=>{
+        if(action==='remove'&&!confirm('¿Quitar esta gestión del historial?'))return;
+        button.disabled=true;
+        try{await api('timeline?id='+encodeURIComponent(row.id),{action,stepId:step.id});location.reload();}catch(error){section.querySelector('[data-timeline-form] [role=status]').textContent=error.message;button.disabled=false;}
+      });li.append(button);
+    }
+    list.append(li);
+  }
+  if(!steps.length)list.textContent='Todavía no hay gestiones registradas.';
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');button.disabled=true;status.textContent='Guardando gestión…';
+    try{await api('timeline?id='+encodeURIComponent(row.id),{action:'add',...Object.fromEntries(new FormData(form))});location.reload();}catch(error){status.textContent=error.message;button.disabled=false;}
+  });
+  const output=section.querySelector('[data-access-output]'),link=section.querySelector('[data-access-link]'),status=section.querySelector('.requests-access [role=status]');
+  section.querySelector('[data-access-generate]').addEventListener('click',async()=>{
+    try{const result=await api('access?id='+encodeURIComponent(row.id),{enabled:true});link.value=location.origin+'/seguimiento-caso#'+row.id+'.'+result.token;output.hidden=false;status.textContent='Enlace generado. Cópielo ahora; por seguridad no se vuelve a mostrar.';}catch(error){status.textContent=error.message;}
+  });
+  section.querySelector('[data-access-revoke]').addEventListener('click',async()=>{
+    try{await api('access?id='+encodeURIComponent(row.id),{enabled:false});output.hidden=true;status.textContent='Enlace desactivado.';}catch(error){status.textContent=error.message;}
+  });
+  section.querySelector('[data-access-copy]').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(link.value);status.textContent='Enlace copiado.';}catch{link.select();status.textContent='Seleccione y copie el enlace.';}});
+}
+
 async function load(){
   more.disabled=true;
   notice.textContent='Cargando solicitudes…';
@@ -574,3 +636,11 @@ async function load(){
 }
 more.addEventListener('click',load);
 load();
+api('deadlines').then(({alerts})=>{
+  const banner=document.getElementById('requests-deadlines');
+  if(!alerts.length)return;
+  banner.hidden=false;
+  const heading=document.createElement('strong');heading.textContent=alerts.length+' seguimiento(s) requieren atención';banner.append(heading);
+  const ul=document.createElement('ul');
+  for(const item of alerts){const li=document.createElement('li'),a=document.createElement('a');a.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);a.textContent='SW-'+String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'')+' · '+item.title+' · '+item.dueDate;li.append(a);ul.append(li);}banner.append(ul);
+}).catch(()=>{});

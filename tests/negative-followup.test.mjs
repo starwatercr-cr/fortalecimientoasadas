@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {clientRequests} from '../netlify/lib/client-requests.mjs';
+import {suggestedDueDate,dueFollowups} from '../netlify/lib/negative-followup.mjs';
+
+const id='fa59f51a-4d6a-4680-8ead-eb05f872484f';
+class PublicError extends Error{constructor(status,message){super(message);this.status=status;}}
+const deps=(sb,owner=async()=>{})=>({sb,owner,body:request=>request.json(),uuid:value=>value===id,json:(value,status=200)=>Response.json(value,{status}),PublicError});
+const post=(action,payload,d)=>clientRequests(action,new Request('https://example.test/api/'+action+(action.endsWith('public-view')?'':'?id='+id),{method:'POST',body:JSON.stringify(payload)}),d);
+
+test('each management action gets its own proposed date and pending alerts',()=>{
+  assert.equal(suggestedDueDate('2027-01-31','month'),'2027-02-28');
+  assert.equal(suggestedDueDate('2026-12-18','business30'),'2027-01-29');
+  const rows=[{id,case_number:3,details:{timeline:[{title:'Primera nota',dueDate:'2026-12-17'},{title:'Cerrada',dueDate:'2026-12-17',completedAt:'2026-12-18'}]}}];
+  assert.deepEqual(dueFollowups(rows,'2026-12-18').map(item=>item.title),['Primera nota']);
+});
+
+test('only admin can record an action and client access excludes private details',async()=>{
+  let row={details:{name:'Persona privada',phone:'88881234',timeline:[]}};
+  const storage=async(_route,options)=>{
+    if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
+    return [{...row,status:'En revisión',created_at:'2026-12-18T12:00:00Z'}];
+  };
+  const action={action:'add',date:'2026-12-18',title:'Nota enviada',note:'Se consultó al operador',term:'month',dueDate:'2027-01-18',visibility:'client'};
+  await assert.rejects(post('client-request-timeline',action,deps(storage,async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
+  assert.equal((await post('client-request-timeline',action,deps(storage))).status,200);
+  const access=await (await post('client-request-access',{enabled:true},deps(storage))).json();
+  const view=await (await post('client-request-public-view',{id,token:access.token},deps(storage,async()=>{throw Error('Should be public');}))).json();
+  assert.equal(view.steps[0].title,'Nota enviada');
+  assert(!JSON.stringify(view).includes('88881234'));
+  assert(!JSON.stringify(view).includes('Persona privada'));
+  await post('client-request-access',{enabled:false},deps(storage));
+  await assert.rejects(post('client-request-public-view',{id,token:access.token},deps(storage)),{status:404});
+});

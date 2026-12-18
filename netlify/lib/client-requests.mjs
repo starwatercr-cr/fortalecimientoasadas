@@ -1,3 +1,5 @@
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
+import {suggestedDueDate,dueFollowups} from './negative-followup.mjs';
 const route = '/rest/v1/client_requests';
 const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto', sello:'Sello Regulatorio de Calidad'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
@@ -30,6 +32,17 @@ const fields = {
 const required = {disponibilidad:'use', negativa:'operator', proyecto:'projectType'};
 
 export async function clientRequests(api, request, {sb, owner, body, uuid, json, PublicError}) {
+  if(api==='client-request-public-view'&&request.method==='POST'){
+    const input=await body(request,1000);
+    if(!uuid(input?.id)||!/^[-_A-Za-z0-9]{43}$/.test(input?.token||''))throw new PublicError(404,'Enlace no disponible.');
+    const [row]=await sb(route+'?id=eq.'+input.id+'&kind=eq.negativa&select=kind,status,details,created_at');
+    const stored=row?.details?.clientAccessHash;
+    const received=createHash('sha256').update(input.token).digest();
+    const expected=/^[a-f0-9]{64}$/.test(stored||'')?Buffer.from(stored,'hex'):Buffer.alloc(32);
+    if(!stored||!timingSafeEqual(received,expected))throw new PublicError(404,'Enlace no disponible.');
+    const steps=(Array.isArray(row.details.timeline)?row.details.timeline:[]).filter(step=>step.visibility==='client').map(({date,title,note,dueDate,completedAt})=>({date,title,note,dueDate,completed:!!completedAt}));
+    return json({status:row.status,createdAt:row.created_at,steps});
+  }
   if (['client-request-submit','client-request-create'].includes(api) && request.method==='POST') {
     const internal=api==='client-request-create';
     if(internal) await owner();
@@ -89,6 +102,14 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({id,caseNumber},201);
   }
   await owner();
+  if(api==='client-request-deadlines'&&request.method==='GET'){
+    const rows=[];
+    for(let offset=0;offset<10000;offset+=500){
+      const page=await sb(route+'?kind=eq.negativa&archived_at=is.null&status=neq.Cerrado&select=id,case_number,details&order=created_at.desc&limit=500&offset='+offset);
+      rows.push(...page);if(page.length<500)break;
+    }
+    return json({alerts:dueFollowups(rows)});
+  }
   if (api==='client-request-new-count' && request.method==='GET') {
     const count=await sb(route+'?status=eq.Nuevo&archived_at=is.null&select=id&limit=1',{prefer:'count=exact',count:true});
     return json({count});
@@ -107,6 +128,37 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if(api==='client-request-access'&&request.method==='POST'){
+    const input=await body(request,1000);
+    if(typeof input.enabled!=='boolean')throw new PublicError(400,'Indique si desea habilitar el enlace.');
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details');
+    if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    const token=input.enabled?randomBytes(32).toString('base64url'):null;
+    const details={...row.details,clientAccessHash:token?createHash('sha256').update(token).digest('hex'):null};
+    await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details}});
+    return json({ok:true,token});
+  }
+  if(api==='client-request-timeline'&&request.method==='POST'){
+    const input=await body(request,4000);
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details');
+    if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    const timeline=Array.isArray(row.details.timeline)?row.details.timeline:[];
+    const clean=(key,max)=>typeof input[key]==='string'?input[key].trim().slice(0,max):'';
+    const action=clean('action',20),stepId=clean('stepId',36);
+    let next;
+    if(action==='complete'||action==='remove'){
+      if(!uuid(stepId)||!timeline.some(step=>step.id===stepId))throw new PublicError(404,'Gestión no encontrada.');
+      next=action==='remove'?timeline.filter(step=>step.id!==stepId):timeline.map(step=>step.id===stepId?{...step,completedAt:step.completedAt?null:new Date().toISOString()}:step);
+    }else if(action==='add'){
+      const date=clean('date',10),title=clean('title',150),note=clean('note',2000),term=clean('term',20),dueDate=clean('dueDate',10),visibility=clean('visibility',10);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||!title||!['none','month','business30'].includes(term)||!['client','internal'].includes(visibility)||
+        (term==='none'&&dueDate)||(term!=='none'&&(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!suggestedDueDate(dueDate,'month')||dueDate<date)))throw new PublicError(400,'Revise la fecha, el plazo y el detalle de la gestión.');
+      if(timeline.length>=100)throw new PublicError(409,'El expediente llegó al límite de gestiones.');
+      next=[...timeline,{id:randomBytes(16).toString('hex'),date,title,note,term,dueDate,visibility,createdAt:new Date().toISOString(),completedAt:null}];
+    }else throw new PublicError(400,'Acción inválida.');
+    await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details:{...row.details,timeline:next}}});
+    return json({ok:true,timeline:next});
+  }
   if (api==='client-request-edit' && request.method==='POST') {
     const input=await body(request,12000);
     const clean=(key,max)=>typeof input?.[key]==='string'?input[key].trim().slice(0,max):'';
