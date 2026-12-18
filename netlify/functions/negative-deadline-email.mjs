@@ -1,6 +1,7 @@
 import {costaRicaToday} from '../lib/negative-followup.mjs';
 
 // 08:00 Costa Rica. El correo contiene solo un total y un enlace al panel privado.
+// En producción requiere RESEND_API_KEY, STAR_WATER_ALERT_FROM y STAR_WATER_ALERT_TO en Functions.
 export const config={schedule:'0 14 * * *'};
 
 export async function countPending({base,key,today,fetcher=fetch}){
