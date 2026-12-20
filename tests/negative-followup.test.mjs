@@ -16,6 +16,17 @@ test('each management action gets its own proposed date and pending alerts',()=>
   assert.deepEqual(openFollowups([{id,details:{timeline:[{title:'Documento enviado a AyA',dueDate:'2027-01-10',recipient:'AyA'}]}}]).map(item=>item.recipient),['AyA']);
 });
 
+test('follow-up cards include the client name, date and only active actions',()=>{
+  const rows=[{id,case_number:5,details:{name:'Cliente de prueba',phone:'88881234',caseReference:'SW-88881234',timeline:[
+    {title:'Oficio al AyA',recipient:'AyA',dueDate:'2026-12-29'},
+    {title:'Respuesta recibida',dueDate:'2026-12-21',completedAt:'2026-12-20'},
+    {title:'Gestión anulada',dueDate:'2026-12-22',voidedAt:'2026-12-20'}
+  ]}}];
+  assert.deepEqual(openFollowups(rows).map(({name,reference,title,dueDate})=>({name,reference,title,dueDate})),[
+    {name:'Cliente de prueba',reference:'SW-88881234',title:'Oficio al AyA',dueDate:'2026-12-29'}
+  ]);
+});
+
 test('only admin can record an action and client access excludes private details',async()=>{
   let row={details:{name:'Persona privada',phone:'88881234',timeline:[]}};
   const storage=async(_route,options)=>{

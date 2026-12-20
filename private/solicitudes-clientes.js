@@ -844,26 +844,43 @@ api('deadlines').then(({followups})=>{
   const content=document.getElementById('requests-followup-content');
   const calendar=document.getElementById('requests-followup-date');
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const end=new Date(today+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+10);
+  const tenDays=end.toISOString().slice(0,10);
+  const daysUntil=date=>Math.round((Date.parse(date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'))/86400000);
+  const listFor=(items,limit)=>{
+    const list=document.createElement('ul');list.className='requests-followup-list';
+    for(const item of items.slice(0,limit)){
+      const li=document.createElement('li'),link=document.createElement('a');
+      link.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);
+      const phone=String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
+      const date=document.createElement('time');date.dateTime=item.dueDate;date.textContent=formatDate(item.dueDate);
+      const days=daysUntil(item.dueDate),hint=document.createElement('span');
+      hint.className='requests-followup-hint';
+      hint.textContent=days<0?'Vencido hace '+Math.abs(days)+' día'+(days===-1?'':'s'):days===0?'Hoy':'En '+days+' día'+(days===1?'':'s');
+      const title=document.createElement('strong');title.textContent=item.name||item.reference||'SW-'+phone;
+      const description=document.createElement('span');description.textContent=(item.reference||'SW-'+phone)+' · '+item.title+(item.recipient?' · '+item.recipient:'');
+      link.append(date,hint,title,description);li.append(link);list.append(li);
+    }
+    if(items.length>limit){const li=document.createElement('li');li.className='requests-followup-more';li.textContent='Se muestran '+limit+' de '+items.length+'. Consulte otra fecha en el calendario.';list.append(li);}
+    return list;
+  };
+  const group=(label,items,{collapsed=false,limit=20}={})=>{
+    if(!items.length)return;
+    if(collapsed){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=label+' ('+items.length+')';details.append(summary,listFor(items,limit));content.append(details);return;}
+    const heading=document.createElement('h3');heading.textContent=label+' ('+items.length+')';content.append(heading,listFor(items,limit));
+  };
   const display=()=>{
     content.replaceChildren();
     const selectedDate=calendar.value;
     const matching=(followups||[]).filter(item=>!selectedDate||item.dueDate===selectedDate);
-    const due=matching.filter(item=>item.dueDate<=today),upcoming=matching.filter(item=>item.dueDate>today);
-    if(!matching.length){content.textContent=selectedDate?'No hay seguimientos para esa fecha.':'No hay seguimientos pendientes.';return;}
-    for(const [title,items] of [['Para atender',due],['Próximos seguimientos',upcoming]]){
-      if(!items.length)continue;
-      const heading=document.createElement('h3');heading.textContent=title+' ('+items.length+')';content.append(heading);
-      const list=document.createElement('ul');
-      for(const item of items.slice(0,selectedDate?100:20)){
-        const li=document.createElement('li'),link=document.createElement('a');
-        link.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);
-        const phone=String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
-        link.textContent=(item.reference||'SW-'+phone)+' · '+item.title+' · '+formatDate(item.dueDate);
-        li.append(link);list.append(li);
-      }
-      content.append(list);
-      if(items.length>(selectedDate?100:20)){const more=document.createElement('p');more.textContent='Mostrando los primeros '+(selectedDate?100:20)+'; use el calendario para consultar una fecha.';content.append(more);}
-    }
+    if(!matching.length){content.textContent=selectedDate?'No hay seguimientos para esa fecha.':'No hay seguimientos pendientes. Registre la fecha en Gestiones y plazos de cada expediente.';return;}
+    if(selectedDate){group('Seguimientos del '+formatDate(selectedDate),matching,{limit:100});return;}
+    const overdue=matching.filter(item=>item.dueDate<today),dueToday=matching.filter(item=>item.dueDate===today);
+    const soon=matching.filter(item=>item.dueDate>today&&item.dueDate<=tenDays);
+    const later=matching.filter(item=>item.dueDate>tenDays);
+    group('Vencidos',overdue);group('Para hoy',dueToday);group('Próximos 10 días',soon);
+    if(!overdue.length&&!dueToday.length&&!soon.length){const empty=document.createElement('p');empty.className='requests-followup-empty';empty.textContent='No hay gestiones que atender en los próximos 10 días.';content.append(empty);}
+    group('Más adelante',later,{collapsed:true,limit:50});
   };
   calendar.addEventListener('change',display);
   display();

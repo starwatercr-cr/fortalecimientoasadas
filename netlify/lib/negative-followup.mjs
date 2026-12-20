@@ -18,7 +18,7 @@ export function costaRicaToday(now=new Date()){
   return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 }
 export function openFollowups(rows){
-  return rows.flatMap(row=>Array.isArray(row.details?.timeline)?row.details.timeline.filter(step=>step.dueDate&&!step.completedAt&&!step.voidedAt).map(step=>({id:row.id,caseNumber:row.case_number,reference:row.details?.caseReference||'',phone:row.details?.phone||'',title:step.title,recipient:step.recipient||'',dueDate:step.dueDate})):[]).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  return rows.flatMap(row=>Array.isArray(row.details?.timeline)?row.details.timeline.filter(step=>step.dueDate&&!step.completedAt&&!step.voidedAt).map(step=>({id:row.id,caseNumber:row.case_number,reference:row.details?.caseReference||'',phone:row.details?.phone||'',name:row.details?.name||'',title:step.title,recipient:step.recipient||'',dueDate:step.dueDate})):[]).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
 }
 export function dueFollowups(rows,today=costaRicaToday()){
   return openFollowups(rows).filter(step=>step.dueDate<=today);
