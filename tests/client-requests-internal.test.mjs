@@ -88,6 +88,18 @@ test('case search queries all records by activity, not only the visible page',as
   assert(query.includes('offset=30'));
 });
 
+test('inbox, archive and closed folders partition cases',async()=>{
+  const queries=[];
+  const d=deps(async route=>{queries.push(route);return [];});
+  for(const folder of ['inbox','archive','closed']){
+    const response=await clientRequests('client-request-list',new Request('https://example.test/api/client-request-list?folder='+folder),d);
+    assert.equal(response.status,200);
+  }
+  assert(queries[0].includes('archived_at=is.null&status=neq.Cerrado'));
+  assert(queries[1].includes('archived_at=not.is.null&status=neq.Cerrado'));
+  assert(queries[2].includes('status=eq.Cerrado'));
+});
+
 test('payments stay on the case, have unique receipt numbers and can be voided without erasure',async()=>{
   let row={case_number:25,details:{name:'Persona de prueba',phone:'88881234'}};
   const d={...deps(async(_route,options)=>{

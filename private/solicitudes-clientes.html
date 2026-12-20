@@ -43,6 +43,7 @@
       <nav class="requests-folders" aria-label="Carpetas de solicitudes">
         <a id="requests-inbox-link" href="/solicitudes-clientes.html">Bandeja</a>
         <a id="requests-archive-link" href="/solicitudes-clientes.html?carpeta=archivadas">Archivadas</a>
+        <a id="requests-closed-link" href="/solicitudes-clientes.html?carpeta=cerrados">Cerrados</a>
       </nav>
       <a id="all-requests" href="/solicitudes-clientes.html?servicio=todos">Ver todas las solicitudes</a>
       <label for="request-search">Buscar en la lista
@@ -99,6 +100,7 @@
 <div class="requests-case-actions">
   <button class="button primary" type="submit">Guardar cambios</button>
   <button class="button outline" type="button" data-archive>Archivar solicitud</button>
+  <button class="button outline requests-close" type="button" data-close>Cerrar expediente</button>
   <button class="button outline requests-delete" type="button" data-delete hidden>Eliminar definitivamente</button>
 </div>
 <p role="status"></p>

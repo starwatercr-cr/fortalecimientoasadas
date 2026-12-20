@@ -130,12 +130,12 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   const id=params.get('id');
   if (api==='client-request-list' && request.method==='GET') {
     const kind=params.get('kind'), folder=params.get('folder') ?? 'inbox', q=(params.get('q')||'').trim();
-    if (!['inbox','archive'].includes(folder)) throw new PublicError(400,'Carpeta inválida.');
+    if (!['inbox','archive','closed'].includes(folder)) throw new PublicError(400,'Carpeta inválida.');
     if (kind!==null && !Object.hasOwn(kinds,kind)) throw new PublicError(400,'Servicio inválido.');
     if(q.length>80||/[^\p{L}\p{N} .-]/u.test(q))throw new PublicError(400,'Revise el texto de búsqueda.');
     const limit=30, offset=Math.max(0,Math.min(100000,parseInt(params.get('offset'),10)||0));
     if (id!==null && !uuid(id)) throw new PublicError(400,'Número de caso inválido.');
-    const filter=id?'&id=eq.'+id:'&archived_at='+(folder==='archive'?'not.is.null':'is.null')+
+    const filter=id?'&id=eq.'+id:(folder==='closed'?'&status=eq.Cerrado':'&archived_at='+(folder==='archive'?'not.is.null':'is.null')+'&status=neq.Cerrado')+
       '&order=updated_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset+(q?'&search_text=ilike.*'+encodeURIComponent(q)+'*':'');
     const rows=await sb(route+'?select=id,case_number,kind,status,created_at,updated_at,details,identification,appointment,attachment_type,source_plan_type,archived_at'+(kind?'&kind=eq.'+kind:'')+filter);
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});

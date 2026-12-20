@@ -5,39 +5,42 @@ const list=document.getElementById('requests'), notice=document.getElementById('
 const params=new URLSearchParams(location.search);
 const requested=params.get('caso');
 const serviceFilter=['poa','sello','todos'].includes(params.get('servicio')) ? (params.get('servicio')==='todos'?null:params.get('servicio')) : 'negativa';
-const archiveFolder=params.get('carpeta')==='archivadas';
-function folderLink(archived,allServices=false){
+const folder=params.get('carpeta')==='archivadas'?'archive':params.get('carpeta')==='cerrados'?'closed':'inbox';
+function folderLink(folderName,allServices=false){
   const query=new URLSearchParams();
   if(allServices)query.set('servicio','todos');
   else if(serviceFilter && serviceFilter!=='negativa')query.set('servicio',serviceFilter);
   else if(!serviceFilter)query.set('servicio','todos');
-  if(archived)query.set('carpeta','archivadas');
+  if(folderName==='archive')query.set('carpeta','archivadas');
+  if(folderName==='closed')query.set('carpeta','cerrados');
   return '/solicitudes-clientes.html'+(query.size?'?'+query:'');
 }
 const inboxLink=document.getElementById('requests-inbox-link');
 const archiveLink=document.getElementById('requests-archive-link');
-inboxLink.href=folderLink(false);
-archiveLink.href=folderLink(true);
-(archiveFolder?archiveLink:inboxLink).setAttribute('aria-current','page');
-if(archiveFolder)document.getElementById('inbox-title').textContent='Archivadas';
+const closedLink=document.getElementById('requests-closed-link');
+inboxLink.href=folderLink('inbox');
+archiveLink.href=folderLink('archive');
+closedLink.href=folderLink('closed');
+({inbox:inboxLink,archive:archiveLink,closed:closedLink}[folder]).setAttribute('aria-current','page');
+document.getElementById('inbox-title').textContent={inbox:'Bandeja',archive:'Archivadas',closed:'Cerrados'}[folder];
 if(serviceFilter && serviceFilter!=='negativa'){
   document.title=(serviceFilter==='poa'?'Solicitudes de POA y presupuesto':'Solicitudes de Sello Regulatorio')+' | Star Water';
   document.getElementById('requests-title').textContent=serviceFilter==='poa'?'Solicitudes de POA y presupuesto':'Solicitudes de Sello Regulatorio';
   document.querySelector('.requests-new-case').hidden=true;
   const allRequests=document.getElementById('all-requests');
-  allRequests.href=folderLink(archiveFolder,true);
+  allRequests.href=folderLink(folder,true);
 }else if(!serviceFilter){
   document.title='Todas las solicitudes | Star Water';
   document.getElementById('requests-title').textContent='Todas las solicitudes';
   document.querySelector('.requests-new-case').hidden=true;
   document.getElementById('all-requests').textContent='Ver negativas de agua';
-  document.getElementById('all-requests').href=archiveFolder?'/solicitudes-clientes.html?carpeta=archivadas':'/solicitudes-clientes.html';
+  document.getElementById('all-requests').href='/solicitudes-clientes.html'+(folder==='archive'?'?carpeta=archivadas':folder==='closed'?'?carpeta=cerrados':'');
 }
 const search=document.getElementById('request-search');
 const detail=document.getElementById('request-detail');
 const placeholder=document.getElementById('request-placeholder');
 const entries=[];
-const emptyNotice=archiveFolder?'No hay solicitudes archivadas.':'No hay solicitudes en la bandeja.';
+const emptyNotice={inbox:'No hay solicitudes en la bandeja.',archive:'No hay solicitudes archivadas.',closed:'No hay expedientes cerrados.'}[folder];
 let offset=0, selected=null;
 
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -106,8 +109,8 @@ function add(row){
   item.append(button);
   const actions=document.createElement('div');
   actions.className='requests-entry-actions';
-  item.append(actions);
-  if(!archiveFolder){
+  if(folder==='inbox'){
+    item.append(actions);
     const archiveButton=document.createElement('button');
     archiveButton.type='button';
     archiveButton.className='requests-entry-archive';
@@ -119,68 +122,14 @@ function add(row){
       notice.textContent='Archivando '+caseReference(row)+'…';
       try{
         await api('archive?id='+encodeURIComponent(row.id),{archived:true});
-        if(requested){location.assign(folderLink(false));return;}
+        if(requested){location.assign(folderLink('inbox'));return;}
         removeEntry(entry);
         notice.textContent='Expediente '+caseReference(row)+' archivado. Puede encontrarlo en Archivadas.';
       }catch(error){notice.textContent=error.message||'No se pudo archivar el expediente.';archiveButton.disabled=false;}
     });
   }
-  let closeButton;
-  function addCloseButton(){
-    closeButton=document.createElement('button');
-    closeButton.type='button';closeButton.className='requests-entry-close';closeButton.textContent='Cerrar';
-    closeButton.setAttribute('aria-label','Cerrar expediente '+caseReference(row));
-    actions.append(closeButton);
-    closeButton.addEventListener('click',async()=>{
-      closeButton.disabled=true;
-      notice.textContent='Cerrando '+caseReference(row)+'…';
-      try{
-        const note=row.kind==='negativa' ? {workflowNote:selected===entry?entry.article.querySelector('[data-followup]').elements.workflowNote.value:row.details?.workflowNote||''} : {};
-        const result=await api('update?id='+encodeURIComponent(row.id),{status:'Cerrado',...note});
-        row.status='Cerrado';row.details={...row.details,closedAt:result.closedAt};
-        if(row.kind==='negativa')row.details.workflowNote=note.workflowNote.trim();
-        setBadge(entry.badge,'Cerrado');
-        if(entry.article){
-          setBadge(entry.article.querySelector('[data-detail-status]'),'Cerrado');
-          entry.article.querySelector('[data-followup]').elements.status.value='Cerrado';
-        }
-        entry.refreshActions();
-        entry.refreshDetail?.();
-        notice.textContent='Expediente '+caseReference(row)+' cerrado. Podrá eliminarlo desde el '+deletionDate(row).toLocaleDateString('es-CR',{timeZone:'UTC'})+'.';
-      }catch(error){notice.textContent=error.message||'No se pudo cerrar el expediente.';closeButton.disabled=false;}
-    });
-  }
-  if(row.status!=='Cerrado')addCloseButton();
-  const deleteButton=document.createElement('button');
-  deleteButton.type='button';deleteButton.className='requests-entry-delete';deleteButton.textContent='Eliminar';
-  actions.append(deleteButton);
-  function updateDeleteButton(){
-    const eligible=deletionDate(row);
-    deleteButton.disabled=!eligible||eligible.getTime()>Date.now();
-    deleteButton.title=!eligible?(row.status==='Cerrado'?'Abra el expediente y guarde el cierre para iniciar los nueve meses.':'Cierre el expediente para iniciar los nueve meses.'):deleteButton.disabled?'Disponible desde el '+eligible.toLocaleDateString('es-CR',{timeZone:'UTC'}):'Eliminar definitivamente';
-    deleteButton.setAttribute('aria-label','Eliminar expediente '+caseReference(row)+(deleteButton.disabled?' · '+deleteButton.title:''));
-  }
-  updateDeleteButton();
-  deleteButton.addEventListener('click',async()=>{
-    if(deleteButton.disabled)return;
-    const reference='6009-'+row.case_number;
-    if(!window.confirm('¿Eliminar definitivamente '+caseReference(row)+' (registro interno '+reference+')? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
-    deleteButton.disabled=true;
-    notice.textContent='Eliminando '+caseReference(row)+'…';
-    try{
-      const result=await api('delete?id='+encodeURIComponent(row.id),{reference});
-      if(requested){location.assign(folderLink(archiveFolder));return;}
-      removeEntry(entry);
-      notice.textContent='Expediente '+caseReference(row)+' eliminado.'+(result.cleanupWarning?' Revise los archivos privados: algunos no se pudieron borrar.':'');
-    }catch(error){notice.textContent=error.message||'No se pudo eliminar el expediente.';updateDeleteButton();}
-  });
   list.append(item);
   const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||'')+' 6009-'+row.case_number)};
-  entry.refreshActions=()=>{
-    if(row.status==='Cerrado')closeButton?.remove();
-    else if(!closeButton?.isConnected)addCloseButton();
-    updateDeleteButton();
-  };
   entries.push(entry);
   button.addEventListener('click',()=>select(entry,true));
 }
@@ -781,30 +730,43 @@ function render(entry){
       const option=document.createElement('option');option.value=stage;option.textContent=stage;
       closing.before(option);
     }
+    if(row.status!=='Cerrado')closing.remove();
     form.querySelector('[data-workflow-note]').hidden=false;
     form.elements.workflowNote.value=row.details?.workflowNote||'';
   }
-  const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
+  const archive=form.querySelector('[data-archive]'), close=form.querySelector('[data-close]'), remove=form.querySelector('[data-delete]');
   const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
   const updateDetailDelete=()=>{
     const eligible=deletionDate(row);
+    close.hidden=row.status==='Cerrado';
     remove.hidden=row.status!=='Cerrado';
     remove.disabled=!eligible||eligible.getTime()>Date.now();
     remove.title=!eligible?'Guarde el cierre para iniciar los nueve meses.':remove.disabled?'Disponible desde el '+eligible.toLocaleDateString('es-CR',{timeZone:'UTC'}):'';
   };
   entry.refreshDetail=updateDetailDelete;
-  const setBusy=busy=>{save.disabled=archive.disabled=busy;if(busy)remove.disabled=true;else updateDetailDelete();};
+  const setBusy=busy=>{save.disabled=archive.disabled=close.disabled=busy;if(busy)remove.disabled=true;else updateDetailDelete();};
   archive.textContent=row.archived_at?'Devolver a la bandeja':'Archivar solicitud';
+  archive.hidden=row.status==='Cerrado';
   archive.addEventListener('click',async()=>{
     setBusy(true);
     message.textContent='Moviendo solicitud…';
     try{
       await api('archive?id='+encodeURIComponent(row.id),{archived:!row.archived_at});
-      location.assign(folderLink(requested?Boolean(row.archived_at):archiveFolder));
+      location.assign(folderLink(row.archived_at?'inbox':'archive'));
     }catch(error){
       message.textContent=error.message;
       setBusy(false);
     }
+  });
+  close.addEventListener('click',async()=>{
+    if(close.hidden||!window.confirm('¿Cerrar el expediente '+caseReference(row)+'? Quedará en Cerrados y el plazo de nueve meses para eliminarlo empezará hoy.'))return;
+    setBusy(true);
+    message.textContent='Cerrando expediente…';
+    try{
+      const workflowNote=row.kind==='negativa'?form.elements.workflowNote.value:'';
+      await api('update?id='+encodeURIComponent(row.id),{status:'Cerrado',...(row.kind==='negativa'?{workflowNote}:{})});
+      location.assign(folderLink('closed'));
+    }catch(error){message.textContent=error.message;setBusy(false);}
   });
   updateDetailDelete();
   remove.addEventListener('click',async()=>{
@@ -816,7 +778,7 @@ function render(entry){
       try{
         const result=await api('delete?id='+encodeURIComponent(row.id),{reference});
         if(result.cleanupWarning)window.alert('Expediente eliminado. Algunos archivos privados no se pudieron borrar; revise el almacenamiento.');
-        location.assign(folderLink(archiveFolder));
+        location.assign(folderLink('closed'));
       }catch(error){
         message.textContent=error.message;
         setBusy(false);
@@ -844,9 +806,10 @@ function render(entry){
       }
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
-      entry.refreshActions();
       updateDetailDelete();
       message.textContent='Cambios guardados.';
+      if(data.status==='Cerrado'&&folder!=='closed')location.assign(folderLink('closed'));
+      else if(folder==='closed'&&data.status!=='Cerrado')location.assign(folderLink(row.archived_at?'archive':'inbox'));
     }catch(error){message.textContent=error.message;}
     finally{setBusy(false);}
   });
@@ -939,7 +902,7 @@ async function load(){
   notice.textContent='Cargando solicitudes…';
   try{
     const q=normalize(search.value);
-    const query=requested&&!q?'id='+encodeURIComponent(requested):'offset='+offset+(serviceFilter?'&kind='+serviceFilter:'')+(archiveFolder?'&folder=archive':'')+(q?'&q='+encodeURIComponent(q):'');
+    const query=requested&&!q?'id='+encodeURIComponent(requested):'offset='+offset+(serviceFilter?'&kind='+serviceFilter:'')+(folder!=='inbox'?'&folder='+folder:'')+(q?'&q='+encodeURIComponent(q):'');
     const result=await api('list?'+query);
     if(generation!==loadGeneration)return;
     for(const row of result.rows) add(row);
