@@ -13,17 +13,18 @@ const pdf={slot:1,type:'application/pdf',value:Buffer.from('%PDF-1.4\n').toStrin
 const png={slot:2,type:'image/png',value:Buffer.from('iVBORw0KGgo=','base64').toString('base64')};
 
 test('negative case workflow stages and private memory note save without replacing other details',async()=>{
-  let row={kind:'negativa',details:{name:'Cliente',timeline:[{title:'Oficio remitido'}]}};
+  let row={kind:'negativa',appointment:'2026-12-20T18:30:00Z',details:{name:'Cliente',timeline:[{title:'Oficio remitido'}]}};
   const d=deps(async(_route,options)=>{
     if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
     return [row];
   });
   const update=input=>clientRequests('client-request-update',new Request('https://example.test/api/client-request-update?id='+id,{method:'POST',body:JSON.stringify(input)}),d);
-  const response=await update({status:'En seguimiento del primer documento',appointment:'',workflowNote:'Esperando respuesta del AyA. Llamar al cliente el lunes.'});
+  const response=await update({status:'En seguimiento del primer documento',workflowNote:'Esperando respuesta del AyA. Llamar al cliente el lunes.'});
   assert.equal(response.status,200);
   assert.equal(row.status,'En seguimiento del primer documento');
   assert.equal(row.details.workflowNote,'Esperando respuesta del AyA. Llamar al cliente el lunes.');
   assert.equal(row.details.timeline[0].title,'Oficio remitido');
+  assert.equal(row.appointment,'2026-12-20T18:30:00Z');
   await assert.rejects(update({status:'Etapa inventada',workflowNote:''}),{status:400});
   await assert.rejects(update({status:'Pendiente de revisión',workflowNote:'x'.repeat(1201)}),{status:400});
   row={kind:'poa',details:{name:'ASADA'}};

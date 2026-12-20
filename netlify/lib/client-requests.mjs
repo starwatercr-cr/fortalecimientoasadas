@@ -317,7 +317,8 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     if (!allowed.includes(input.status) || (appointment && !Number.isFinite(appointment.getTime())) ||
       (record.kind==='negativa' && (typeof note!=='string'||note.length>1200)) ||
       (record.kind!=='negativa' && note!==undefined)) throw new PublicError(400,'Revise el estado, la nota y la fecha.');
-    const changes={status:input.status,appointment:appointment?.toISOString()||null};
+    const changes={status:input.status};
+    if(record.kind!=='negativa')changes.appointment=appointment?.toISOString()||null;
     if(record.kind==='negativa')changes.details={...record.details,workflowNote:note.trim()};
     const rows=await sb(route+'?id=eq.'+id+'&select=id',{method:'PATCH',prefer:'return=representation',body:changes});
     if (!rows?.length) throw new PublicError(404,'Caso no encontrado.');

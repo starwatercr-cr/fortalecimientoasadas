@@ -230,7 +230,6 @@ function makeNegativeReport(row,mode,{jsPDF,fonts,logo}){
     }
     field('Identificación registrada anteriormente',row.identification);
     field('Origen del caso',row.details?.intakeSource);
-    field('Cita confirmada',date(row.appointment));
     field('Archivado',date(row.archived_at));
     const slots=row.details?.documentSlots||[];
     const names=['Carta o correo de negativa','Solicitud original de disponibilidad','Plano u otro respaldo','Documento adicional 1','Documento adicional 2','Documento adicional 3'];
@@ -719,7 +718,10 @@ function render(entry){
     });
   }
   form.elements.status.value=row.status;
-  if(row.appointment) form.elements.appointment.value=new Date(Date.parse(row.appointment)-21600000).toISOString().slice(0,16);
+  if(row.kind==='negativa'){
+    form.querySelector('[data-appointment]').hidden=true;
+    form.elements.appointment.disabled=true;
+  }else if(row.appointment) form.elements.appointment.value=new Date(Date.parse(row.appointment)-21600000).toISOString().slice(0,16);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     setBusy(true);
@@ -729,7 +731,7 @@ function render(entry){
       if(data.appointment) data.appointment+=':00-06:00';
       await api('update?id='+encodeURIComponent(row.id),data);
       row.status=data.status;
-      row.appointment=data.appointment||null;
+      if(row.kind!=='negativa')row.appointment=data.appointment||null;
       if(row.kind==='negativa')row.details.workflowNote=data.workflowNote.trim();
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
