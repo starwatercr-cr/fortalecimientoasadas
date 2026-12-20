@@ -115,4 +115,6 @@
 .requests-case-tab:focus-visible{outline:2px solid #075b65;outline-offset:2px}
 .requests-case-panel{padding:.25rem .1rem 0}.requests-case-panel[hidden]{display:none}
 .requests-case-panel>.requests-detail-section:first-child,.requests-case-panel>.requests-timeline:first-child,.requests-case-panel>.requests-payments:first-child,.requests-case-panel>.requests-documents:first-child,.requests-case-panel>.requests-document-form:first-child,.requests-case-panel>[data-followup]:first-child{border-top:0;margin-top:.75rem;padding-top:.5rem}
+.requests-detail-heading .requests-badge{max-width:min(100%,16rem);text-align:center;overflow-wrap:anywhere}
+.requests-workflow-note{display:block;margin:1rem 0;color:#103e55;font-weight:700}.requests-workflow-note textarea{display:block;width:100%;margin:.45rem 0 .3rem;resize:vertical}.requests-workflow-note small{display:block;color:#46636f;font-weight:400;line-height:1.45}
 .requests-card section,.requests-card form{scroll-margin-top:6rem}

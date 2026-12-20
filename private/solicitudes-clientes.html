@@ -95,6 +95,7 @@
 <label>Estado<select name="status"><option>Nuevo</option><option>En revisión</option><option>Pendiente de información</option><option>Cerrado</option></select></label>
 <label>Cita confirmada (hora de Costa Rica)<input name="appointment" type="datetime-local"></label>
 </div>
+<label data-workflow-note hidden class="requests-workflow-note">Nota interna · qué estamos haciendo y qué sigue<textarea name="workflowNote" maxlength="1200" rows="4" placeholder="Ej.: Esperamos que el cliente revise el primer borrador. Si lo aprueba, enviar el oficio al AyA."></textarea><small>Solo Star Water ve esta ayuda memoria; no aparece en el enlace del cliente.</small></label>
 <div class="requests-case-actions">
   <button class="button primary" type="submit">Guardar cambios</button>
   <button class="button outline" type="button" data-archive>Archivar solicitud</button>

@@ -1,4 +1,5 @@
 const types={disponibilidad:'Disponibilidad de agua',negativa:'Negativa de agua',proyecto:'Proyecto de agua',fuente:'Inscripción de fuente o concesión',poa:'POA y presupuesto para ASADAS',sello:'Sello Regulatorio de Calidad'};
+const negativeStages=['Pendiente de revisión','Revisado por Starlen','Pendiente de elaborar el primer documento','Revisión del primer documento con el cliente','Borrador revisado por el cliente','Primer documento remitido','En seguimiento del primer documento','Borrador del segundo documento','Revisión del segundo borrador','Segundo documento enviado'];
 const labels={asadaName:'Nombre de la ASADA',subscribers:'Número de usuarios',financialStatements:'Estados financieros actualizados',cluster:'Clúster',currentStatus:'Tipo de solicitud',name:'Nombre de contacto',email:'Correo',phone:'Teléfono',location:'Ubicación',ownerName:'Nombre de la persona propietaria',ownerIdentification:'Identificación de la persona propietaria',legacyIdentification:'Identificación registrada anteriormente',description:'Consulta',intakeSource:'Origen del caso',use:'Uso previsto',operator:'Operador o entidad',responseDate:'Fecha de respuesta',reason:'Motivo',projectType:'Tipo de proyecto',stage:'Etapa',units:'Unidades',sourceProcedure:'Trámite',sourceType:'Tipo de fuente',sourceName:'Nombre de la fuente',sourceLocation:'Coordenadas o enlace de ubicación',sourceUse:'Uso previsto del agua',sourceFlow:'Caudal solicitado (L/s)',hasMeasurements:'Cuenta con aforos',interestedIdentification:'Cédula de la persona interesada',sourceDemand:'Detalle del aprovechamiento'};
 const list=document.getElementById('requests'), notice=document.getElementById('status'), more=document.getElementById('more');
 const params=new URLSearchParams(location.search);
@@ -675,6 +676,17 @@ function render(entry){
     });
   }
   const form=article.querySelector('[data-followup]');
+  if(row.kind==='negativa'){
+    const statusSelect=form.elements.status;
+    const closing=statusSelect.querySelector('option[value="Cerrado"]');
+    for(const stage of negativeStages){
+      const option=document.createElement('option');option.value=stage;option.textContent=stage;
+      closing.before(option);
+    }
+    const note=form.querySelector('[data-workflow-note]');
+    note.hidden=false;
+    form.elements.workflowNote.value=row.details?.workflowNote||'';
+  }
   const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
   const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
   const setBusy=busy=>{save.disabled=archive.disabled=remove.disabled=busy;};
@@ -718,6 +730,7 @@ function render(entry){
       await api('update?id='+encodeURIComponent(row.id),data);
       row.status=data.status;
       row.appointment=data.appointment||null;
+      if(row.kind==='negativa')row.details.workflowNote=data.workflowNote.trim();
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
       message.textContent='Cambios guardados.';

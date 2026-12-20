@@ -3,6 +3,7 @@ import {suggestedDueDate,dueFollowups,openFollowups,costaRicaToday} from './nega
 const route = '/rest/v1/client_requests';
 const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto', sello:'Sello Regulatorio de Calidad'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
+const negativeStages = ['Pendiente de revisión','Revisado por Starlen','Pendiente de elaborar el primer documento','Revisión del primer documento con el cliente','Borrador revisado por el cliente','Primer documento remitido','En seguimiento del primer documento','Borrador del segundo documento','Revisión del segundo borrador','Segundo documento enviado'];
 const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
 const negativeFileTypes = {'application/pdf':'JVBERi0','image/png':'iVBORw0KGgo','image/jpeg':'/9j/'};
@@ -309,8 +310,16 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   if (api==='client-request-update' && request.method==='POST') {
     const input=await body(request);
     const appointment=input.appointment ? new Date(input.appointment) : null;
-    if (!statuses.includes(input.status) || (appointment && !Number.isFinite(appointment.getTime()))) throw new PublicError(400,'Revise el estado y la fecha.');
-    const rows=await sb(route+'?id=eq.'+id+'&select=id',{method:'PATCH',prefer:'return=representation',body:{status:input.status, appointment:appointment?.toISOString()||null}});
+    const [record]=await sb(route+'?id=eq.'+id+'&select=kind,details');
+    if(!record)throw new PublicError(404,'Caso no encontrado.');
+    const allowed=record.kind==='negativa'?[...statuses,...negativeStages]:statuses;
+    const note=input.workflowNote;
+    if (!allowed.includes(input.status) || (appointment && !Number.isFinite(appointment.getTime())) ||
+      (record.kind==='negativa' && (typeof note!=='string'||note.length>1200)) ||
+      (record.kind!=='negativa' && note!==undefined)) throw new PublicError(400,'Revise el estado, la nota y la fecha.');
+    const changes={status:input.status,appointment:appointment?.toISOString()||null};
+    if(record.kind==='negativa')changes.details={...record.details,workflowNote:note.trim()};
+    const rows=await sb(route+'?id=eq.'+id+'&select=id',{method:'PATCH',prefer:'return=representation',body:changes});
     if (!rows?.length) throw new PublicError(404,'Caso no encontrado.');
     return json({ok:true});
   }
