@@ -39,6 +39,13 @@
 .requests-sidebar label { margin-block: .8rem; font-size: .9rem; }
 .requests-list { list-style: none; padding: 0; margin: 0; gap: .45rem; }
 .requests-list li { min-width: 0; }
+.requests-list-item{border:1px solid #d2e3e7;border-radius:.65rem;background:#fff;overflow:hidden}
+.requests-list-item:has(.requests-entry[aria-current="true"]){border-color:#388487;background:#e7f5f4}
+.requests-list-item .requests-entry{border:0;border-radius:0}
+.requests-entry-actions{display:flex;justify-content:flex-end;border-top:1px solid #e8f0f1;padding:.2rem .45rem .3rem}
+.requests-entry-archive{border:0;border-radius:.4rem;background:transparent;color:#3a6570;font:inherit;font-size:.78rem;font-weight:700;padding:.2rem .4rem;cursor:pointer}
+.requests-entry-archive:hover,.requests-entry-archive:focus-visible{background:#e5f2f0;color:#075b65;text-decoration:underline}
+.requests-entry-archive:disabled{opacity:.55;cursor:wait}
 .requests-entry {
   display: grid;
   width: 100%;

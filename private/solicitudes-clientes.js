@@ -70,6 +70,7 @@ function filter(){
 }
 function add(row){
   const item=document.createElement('li'), button=document.createElement('button');
+  item.className='requests-list-item';
   button.type='button';
   button.className='requests-entry';
   const title=document.createElement('strong'), meta=document.createElement('span'), badge=document.createElement('span');
@@ -80,6 +81,35 @@ function add(row){
   setBadge(badge,row.status);
   button.append(title,meta,badge);
   item.append(button);
+  if(!archiveFolder){
+    const actions=document.createElement('div'), archiveButton=document.createElement('button');
+    actions.className='requests-entry-actions';
+    archiveButton.type='button';
+    archiveButton.className='requests-entry-archive';
+    archiveButton.textContent='Archivar';
+    archiveButton.setAttribute('aria-label','Archivar expediente '+caseReference(row));
+    actions.append(archiveButton);
+    item.append(actions);
+    archiveButton.addEventListener('click',async()=>{
+      archiveButton.disabled=true;
+      notice.textContent='Archivando '+caseReference(row)+'…';
+      try{
+        await api('archive?id='+encodeURIComponent(row.id),{archived:true});
+        if(requested){location.assign(folderLink(false));return;}
+        const index=entries.indexOf(entry);
+        if(index!==-1)entries.splice(index,1);
+        item.remove();
+        if(selected===entry){
+          selected=null;
+          detail.replaceChildren(placeholder);
+          placeholder.hidden=false;
+          const next=entries.find(other=>!other.item.hidden);
+          if(next)select(next);
+        }
+        notice.textContent='Expediente '+caseReference(row)+' archivado. Puede encontrarlo en Archivadas.';
+      }catch(error){notice.textContent=error.message||'No se pudo archivar el expediente.';archiveButton.disabled=false;}
+    });
+  }
   list.append(item);
   const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||'')+' 6009-'+row.case_number)};
   entries.push(entry);
