@@ -678,7 +678,7 @@ function render(entry){
   const form=article.querySelector('[data-followup]');
   if(row.kind==='negativa'){
     const statusSelect=form.elements.status;
-    const closing=statusSelect.querySelector('option[value="Cerrado"]');
+    const closing=[...statusSelect.options].find(option=>option.value==='Cerrado');
     for(const stage of negativeStages){
       const option=document.createElement('option');option.value=stage;option.textContent=stage;
       closing.before(option);
