@@ -42,10 +42,11 @@
 .requests-list-item{border:1px solid #d2e3e7;border-radius:.65rem;background:#fff;overflow:hidden}
 .requests-list-item:has(.requests-entry[aria-current="true"]){border-color:#388487;background:#e7f5f4}
 .requests-list-item .requests-entry{border:0;border-radius:0}
-.requests-entry-actions{display:flex;justify-content:flex-end;border-top:1px solid #e8f0f1;padding:.2rem .45rem .3rem}
-.requests-entry-archive{border:0;border-radius:.4rem;background:transparent;color:#3a6570;font:inherit;font-size:.78rem;font-weight:700;padding:.2rem .4rem;cursor:pointer}
-.requests-entry-archive:hover,.requests-entry-archive:focus-visible{background:#e5f2f0;color:#075b65;text-decoration:underline}
-.requests-entry-archive:disabled{opacity:.55;cursor:wait}
+.requests-entry-actions{display:flex;justify-content:flex-end;gap:.15rem;flex-wrap:wrap;border-top:1px solid #e8f0f1;padding:.2rem .45rem .3rem}
+.requests-entry-actions button{border:0;border-radius:.4rem;background:transparent;color:#3a6570;font:inherit;font-size:.78rem;font-weight:700;padding:.2rem .4rem;cursor:pointer}
+.requests-entry-actions button:hover:not(:disabled),.requests-entry-actions button:focus-visible{background:#e5f2f0;color:#075b65;text-decoration:underline}
+.requests-entry-actions .requests-entry-delete:not(:disabled){color:#8a3e3b}
+.requests-entry-actions button:disabled{opacity:.5;cursor:not-allowed}
 .requests-entry {
   display: grid;
   width: 100%;

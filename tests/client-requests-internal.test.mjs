@@ -31,6 +31,36 @@ test('negative case workflow stages and private memory note save without replaci
   await assert.rejects(update({status:'Primer documento remitido'}),{status:400});
 });
 
+test('closing starts a nine-month deletion window and reopening resets it',async()=>{
+  let row={kind:'negativa',status:'En revisión',details:{workflowNote:'Seguimiento del cliente'}};
+  let deleted=false;
+  const d=deps(async(route,options)=>{
+    if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
+    if(options?.method==='DELETE'){assert(route.includes('status=eq.Cerrado'));deleted=true;return [{id}];}
+    return [row];
+  });
+  const removedFiles=[];
+  d.storage=async(method,path)=>{assert.equal(method,'DELETE');removedFiles.push(path);};
+  const call=(action,input)=>clientRequests('client-request-'+action,new Request('https://example.test/api/client-request-'+action+'?id='+id,{method:'POST',body:JSON.stringify(input)}),d);
+  const reference='6009-25';
+  await assert.rejects(call('delete',{reference}),{status:409});
+  const closed=await call('update',{status:'Cerrado',workflowNote:'Seguimiento del cliente'});
+  assert.equal(closed.status,200);
+  assert.equal((await closed.json()).closedAt,row.details.closedAt);
+  assert(row.details.closedAt);
+  await assert.rejects(call('delete',{reference}),{status:409});
+  const closedAt=row.details.closedAt;
+  await call('update',{status:'Cerrado',workflowNote:'Actualización'});
+  assert.equal(row.details.closedAt,closedAt);
+  await call('update',{status:'En revisión',workflowNote:'Reabierto'});
+  assert.equal(row.details.closedAt,undefined);
+  const path='star-water/negative-cases/'+id+'/oficio.pdf';
+  row={...row,status:'Cerrado',details:{...row.details,closedAt:'2025-01-31T12:00:00.000Z',timeline:[{documentPath:path}]}};
+  assert.equal((await call('delete',{reference})).status,200);
+  assert.equal(deleted,true);
+  assert.deepEqual(removedFiles,[path]);
+});
+
 test('Star Water registers WhatsApp cases without email and retrieves their case number',async()=>{
   let record;
   const d=deps(async(route,options)=>{

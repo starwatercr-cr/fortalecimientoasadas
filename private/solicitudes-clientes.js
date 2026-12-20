@@ -42,6 +42,17 @@ let offset=0, selected=null;
 
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const formatDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):value||'';
+function deletionDate(row){
+  if(row.status!=='Cerrado'||!row.details?.closedAt)return null;
+  const date=new Date(row.details.closedAt);
+  if(!Number.isFinite(date.getTime()))return null;
+  const day=date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth()+9);
+  const last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+  date.setUTCDate(Math.min(day,last));
+  return date;
+}
 function caseReference(row){
   if(row.kind==='negativa'&&row.details?.caseReference)return row.details.caseReference;
   const phone=String(row.details?.phone||'').replace(/\D/g,'');
@@ -68,6 +79,18 @@ function filter(){
   for(const entry of entries) entry.item.hidden=!entry.key.includes(query);
   return entries.some(entry=>!entry.item.hidden);
 }
+function removeEntry(entry){
+  const index=entries.indexOf(entry);
+  if(index!==-1)entries.splice(index,1);
+  entry.item.remove();
+  if(selected===entry){
+    selected=null;
+    detail.replaceChildren(placeholder);
+    placeholder.hidden=false;
+    const next=entries.find(other=>!other.item.hidden);
+    if(next)select(next);
+  }
+}
 function add(row){
   const item=document.createElement('li'), button=document.createElement('button');
   item.className='requests-list-item';
@@ -81,37 +104,83 @@ function add(row){
   setBadge(badge,row.status);
   button.append(title,meta,badge);
   item.append(button);
+  const actions=document.createElement('div');
+  actions.className='requests-entry-actions';
+  item.append(actions);
   if(!archiveFolder){
-    const actions=document.createElement('div'), archiveButton=document.createElement('button');
-    actions.className='requests-entry-actions';
+    const archiveButton=document.createElement('button');
     archiveButton.type='button';
     archiveButton.className='requests-entry-archive';
     archiveButton.textContent='Archivar';
     archiveButton.setAttribute('aria-label','Archivar expediente '+caseReference(row));
     actions.append(archiveButton);
-    item.append(actions);
     archiveButton.addEventListener('click',async()=>{
       archiveButton.disabled=true;
       notice.textContent='Archivando '+caseReference(row)+'…';
       try{
         await api('archive?id='+encodeURIComponent(row.id),{archived:true});
         if(requested){location.assign(folderLink(false));return;}
-        const index=entries.indexOf(entry);
-        if(index!==-1)entries.splice(index,1);
-        item.remove();
-        if(selected===entry){
-          selected=null;
-          detail.replaceChildren(placeholder);
-          placeholder.hidden=false;
-          const next=entries.find(other=>!other.item.hidden);
-          if(next)select(next);
-        }
+        removeEntry(entry);
         notice.textContent='Expediente '+caseReference(row)+' archivado. Puede encontrarlo en Archivadas.';
       }catch(error){notice.textContent=error.message||'No se pudo archivar el expediente.';archiveButton.disabled=false;}
     });
   }
+  let closeButton;
+  function addCloseButton(){
+    closeButton=document.createElement('button');
+    closeButton.type='button';closeButton.className='requests-entry-close';closeButton.textContent='Cerrar';
+    closeButton.setAttribute('aria-label','Cerrar expediente '+caseReference(row));
+    actions.append(closeButton);
+    closeButton.addEventListener('click',async()=>{
+      closeButton.disabled=true;
+      notice.textContent='Cerrando '+caseReference(row)+'…';
+      try{
+        const note=row.kind==='negativa' ? {workflowNote:selected===entry?entry.article.querySelector('[data-followup]').elements.workflowNote.value:row.details?.workflowNote||''} : {};
+        const result=await api('update?id='+encodeURIComponent(row.id),{status:'Cerrado',...note});
+        row.status='Cerrado';row.details={...row.details,closedAt:result.closedAt};
+        if(row.kind==='negativa')row.details.workflowNote=note.workflowNote.trim();
+        setBadge(entry.badge,'Cerrado');
+        if(entry.article){
+          setBadge(entry.article.querySelector('[data-detail-status]'),'Cerrado');
+          entry.article.querySelector('[data-followup]').elements.status.value='Cerrado';
+        }
+        entry.refreshActions();
+        entry.refreshDetail?.();
+        notice.textContent='Expediente '+caseReference(row)+' cerrado. Podrá eliminarlo desde el '+deletionDate(row).toLocaleDateString('es-CR',{timeZone:'UTC'})+'.';
+      }catch(error){notice.textContent=error.message||'No se pudo cerrar el expediente.';closeButton.disabled=false;}
+    });
+  }
+  if(row.status!=='Cerrado')addCloseButton();
+  const deleteButton=document.createElement('button');
+  deleteButton.type='button';deleteButton.className='requests-entry-delete';deleteButton.textContent='Eliminar';
+  actions.append(deleteButton);
+  function updateDeleteButton(){
+    const eligible=deletionDate(row);
+    deleteButton.disabled=!eligible||eligible.getTime()>Date.now();
+    deleteButton.title=!eligible?(row.status==='Cerrado'?'Abra el expediente y guarde el cierre para iniciar los nueve meses.':'Cierre el expediente para iniciar los nueve meses.'):deleteButton.disabled?'Disponible desde el '+eligible.toLocaleDateString('es-CR',{timeZone:'UTC'}):'Eliminar definitivamente';
+    deleteButton.setAttribute('aria-label','Eliminar expediente '+caseReference(row)+(deleteButton.disabled?' · '+deleteButton.title:''));
+  }
+  updateDeleteButton();
+  deleteButton.addEventListener('click',async()=>{
+    if(deleteButton.disabled)return;
+    const reference='6009-'+row.case_number;
+    if(!window.confirm('¿Eliminar definitivamente '+caseReference(row)+' (registro interno '+reference+')? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
+    deleteButton.disabled=true;
+    notice.textContent='Eliminando '+caseReference(row)+'…';
+    try{
+      const result=await api('delete?id='+encodeURIComponent(row.id),{reference});
+      if(requested){location.assign(folderLink(archiveFolder));return;}
+      removeEntry(entry);
+      notice.textContent='Expediente '+caseReference(row)+' eliminado.'+(result.cleanupWarning?' Revise los archivos privados: algunos no se pudieron borrar.':'');
+    }catch(error){notice.textContent=error.message||'No se pudo eliminar el expediente.';updateDeleteButton();}
+  });
   list.append(item);
   const entry={row,item,button,badge,key:normalize(title.textContent+' '+meta.textContent+' '+(row.details?.name||'')+' '+(row.details?.location||'')+' 6009-'+row.case_number)};
+  entry.refreshActions=()=>{
+    if(row.status==='Cerrado')closeButton?.remove();
+    else if(!closeButton?.isConnected)addCloseButton();
+    updateDeleteButton();
+  };
   entries.push(entry);
   button.addEventListener('click',()=>select(entry,true));
 }
@@ -717,7 +786,14 @@ function render(entry){
   }
   const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
   const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
-  const setBusy=busy=>{save.disabled=archive.disabled=remove.disabled=busy;};
+  const updateDetailDelete=()=>{
+    const eligible=deletionDate(row);
+    remove.hidden=row.status!=='Cerrado';
+    remove.disabled=!eligible||eligible.getTime()>Date.now();
+    remove.title=!eligible?'Guarde el cierre para iniciar los nueve meses.':remove.disabled?'Disponible desde el '+eligible.toLocaleDateString('es-CR',{timeZone:'UTC'}):'';
+  };
+  entry.refreshDetail=updateDetailDelete;
+  const setBusy=busy=>{save.disabled=archive.disabled=busy;if(busy)remove.disabled=true;else updateDetailDelete();};
   archive.textContent=row.archived_at?'Devolver a la bandeja':'Archivar solicitud';
   archive.addEventListener('click',async()=>{
     setBusy(true);
@@ -730,22 +806,22 @@ function render(entry){
       setBusy(false);
     }
   });
-  if(row.archived_at){
-    remove.hidden=false;
-    remove.addEventListener('click',async()=>{
+  updateDetailDelete();
+  remove.addEventListener('click',async()=>{
+      if(remove.disabled)return;
       const reference='6009-'+row.case_number;
       if(!window.confirm('¿Eliminar definitivamente '+caseReference(row)+' (registro interno '+reference+')? Se borrarán sus datos y adjuntos. Esta acción no se puede deshacer.'))return;
       setBusy(true);
       message.textContent='Eliminando solicitud…';
       try{
-        await api('delete?id='+encodeURIComponent(row.id),{reference});
-        location.assign(folderLink(true));
+        const result=await api('delete?id='+encodeURIComponent(row.id),{reference});
+        if(result.cleanupWarning)window.alert('Expediente eliminado. Algunos archivos privados no se pudieron borrar; revise el almacenamiento.');
+        location.assign(folderLink(archiveFolder));
       }catch(error){
         message.textContent=error.message;
         setBusy(false);
       }
-    });
-  }
+  });
   form.elements.status.value=row.status;
   if(row.kind==='negativa'){
     form.querySelector('[data-appointment]').hidden=true;
@@ -758,8 +834,9 @@ function render(entry){
     try{
       const data=Object.fromEntries(new FormData(form));
       if(data.appointment) data.appointment+=':00-06:00';
-      await api('update?id='+encodeURIComponent(row.id),data);
+      const result=await api('update?id='+encodeURIComponent(row.id),data);
       row.status=data.status;
+      row.details={...row.details,closedAt:result.closedAt};
       if(row.kind!=='negativa')row.appointment=data.appointment||null;
       if(row.kind==='negativa'){
         row.details.workflowNote=data.workflowNote.trim();
@@ -767,6 +844,8 @@ function render(entry){
       }
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
+      entry.refreshActions();
+      updateDetailDelete();
       message.textContent='Cambios guardados.';
     }catch(error){message.textContent=error.message;}
     finally{setBusy(false);}

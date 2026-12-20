@@ -7,6 +7,17 @@ const negativeStages = ['Pendiente de revisión','Revisado por Starlen','Pendien
 const types = {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'};
 const negativeBundleType = 'star-water/negative-documents';
 const negativeFileTypes = {'application/pdf':'JVBERi0','image/png':'iVBORw0KGgo','image/jpeg':'/9j/'};
+function deleteAfter(closedAt){
+  if(typeof closedAt!=='string'||!/^\d{4}-\d\d-\d\dT/.test(closedAt))return null;
+  const date=new Date(closedAt);
+  if(!Number.isFinite(date.getTime()))return null;
+  const day=date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth()+9);
+  const lastDay=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+  date.setUTCDate(Math.min(day,lastDay));
+  return date;
+}
 function validateNegativeDocuments(documents, PublicError) {
   if (!Array.isArray(documents) || documents.length<1 || documents.length>6) throw new PublicError(400,'Adjunte entre uno y seis documentos.');
   const slots=new Set();
@@ -301,16 +312,27 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const input=await body(request);
     const reference=typeof input?.reference==='string' && /^6009-([1-9][0-9]{0,17})$/.exec(input.reference);
     if (!reference) throw new PublicError(400,'Confirme el número de la solicitud que desea eliminar.');
-    const rows=await sb(route+'?id=eq.'+id+'&case_number=eq.'+reference[1]+'&archived_at=not.is.null&select=id',{
+    const [record]=await sb(route+'?id=eq.'+id+'&case_number=eq.'+reference[1]+'&select=status,details');
+    if(!record)throw new PublicError(404,'Expediente no encontrado.');
+    const eligible=record.status==='Cerrado'&&deleteAfter(record.details?.closedAt);
+    if(!eligible||eligible.getTime()>Date.now())throw new PublicError(409,'Este expediente solo se puede eliminar nueve meses después de cerrarlo.');
+    const files=new Set();
+    for(const step of Array.isArray(record.details?.timeline)?record.details.timeline:[]){
+      for(const path of [step.documentPath,...(Array.isArray(step.documentFiles)?step.documentFiles.map(file=>file.path):[])]){
+        if(typeof path==='string'&&path.startsWith('star-water/negative-cases/'+id+'/'))files.add(path);
+      }
+    }
+    const rows=await sb(route+'?id=eq.'+id+'&case_number=eq.'+reference[1]+'&status=eq.Cerrado&details->>closedAt=eq.'+encodeURIComponent(record.details.closedAt)+'&select=id',{
       method:'DELETE',prefer:'return=representation'
     });
-    if (!rows?.length) throw new PublicError(409,'La solicitud ya no existe, no coincide o no está archivada. Actualice la bandeja.');
-    return json({ok:true});
+    if (!rows?.length) throw new PublicError(409,'El expediente cambió de estado. Actualice la bandeja.');
+    const cleanup=storage?await Promise.allSettled([...files].map(path=>storage('DELETE',path))):[];
+    return json({ok:true,cleanupWarning:cleanup.some(result=>result.status==='rejected')||(!storage&&files.size>0)});
   }
   if (api==='client-request-update' && request.method==='POST') {
     const input=await body(request);
     const appointment=input.appointment ? new Date(input.appointment) : null;
-    const [record]=await sb(route+'?id=eq.'+id+'&select=kind,details');
+    const [record]=await sb(route+'?id=eq.'+id+'&select=kind,status,details');
     if(!record)throw new PublicError(404,'Caso no encontrado.');
     const allowed=record.kind==='negativa'?[...statuses,...negativeStages]:statuses;
     const note=input.workflowNote;
@@ -318,10 +340,14 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
       (record.kind==='negativa' && (typeof note!=='string'||note.length>1200)) ||
       (record.kind!=='negativa' && note!==undefined)) throw new PublicError(400,'Revise el estado, la nota y la fecha.');
     const changes={status:input.status,appointment:record.kind==='negativa'?null:appointment?.toISOString()||null};
-    if(record.kind==='negativa')changes.details={...record.details,workflowNote:note.trim()};
+    const details={...record.details};
+    if(record.kind==='negativa')details.workflowNote=note.trim();
+    if(input.status==='Cerrado')details.closedAt=record.status==='Cerrado'&&deleteAfter(details.closedAt)?details.closedAt:new Date().toISOString();
+    else delete details.closedAt;
+    changes.details=details;
     const rows=await sb(route+'?id=eq.'+id+'&select=id',{method:'PATCH',prefer:'return=representation',body:changes});
     if (!rows?.length) throw new PublicError(404,'Caso no encontrado.');
-    return json({ok:true});
+    return json({ok:true,closedAt:details.closedAt||null});
   }
   if (api==='client-request-file' && request.method==='GET') {
     const file=new URL(request.url).searchParams.get('document');
