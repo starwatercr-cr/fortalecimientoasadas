@@ -9,7 +9,8 @@
     const list=document.getElementById('case-steps');
     for(const step of [...record.steps].sort((a,b)=>b.date.localeCompare(a.date))){
       const li=document.createElement('li'),title=document.createElement('strong'),meta=document.createElement('p'),note=document.createElement('p');
-      title.textContent=step.title;meta.textContent=step.date+(step.dueDate?' · fecha de seguimiento: '+step.dueDate:'')+(step.completed?' · atendido':'');note.textContent=step.note||'';li.append(title,meta,note);list.append(li);
+      const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):value||'';
+      title.textContent=step.title;meta.textContent=date(step.date)+(step.dueDate?' · fecha de seguimiento: '+date(step.dueDate):'')+(step.completed?' · atendido':'')+(step.voided?' · anulado':'');note.textContent=step.note||'';li.append(title,meta,note);list.append(li);
     }
     if(!record.steps.length)list.textContent='Todavía no hay avances publicados.';
     const payments=Array.isArray(record.payments)?record.payments:[];
@@ -20,7 +21,7 @@
       for(const payment of [...payments].reverse()){
         const item=document.createElement('article'),heading=document.createElement('h3'),button=document.createElement('button');
         item.className='requests-payment-item client-payment';heading.textContent='Star Water Ingeniería S.A. · '+payment.number+(payment.voided?' · ANULADO':'');item.append(heading);
-        field(item,'Fecha del pago',payment.date);
+        field(item,'Fecha del pago',/^\d{4}-\d{2}-\d{2}$/.test(payment.date||'')?payment.date.slice(8,10)+'/'+payment.date.slice(5,7)+'/'+payment.date.slice(0,4):payment.date);
         field(item,'Recibido de',payment.payer);
         field(item,'Monto recibido',(payment.currency==='USD'?'$':'₡')+amount.format(Number(payment.amount))+' '+payment.currency);
         field(item,'Medio de pago',payment.method);

@@ -31,7 +31,7 @@ const fields = {
 };
 const required = {disponibilidad:'use', negativa:'operator', proyecto:'projectType'};
 
-export async function clientRequests(api, request, {sb, owner, body, uuid, json, PublicError}) {
+export async function clientRequests(api, request, {sb, owner, body, uuid, json, PublicError, storage}) {
   if(api==='client-request-public-view'&&request.method==='POST'){
     const input=await body(request,1000);
     if(!uuid(input?.id)||!/^[-_A-Za-z0-9]{43}$/.test(input?.token||''))throw new PublicError(404,'Enlace no disponible.');
@@ -40,7 +40,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const received=createHash('sha256').update(input.token).digest();
     const expected=/^[a-f0-9]{64}$/.test(stored||'')?Buffer.from(stored,'hex'):Buffer.alloc(32);
     if(!stored||!timingSafeEqual(received,expected))throw new PublicError(404,'Enlace no disponible.');
-    const steps=(Array.isArray(row.details.timeline)?row.details.timeline:[]).filter(step=>step.visibility==='client').map(({date,title,note,dueDate,completedAt})=>({date,title,note,dueDate,completed:!!completedAt}));
+    const steps=(Array.isArray(row.details.timeline)?row.details.timeline:[]).filter(step=>step.visibility==='client').map(({date,title,note,dueDate,completedAt,voidedAt})=>({date,title,note,dueDate,completed:!!completedAt,voided:!!voidedAt}));
     const payments=(Array.isArray(row.details.payments)?row.details.payments:[]).map(({id,number,date,amount,currency,method,concept,payer,reference,voidedAt})=>({id,number,date,amount,currency,method,concept,payer,reference,voided:!!voidedAt}));
     return json({status:row.status,createdAt:row.created_at,steps,payments});
   }
@@ -54,7 +54,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const details={name:clean('name',140),email:clean('email',254),phone:clean('phone',35),location:clean('location',250),ownerName:clean('ownerName',140),ownerIdentification:clean('ownerIdentification',40),description:clean('description',3000)};
     for (const field of fields[kind]) details[field]=clean(field,500);
     const validContact=details.name && (internal && !details.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) && details.location;
-    if(internal) details.intakeSource='WhatsApp · registrado por Star Water';
+    if(internal) {details.intakeSource='WhatsApp · registrado por Star Water';const phone=details.phone.replace(/\D/g,'');details.caseReference='SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone);}
     const validPhone=details.phone.replace(/\D/g,'').length>=8;
     if (kind==='poa' || kind==='sello') {
       if (details.phone && !validPhone) {
@@ -98,8 +98,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const inserted=await sb(route+'?on_conflict=id&select=case_number',{method:'POST',prefer:'resolution=ignore-duplicates,return=representation',body:{id,kind,details,...recordFiles}});
     const [record]=inserted?.length ? inserted : await sb(route+'?id=eq.'+id+'&select=case_number');
     if (!record?.case_number) throw new PublicError(503,'No pudimos recuperar el número de caso. Intente de nuevo.');
-    const phone=details.phone.replace(/\D/g,'');
-    const caseNumber=kind==='negativa'?'SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone):'6009-'+record.case_number;
+    const caseNumber=kind==='negativa'?details.caseReference:'6009-'+record.case_number;
     return json({id,caseNumber},201);
   }
   await owner();
@@ -118,17 +117,31 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   const params=new URL(request.url).searchParams;
   const id=params.get('id');
   if (api==='client-request-list' && request.method==='GET') {
-    const kind=params.get('kind'), folder=params.get('folder') ?? 'inbox';
+    const kind=params.get('kind'), folder=params.get('folder') ?? 'inbox', q=(params.get('q')||'').trim();
     if (!['inbox','archive'].includes(folder)) throw new PublicError(400,'Carpeta inválida.');
     if (kind!==null && !Object.hasOwn(kinds,kind)) throw new PublicError(400,'Servicio inválido.');
+    if(q.length>80||/[^\p{L}\p{N} .-]/u.test(q))throw new PublicError(400,'Revise el texto de búsqueda.');
     const limit=30, offset=Math.max(0,Math.min(100000,parseInt(params.get('offset'),10)||0));
     if (id!==null && !uuid(id)) throw new PublicError(400,'Número de caso inválido.');
     const filter=id?'&id=eq.'+id:'&archived_at='+(folder==='archive'?'not.is.null':'is.null')+
-      '&order=created_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset;
-    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,details,identification,appointment,attachment_type,source_plan_type,archived_at'+(kind?'&kind=eq.'+kind:'')+filter);
+      '&order=updated_at.desc,id.desc&limit='+(limit+1)+'&offset='+offset+(q?'&search_text=ilike.*'+encodeURIComponent(q)+'*':'');
+    const rows=await sb(route+'?select=id,case_number,kind,status,created_at,updated_at,details,identification,appointment,attachment_type,source_plan_type,archived_at'+(kind?'&kind=eq.'+kind:'')+filter);
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if(api==='client-request-history-file'&&request.method==='GET'){
+    const stepId=params.get('step');
+    if(!(uuid(stepId)||/^[a-f0-9]{32}$/.test(stepId)))throw new PublicError(404,'Documento no disponible.');
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details');
+    const step=row?.details?.timeline?.find(item=>item.id===stepId);
+    const file=step?.documentPath?{path:step.documentPath,type:step.documentType,name:step.documentName}:
+      Array.isArray(step?.documentFiles)?step.documentFiles.find(item=>item.path===params.get('path')):null;
+    if(!file||!Object.hasOwn(types,file.type)||!file.path.startsWith('star-water/negative-cases/'+id+'/'+stepId+'/')&&
+      !file.path.startsWith('star-water/negative-cases/'+id+'/'+stepId+'.'))throw new PublicError(404,'Documento no disponible.');
+    if(!storage)throw new PublicError(503,'El almacenamiento privado no está disponible.');
+    const name=String(file.name||'Documento').replace(/[\r\n]/g,' ').slice(0,120);
+    return new Response(await storage('GET',file.path),{headers:{'Content-Type':file.type,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(name),'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'}});
+  }
   if(api==='client-request-payment'&&request.method==='POST'){
     const input=await body(request,3000);
     const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=case_number,details');
@@ -171,37 +184,39 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const timeline=Array.isArray(row.details.timeline)?row.details.timeline:[];
     const clean=(key,max)=>typeof input[key]==='string'?input[key].trim().slice(0,max):'';
     const action=clean('action',20),stepId=clean('stepId',36);
-    let next,files;
-    if(action==='complete'||action==='remove'){
+    let next,storedPath;
+    if(action==='complete'||action==='void'){
       if(hasDocument)throw new PublicError(400,'No adjunte un archivo al cambiar una gestión anterior.');
       if(!(uuid(stepId)||/^[a-f0-9]{32}$/.test(stepId))||!timeline.some(step=>step.id===stepId))throw new PublicError(404,'Gestión no encontrada.');
-      next=action==='remove'?timeline.filter(step=>step.id!==stepId):timeline.map(step=>step.id===stepId?{...step,completedAt:step.completedAt?null:new Date().toISOString()}:step);
+      if(action==='void'){
+        const reason=clean('reason',300);
+        if(!reason||timeline.some(step=>step.id===stepId&&step.voidedAt))throw new PublicError(400,'Indique un motivo para anular una gestión vigente.');
+        next=timeline.map(step=>step.id===stepId?{...step,voidedAt:new Date().toISOString(),voidReason:reason}:step);
+      }else next=timeline.map(step=>step.id===stepId&&!step.voidedAt?{...step,completedAt:step.completedAt?null:new Date().toISOString()}:step);
     }else if(action==='add'){
       const date=clean('date',10),title=clean('title',150),note=clean('note',2000),term=clean('term',20),dueDate=clean('dueDate',10),visibility=clean('visibility',10);
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||!title||!['none','month','business30','custom'].includes(term)||!['client','internal'].includes(visibility)||
         (term==='none'&&dueDate)||(term!=='none'&&(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!suggestedDueDate(dueDate,'month')||dueDate<date)))throw new PublicError(400,'Revise la fecha, el plazo y el detalle de la gestión.');
       if(timeline.length>=100)throw new PublicError(409,'El expediente llegó al límite de gestiones.');
-      const step={id:randomBytes(16).toString('hex'),date,title,note,term,dueDate,visibility,createdAt:new Date().toISOString(),completedAt:null};
+      const step={id:randomUUID(),date,title,note,term,dueDate,visibility,createdAt:new Date().toISOString(),completedAt:null};
       if(hasDocument){
         const recipient=clean('recipient',50);
         if(!['AyA','ASADA','Municipalidad','ARESEP','Dirección de Aguas (MINAE)','Otra entidad'].includes(recipient)||!dueDate)
           throw new PublicError(400,'Seleccione la entidad destinataria y una fecha de seguimiento para el documento enviado.');
-        const existing=row.attachment_type===negativeBundleType?JSON.parse(row.attachment||'[]'):
-          row.attachment&&Object.hasOwn(types,row.attachment_type)?[{slot:1,value:row.attachment,type:row.attachment_type}]:[];
-        const slot=[1,2,3,4,5,6].find(number=>!existing.some(file=>file.slot===number));
-        if(!slot)throw new PublicError(409,'Los seis espacios de documentos están ocupados. Quite un archivo antes de adjuntar otro.');
-        const document={slot,type:input.document?.type,value:input.document?.value};
-        files=[...existing,document].sort((a,b)=>a.slot-b.slot);
-        validateNegativeDocuments(files,PublicError);
+        validateNegativeDocuments([{slot:1,type:input.document?.type,value:input.document?.value}],PublicError);
+        if(!storage)throw new PublicError(503,'El almacenamiento privado no está disponible.');
         step.recipient=recipient;
-        step.documentSlot=slot;
         step.documentName=typeof input.document?.name==='string'?input.document.name.replace(/[\r\n]/g,' ').trim().slice(0,120):'Documento enviado';
+        step.documentType=input.document.type;
+        storedPath='star-water/negative-cases/'+id+'/'+step.id+'.'+types[step.documentType];
+        step.documentPath=storedPath;
       }
       next=[...timeline,step];
     }else throw new PublicError(400,'Acción inválida.');
     const details={...row.details,timeline:next};
-    if(files)details.documentSlots=files.map(file=>file.slot);
-    await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details,...(files?{attachment:JSON.stringify(files),attachment_type:negativeBundleType}:{})}});
+    if(storedPath)await storage('POST',storedPath,Buffer.from(input.document.value,'base64'),input.document.type);
+    try{await sb(route+'?id=eq.'+id+'&kind=eq.negativa',{method:'PATCH',body:{details}});}
+    catch(error){if(storedPath)try{await storage('DELETE',storedPath);}catch{}throw error;}
     return json({ok:true,timeline:next});
   }
   if (api==='client-request-edit' && request.method==='POST') {
@@ -223,6 +238,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     if(!Number.isInteger(slot)||slot<1||slot>6)throw new PublicError(400,'Seleccione un documento válido.');
     const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=details,attachment,attachment_type');
     if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    if((row.details?.timeline||[]).some(step=>step.documentSlot===slot||step.documentSlots?.includes(slot)))throw new PublicError(409,'Este documento respalda una gestión del historial y no se puede quitar.');
     const existing=row.attachment_type===negativeBundleType?JSON.parse(row.attachment||'[]'):
       row.attachment&&Object.hasOwn(types,row.attachment_type)?[{slot:1,value:row.attachment,type:row.attachment_type}]:[];
     if(!existing.some(document=>document.slot===slot))throw new PublicError(404,'Documento no encontrado. Actualice el expediente.');
@@ -238,11 +254,14 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     if(incoming.reduce((total,document)=>total+Buffer.from(document.value,'base64').length,0)>3145728) throw new PublicError(400,'Guarde hasta 3 MB de documentos por vez.');
     const [row]=await sb(route+'?id=eq.'+id+'&select=kind,details,attachment,attachment_type');
     if(!row || row.kind!=='negativa') throw new PublicError(404,'Caso no encontrado.');
+    if(incoming.some(document=>document.slot<1||document.slot>6))throw new PublicError(400,'Espacio de documento inválido.');
+    if(incoming.some(document=>(row.details?.timeline||[]).some(step=>step.documentSlot===document.slot||step.documentSlots?.includes(document.slot))))throw new PublicError(409,'Un documento de este espacio respalda una gestión anterior. Conserve ese archivo y use otro espacio.');
     const existing=row.attachment_type===negativeBundleType ? JSON.parse(row.attachment || '[]') :
       row.attachment && Object.hasOwn(types,row.attachment_type) ? [{slot:1,value:row.attachment,type:row.attachment_type}] : [];
     const updated=[...new Map([...existing,...incoming].map(document=>[document.slot,document])).values()].sort((a,b)=>a.slot-b.slot);
     const slots=validateNegativeDocuments(updated,PublicError);
     let timeline=Array.isArray(row.details.timeline)?row.details.timeline:[];
+    const storedFiles=[];
     if(input.submission!==undefined){
       const submission=input.submission;
       const recipient=typeof submission?.recipient==='string'?submission.recipient.trim():'';
@@ -254,10 +273,17 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
         !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!suggestedDueDate(dueDate,'month')||dueDate<date||note.length>1000)
         throw new PublicError(400,'Indique la entidad, la fecha del envío y la próxima fecha de seguimiento.');
       if(timeline.length>=100)throw new PublicError(409,'El expediente llegó al límite de gestiones.');
-      timeline=[...timeline,{id:randomBytes(16).toString('hex'),date,title:'Documento enviado a '+recipient,note,recipient,documentSlots:incoming.map(document=>document.slot),term:'custom',dueDate,visibility:'internal',createdAt:new Date().toISOString(),completedAt:null}];
+      if(!storage)throw new PublicError(503,'El almacenamiento privado no está disponible.');
+      const stepId=randomUUID();
+      for(const document of incoming)storedFiles.push({path:'star-water/negative-cases/'+id+'/'+stepId+'/'+randomUUID()+'.'+types[document.type],type:document.type,name:'Documento enviado '+document.slot+'.'+types[document.type],value:document.value});
+      timeline=[...timeline,{id:stepId,date,title:'Documento enviado a '+recipient,note,recipient,documentFiles:storedFiles.map(({path,type,name})=>({path,type,name})),term:'custom',dueDate,visibility:'internal',createdAt:new Date().toISOString(),completedAt:null}];
     }
-    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:JSON.stringify(updated),attachment_type:negativeBundleType,details:{...row.details,documentSlots:slots,timeline}}});
-    if(!saved) throw new PublicError(404,'Caso no encontrado.');
+    const uploaded=[];
+    try{
+      for(const file of storedFiles){await storage('POST',file.path,Buffer.from(file.value,'base64'),file.type);uploaded.push(file.path);}
+      const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{attachment:JSON.stringify(updated),attachment_type:negativeBundleType,details:{...row.details,documentSlots:slots,timeline}}});
+      if(!saved) throw new PublicError(404,'Caso no encontrado.');
+    }catch(error){for(const path of uploaded)try{await storage('DELETE',path);}catch{}throw error;}
     return json({ok:true,documentSlots:slots});
   }
   if (api==='client-request-archive' && request.method==='POST') {

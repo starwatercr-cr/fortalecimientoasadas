@@ -23,9 +23,20 @@ test('Star Water registers WhatsApp cases without email and retrieves their case
   assert.equal((await response.json()).caseNumber,'SW-88881234');
   assert.equal(record.details.email,'');
   assert.equal(record.details.intakeSource,'WhatsApp · registrado por Star Water');
+  assert.equal(record.details.caseReference,'SW-88881234');
   assert.deepEqual(record.details.documentSlots,[1]);
   await assert.rejects(post('client-request-create',payload,deps(()=>assert.fail('No storage'),async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
   await assert.rejects(post('client-request-submit',{...payload,accept:true},deps(()=>assert.fail('Public negativa is closed'))),{status:400});
+});
+
+test('case search queries all records by activity, not only the visible page',async()=>{
+  let query;
+  const d=deps(async route=>{query=route;return [];});
+  const response=await clientRequests('client-request-list',new Request('https://example.test/api/client-request-list?kind=negativa&q=dennis&offset=30'),d);
+  assert.equal(response.status,200);
+  assert(query.includes('search_text=ilike.*dennis*'));
+  assert(query.includes('order=updated_at.desc'));
+  assert(query.includes('offset=30'));
 });
 
 test('payments stay on the case, have unique receipt numbers and can be voided without erasure',async()=>{
@@ -69,13 +80,16 @@ test('sending a document records one private follow-up with the uploaded file',a
     if(options?.method==='PATCH'){row={...row,...options.body};return [{id}];}
     return [row];
   });
+  const uploads=[];d.storage=async(method,path,bytes)=>{uploads.push({method,path,bytes});return bytes;};
   const submission={recipient:'Dirección de Aguas (MINAE)',date:'2026-12-18',dueDate:'2027-01-18',note:'Oficio de consulta'};
   await post('client-request-documents',{documents:[pdf],submission},d);
   assert.equal(row.details.timeline.length,1);
   assert.equal(row.details.timeline[0].recipient,'Dirección de Aguas (MINAE)');
   assert.equal(row.details.timeline[0].dueDate,'2027-01-18');
   assert.equal(row.details.timeline[0].visibility,'internal');
-  assert.deepEqual(row.details.timeline[0].documentSlots,[1]);
+  assert.equal(row.details.timeline[0].documentFiles.length,1);
+  assert.equal(uploads[0].method,'POST');
+  assert.equal(Buffer.from(uploads[0].bytes).toString(),Buffer.from(pdf.value,'base64').toString());
   await assert.rejects(post('client-request-documents',{documents:[png],submission:{...submission,dueDate:'2026-12-17'}},d),{status:400});
   assert.equal(row.details.timeline.length,1);
 });
@@ -96,6 +110,13 @@ test('six document slots are retained and a seventh is rejected',async()=>{
   await assert.rejects(post('client-request-documents',{documents:[{...pdf,slot:7}]},d),{status:400});
   const file=await clientRequests('client-request-file',new Request('https://example.test/api/client-request-file?id='+id+'&document=negativa-6'),d);
   assert.equal(file.status,200);
+});
+
+test('a legacy document linked to a past management action cannot be replaced or removed',async()=>{
+  const row={kind:'negativa',details:{documentSlots:[1],timeline:[{id:'old-step',documentSlot:1}]},attachment:JSON.stringify([pdf]),attachment_type:'star-water/negative-documents'};
+  const d=deps(async(_route,options)=>{assert.notEqual(options?.method,'PATCH');return [row];});
+  await assert.rejects(post('client-request-documents',{documents:[pdf]},d),{status:409});
+  await assert.rejects(post('client-request-document-remove',{slot:1},d),{status:409});
 });
 
 test('the administrator corrects the case without losing attachments or its internal identity',async()=>{

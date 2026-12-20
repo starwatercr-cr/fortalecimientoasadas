@@ -148,7 +148,7 @@ async function dispatch(request,authorize=authorizeToken){
    if(api.startsWith('advisory-proposal-'))return await advisoryProposals(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError});
    if(api.startsWith('business-'))return await starwaterBusiness(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError});
    if(api.startsWith('study-'))return await technicalStudies(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError,profileStorage:(method,object,bytes,type)=>teamStorage(method,object,bytes,type,'asada-profile-private')});
-   if(api.startsWith('client-request-'))return await clientRequests(api,request,{sb,owner:()=>owner(request,authorized),body,uuid,json,PublicError});
+   if(api.startsWith('client-request-'))return await clientRequests(api,request,{sb,owner:()=>owner(request,authorized),body,uuid,json,PublicError,storage:(method,path,bytes,type)=>teamStorage(method,path,bytes,type,'star-water-negative-cases-private')});
    if(api.startsWith('usage-'))return await usageAPI(api,request,{sb,authorized,sessionToken,body,uuid,json,PublicError});
    const moduleAPI=/^(availability|plans|anc|abonados|profile|arrears|warehouse|flow|ops|team|assembly|panel|access|water-semester|project-execution)-/.test(api);
    if(moduleAPI){const who=await authorized(sessionToken(request));if(who.termsPending)throw new PublicError(428,'Lea y acepte las condiciones de la prueba antes de continuar.');if(!externalAllowed(who,api,true,request.method))throw new PublicError(403,'Esta área o acción no está autorizada para su acceso externo.');}

@@ -40,7 +40,9 @@ const emptyNotice=archiveFolder?'No hay solicitudes archivadas.':'No hay solicit
 let offset=0, selected=null;
 
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const formatDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.slice(8,10)+'/'+value.slice(5,7)+'/'+value.slice(0,4):value||'';
 function caseReference(row){
+  if(row.kind==='negativa'&&row.details?.caseReference)return row.details.caseReference;
   const phone=String(row.details?.phone||'').replace(/\D/g,'');
   return row.kind==='negativa'&&phone?'SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone):'6009-'+row.case_number;
 }
@@ -72,7 +74,7 @@ function add(row){
   const title=document.createElement('strong'), meta=document.createElement('span'), badge=document.createElement('span');
   title.textContent=row.details?.asadaName||row.details?.name||types[row.kind];
   meta.className='requests-entry-meta';
-  meta.textContent=caseReference(row)+' · '+types[row.kind];
+  meta.textContent=caseReference(row)+' · '+types[row.kind]+' · Actualizado '+new Date(row.updated_at||row.created_at).toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica'});
   badge.className='requests-badge';
   setBadge(badge,row.status);
   button.append(title,meta,badge);
@@ -82,9 +84,14 @@ function add(row){
   entries.push(entry);
   button.addEventListener('click',()=>select(entry,true));
 }
+let searchTimer,loadGeneration=0;
 search.addEventListener('input',()=>{
-  const found=filter();
-  notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':emptyNotice;
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>{
+    loadGeneration++;entries.length=0;selected=null;offset=0;list.replaceChildren();
+    detail.replaceChildren(placeholder);placeholder.hidden=false;
+    load();
+  },250);
 });
 
 async function api(action, input){
@@ -299,7 +306,7 @@ function setupPayments(section,row){
     const item=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('p'),download=document.createElement('button');
     item.className='requests-payment-item';title.textContent=payment.number+(payment.voidedAt?' · ANULADO':'');
     const amount=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(payment.amount));
-    meta.textContent=payment.date+' · '+(payment.currency==='USD'?'$':'₡')+amount+' · '+payment.concept+' · '+payment.payer;
+    meta.textContent=formatDate(payment.date)+' · '+(payment.currency==='USD'?'$':'₡')+amount+' · '+payment.concept+' · '+payment.payer;
     download.type='button';download.className='button outline';download.textContent='Descargar comprobante PDF ↓';
     download.addEventListener('click',async()=>{
       download.disabled=true;
@@ -526,6 +533,12 @@ function render(entry){
     details.append(term,description);
   }
   if(row.kind==='negativa'){
+    const jump=document.createElement('nav');jump.className='requests-section-nav';jump.setAttribute('aria-label','Secciones del expediente');
+    for(const [label,selector] of [['Datos','.requests-detail-section'],['Comprobantes','[data-payments]'],['Historial','[data-timeline]'],['Documentos','[data-negative-documents]']]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      button.addEventListener('click',()=>article.querySelector(selector).scrollIntoView({behavior:'smooth',block:'start'}));jump.append(button);
+    }
+    article.querySelector('.requests-detail-section').before(jump);
     const editor=article.querySelector('[data-edit-case]'),editForm=editor.querySelector('[data-edit-form]');
     editor.hidden=false;
     for(const name of ['name','phone','email','location','ownerName','ownerIdentification','operator','responseDate','reason','description']){
@@ -695,26 +708,31 @@ function setupTimeline(article,row){
   });
   const steps=Array.isArray(row.details?.timeline)?row.details.timeline:[];
   const deadlineList=section.querySelector('[data-deadline-list]');
-  const pending=steps.filter(step=>step.dueDate&&!step.completedAt&&step.dueDate<=today).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
-  deadlineList.textContent=pending.length?pending.length+' plazo(s) por atender: '+pending.map(step=>step.title+' ('+step.dueDate+')').join('; '):'No hay plazos vencidos ni de hoy en este expediente.';
+  const pending=steps.filter(step=>step.dueDate&&!step.completedAt&&!step.voidedAt&&step.dueDate<=today).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  deadlineList.textContent=pending.length?pending.length+' plazo(s) por atender: '+pending.map(step=>step.title+' ('+formatDate(step.dueDate)+')').join('; '):'No hay plazos vencidos ni de hoy en este expediente.';
   deadlineList.className=pending.length?'requests-deadline-alert':'requests-hint';
   for(const step of [...steps].sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)))){
     const li=document.createElement('li'),heading=document.createElement('strong'),meta=document.createElement('p'),note=document.createElement('p');
-    heading.textContent=step.title;meta.textContent=step.date+(step.dueDate?' · seguimiento: '+step.dueDate:'')+(step.completedAt?' · atendido':'')+(step.visibility==='internal'?' · interno':' · visible para el cliente');
+    heading.textContent=step.title+(step.voidedAt?' · ANULADA':'');meta.textContent=formatDate(step.date)+(step.dueDate?' · seguimiento: '+formatDate(step.dueDate):'')+(step.completedAt?' · atendido':'')+(step.visibility==='internal'?' · interno':' · visible para el cliente');
     note.textContent=step.note||'';li.append(heading,meta,note);
+    if(step.voidedAt){const reason=document.createElement('p');reason.textContent='Anulada: '+(step.voidReason||'Sin motivo registrado');li.append(reason);}
     if(step.documentName){
       const file=document.createElement('p');file.textContent='Remitido a '+step.recipient+' · '+step.documentName;li.append(file);
-      if((row.details?.documentSlots||[]).includes(step.documentSlot)){
+      if(step.documentPath){const link=document.createElement('a');link.href='/api/client-request-history-file?id='+encodeURIComponent(row.id)+'&step='+encodeURIComponent(step.id);link.textContent='Descargar documento remitido ↗';li.append(link);}
+      else if((row.details?.documentSlots||[]).includes(step.documentSlot)){
         const link=document.createElement('a');link.href='/api/client-request-file?document=negativa-'+step.documentSlot+'&id='+encodeURIComponent(row.id);
-        link.textContent='Descargar archivo actual del expediente ↗';li.append(link);
+        link.textContent='Descargar archivo conservado en el expediente ↗';li.append(link);
       }
     }
-    for(const [action,label] of [['complete',step.completedAt?'Reabrir plazo':'Marcar atendido'],['remove','Quitar gestión']]){
+    for(const file of step.documentFiles||[]){const link=document.createElement('a');link.href='/api/client-request-history-file?id='+encodeURIComponent(row.id)+'&step='+encodeURIComponent(step.id)+'&path='+encodeURIComponent(file.path);link.textContent='Descargar '+file.name+' ↗';li.append(link);}
+    if(step.voidedAt){list.append(li);continue;}
+    for(const [action,label] of [['complete',step.completedAt?'Reabrir plazo':'Marcar atendido'],['void','Anular gestión']]){
       const button=document.createElement('button');button.type='button';button.className='button outline';button.textContent=label;
       button.addEventListener('click',async()=>{
-        if(action==='remove'&&!confirm('¿Quitar esta gestión del historial?'))return;
+        const reason=action==='void'?prompt('Motivo de anulación de esta gestión:'):'';
+        if(action==='void'&&!reason?.trim())return;
         button.disabled=true;
-        try{await api('timeline?id='+encodeURIComponent(row.id),{action,stepId:step.id});location.reload();}catch(error){section.querySelector('[data-timeline-form] [role=status]').textContent=error.message;button.disabled=false;}
+        try{await api('timeline?id='+encodeURIComponent(row.id),{action,stepId:step.id,reason:reason?.trim()});location.reload();}catch(error){section.querySelector('[data-timeline-form] [role=status]').textContent=error.message;button.disabled=false;}
       });li.append(button);
     }
     list.append(li);
@@ -745,19 +763,22 @@ function setupTimeline(article,row){
 }
 
 async function load(){
+  const generation=loadGeneration;
   more.disabled=true;
   notice.textContent='Cargando solicitudes…';
   try{
-    const query=requested?'id='+encodeURIComponent(requested):'offset='+offset+(serviceFilter?'&kind='+serviceFilter:'')+(archiveFolder?'&folder=archive':'');
+    const q=normalize(search.value);
+    const query=requested&&!q?'id='+encodeURIComponent(requested):'offset='+offset+(serviceFilter?'&kind='+serviceFilter:'')+(archiveFolder?'&folder=archive':'')+(q?'&q='+encodeURIComponent(q):'');
     const result=await api('list?'+query);
+    if(generation!==loadGeneration)return;
     for(const row of result.rows) add(row);
-    const found=filter();
-    if(!selected && found) select(entries.find(entry=>!entry.item.hidden));
-    notice.textContent=found?'':entries.length?'No hay coincidencias en la lista.':emptyNotice;
+    const found=entries.length>0;
+    if(!selected && found) select(entries[0]);
+    notice.textContent=found?'':q?'No hay coincidencias en los expedientes.':emptyNotice;
     more.hidden=result.next===null;
     offset=result.next;
-  }catch(error){notice.textContent=error.message;}
-  finally{more.disabled=false;}
+  }catch(error){if(generation===loadGeneration)notice.textContent=error.message;}
+  finally{if(generation===loadGeneration)more.disabled=false;}
 }
 more.addEventListener('click',load);
 load();
@@ -779,7 +800,7 @@ api('deadlines').then(({followups})=>{
         const li=document.createElement('li'),link=document.createElement('a');
         link.href='/solicitudes-clientes.html?caso='+encodeURIComponent(item.id);
         const phone=String(item.phone).replace(/\D/g,'').replace(/^506(?=\d{8}$)/,'');
-        link.textContent=(phone?'SW-'+phone+' · ':'')+item.title+' · '+item.dueDate;
+        link.textContent=(item.reference||'SW-'+phone)+' · '+item.title+' · '+formatDate(item.dueDate);
         li.append(link);list.append(li);
       }
       content.append(list);
