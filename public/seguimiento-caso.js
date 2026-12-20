@@ -12,6 +12,30 @@
       title.textContent=step.title;meta.textContent=step.date+(step.dueDate?' · fecha de seguimiento: '+step.dueDate:'')+(step.completed?' · atendido':'');note.textContent=step.note||'';li.append(title,meta,note);list.append(li);
     }
     if(!record.steps.length)list.textContent='Todavía no hay avances publicados.';
+    const payments=Array.isArray(record.payments)?record.payments:[];
+    if(payments.length){
+      const section=document.getElementById('case-payments'),paymentList=document.getElementById('case-payment-list');
+      const amount=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2});
+      const field=(item,label,value)=>{const line=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label+': ';line.append(strong,document.createTextNode(value||'—'));item.append(line);};
+      for(const payment of [...payments].reverse()){
+        const item=document.createElement('article'),heading=document.createElement('h3'),button=document.createElement('button');
+        item.className='requests-payment-item client-payment';heading.textContent='Star Water Ingeniería S.A. · '+payment.number+(payment.voided?' · ANULADO':'');item.append(heading);
+        field(item,'Fecha del pago',payment.date);
+        field(item,'Recibido de',payment.payer);
+        field(item,'Monto recibido',(payment.currency==='USD'?'$':'₡')+amount.format(Number(payment.amount))+' '+payment.currency);
+        field(item,'Medio de pago',payment.method);
+        if(payment.reference)field(item,'Referencia',payment.reference);
+        field(item,'Concepto',payment.concept);
+        if(!payment.voided){
+          button.type='button';button.className='button outline';button.textContent='Imprimir o guardar como PDF';
+          button.addEventListener('click',()=>{document.body.classList.add('receipt-print');item.classList.add('receipt-selected');window.print();});
+          item.append(button);
+        }
+        paymentList.append(item);
+      }
+      window.addEventListener('afterprint',()=>{document.body.classList.remove('receipt-print');paymentList.querySelectorAll('.receipt-selected').forEach(item=>item.classList.remove('receipt-selected'));});
+      section.hidden=false;
+    }
     message.hidden=true;content.hidden=false;
   }catch(error){message.textContent=error.message;}
 })();

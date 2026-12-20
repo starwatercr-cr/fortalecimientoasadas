@@ -1,5 +1,5 @@
-import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {suggestedDueDate,dueFollowups,openFollowups} from './negative-followup.mjs';
+import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+import {suggestedDueDate,dueFollowups,openFollowups,costaRicaToday} from './negative-followup.mjs';
 const route = '/rest/v1/client_requests';
 const kinds = {disponibilidad:'Disponibilidad de agua', negativa:'Negativa de agua', proyecto:'Proyecto de agua', fuente:'Inscripción de fuente o concesión', poa:'POA y presupuesto', sello:'Sello Regulatorio de Calidad'};
 const statuses = ['Nuevo','En revisión','Pendiente de información','Cerrado'];
@@ -41,7 +41,8 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     const expected=/^[a-f0-9]{64}$/.test(stored||'')?Buffer.from(stored,'hex'):Buffer.alloc(32);
     if(!stored||!timingSafeEqual(received,expected))throw new PublicError(404,'Enlace no disponible.');
     const steps=(Array.isArray(row.details.timeline)?row.details.timeline:[]).filter(step=>step.visibility==='client').map(({date,title,note,dueDate,completedAt})=>({date,title,note,dueDate,completed:!!completedAt}));
-    return json({status:row.status,createdAt:row.created_at,steps});
+    const payments=(Array.isArray(row.details.payments)?row.details.payments:[]).map(({id,number,date,amount,currency,method,concept,payer,reference,voidedAt})=>({id,number,date,amount,currency,method,concept,payer,reference,voided:!!voidedAt}));
+    return json({status:row.status,createdAt:row.created_at,steps,payments});
   }
   if (['client-request-submit','client-request-create'].includes(api) && request.method==='POST') {
     const internal=api==='client-request-create';
@@ -128,6 +129,30 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     return json({rows:rows.slice(0,limit),next:rows.length>limit?offset+limit:null});
   }
   if (!uuid(id)) throw new PublicError(400,'Número de caso inválido.');
+  if(api==='client-request-payment'&&request.method==='POST'){
+    const input=await body(request,3000);
+    const [row]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=case_number,details');
+    if(!row)throw new PublicError(404,'Expediente no encontrado.');
+    const payments=Array.isArray(row.details.payments)?row.details.payments:[];
+    const clean=(key,max)=>typeof input?.[key]==='string'?input[key].trim().slice(0,max):'';
+    let next,payment;
+    if(input?.action==='void'){
+      const paymentId=clean('paymentId',36),reason=clean('reason',300);
+      if(!uuid(paymentId)||!reason||!payments.some(item=>item.id===paymentId&&!item.voidedAt))throw new PublicError(400,'Indique el comprobante vigente y el motivo de anulación.');
+      next=payments.map(item=>item.id===paymentId?{...item,voidedAt:new Date().toISOString(),voidReason:reason}:item);
+    }else if(input?.action==='add'){
+      const date=clean('date',10),amount=clean('amount',20),currency=clean('currency',3),method=clean('method',30),concept=clean('concept',180),payer=clean('payer',140),reference=clean('reference',100);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!suggestedDueDate(date,'month')||date>costaRicaToday()||
+        !/^[1-9]\d{0,9}(?:\.\d{1,2})?$/.test(amount)||!['CRC','USD'].includes(currency)||
+        !['SINPE Móvil','Transferencia','Efectivo','Tarjeta','Otro'].includes(method)||!concept||!payer||payments.length>=100)
+        throw new PublicError(400,'Revise la fecha, el monto, la moneda, la forma de pago, el concepto y quién pagó.');
+      payment={id:randomUUID(),number:'SW-'+String(row.case_number).padStart(5,'0')+'-P'+String(payments.length+1).padStart(2,'0'),date,amount,currency,method,concept,payer,reference,createdAt:new Date().toISOString(),voidedAt:null};
+      next=[...payments,payment];
+    }else throw new PublicError(400,'Acción inválida.');
+    const [saved]=await sb(route+'?id=eq.'+id+'&kind=eq.negativa&select=id',{method:'PATCH',prefer:'return=representation',body:{details:{...row.details,payments:next}}});
+    if(!saved)throw new PublicError(404,'Expediente no encontrado.');
+    return json({ok:true,payment});
+  }
   if(api==='client-request-access'&&request.method==='POST'){
     const input=await body(request,1000);
     if(typeof input.enabled!=='boolean')throw new PublicError(400,'Indique si desea habilitar el enlace.');
@@ -149,7 +174,7 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
     let next,files;
     if(action==='complete'||action==='remove'){
       if(hasDocument)throw new PublicError(400,'No adjunte un archivo al cambiar una gestión anterior.');
-      if(!uuid(stepId)||!timeline.some(step=>step.id===stepId))throw new PublicError(404,'Gestión no encontrada.');
+      if(!(uuid(stepId)||/^[a-f0-9]{32}$/.test(stepId))||!timeline.some(step=>step.id===stepId))throw new PublicError(404,'Gestión no encontrada.');
       next=action==='remove'?timeline.filter(step=>step.id!==stepId):timeline.map(step=>step.id===stepId?{...step,completedAt:step.completedAt?null:new Date().toISOString()}:step);
     }else if(action==='add'){
       const date=clean('date',10),title=clean('title',150),note=clean('note',2000),term=clean('term',20),dueDate=clean('dueDate',10),visibility=clean('visibility',10);

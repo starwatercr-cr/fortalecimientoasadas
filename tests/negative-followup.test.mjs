@@ -26,8 +26,11 @@ test('only admin can record an action and client access excludes private details
   await assert.rejects(post('client-request-timeline',action,deps(storage,async()=>{throw new PublicError(403,'No autorizado');})),{status:403});
   assert.equal((await post('client-request-timeline',action,deps(storage))).status,200);
   const access=await (await post('client-request-access',{enabled:true},deps(storage))).json();
+  row.details.payments=[{id:'pay-1',number:'SW-00025-P01',date:'2026-12-18',amount:'24750.00',currency:'CRC',method:'SINPE Móvil',payer:'Cliente',concept:'Primer abono',reference:'123456',voidReason:'Privado'}];
   const view=await (await post('client-request-public-view',{id,token:access.token},deps(storage,async()=>{throw Error('Should be public');}))).json();
   assert.equal(view.steps[0].title,'Nota enviada');
+  assert.equal(view.payments[0].number,'SW-00025-P01');
+  assert(!JSON.stringify(view).includes('Privado'));
   assert(!JSON.stringify(view).includes('88881234'));
   assert(!JSON.stringify(view).includes('Persona privada'));
   await post('client-request-access',{enabled:false},deps(storage));

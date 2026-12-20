@@ -261,6 +261,76 @@ function makeNegativeReport(row,mode,{jsPDF,fonts,logo}){
   return doc;
 }
 
+function makePaymentReceipt(row,payment,{jsPDF,fonts,logo}){
+  const doc=new jsPDF({format:'a4',unit:'mm',compress:true,putOnlyUsedFonts:true});
+  for(const [style,key] of [['normal','regular'],['bold','semibold']]){
+    const file='SW-payment-'+style+'.ttf';doc.addFileToVFS(file,fonts[key]);doc.addFont(file,'SWPayment',style);
+  }
+  const text=(value,x,y,size=10,bold=false,color=[20,55,70])=>{doc.setFont('SWPayment',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value||''),x,y);};
+  const amount=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(payment.amount));
+  const date=value=>{const [year,month,day]=String(value||'').split('-');return day&&month&&year?day+'/'+month+'/'+year:'';};
+  doc.setFillColor(14,53,64);doc.rect(0,0,210,37,'F');doc.addImage(logo,'PNG',18,10,53,53*128/452);
+  text('COMPROBANTE DE PAGO',18,57,17,true);
+  text(payment.number,18,66,11,true,[8,110,115]);
+  if(payment.voidedAt){doc.setTextColor(150,45,40);doc.setFont('SWPayment','bold');doc.setFontSize(25);doc.text('ANULADO',192,57,{align:'right'});}
+  doc.setDrawColor(205,225,228);doc.line(18,75,192,75);
+  const field=(label,value,y)=>{text(label,18,y,9,true,[75,101,113]);const lines=doc.splitTextToSize(String(value||'—'),110);text(lines[0],82,y,10);if(lines.length>1){doc.setFont('SWPayment','normal');doc.text(lines.slice(1),82,y+5);}return y+Math.max(13,lines.length*6+7);};
+  let y=89;
+  y=field('Fecha del pago',date(payment.date),y);
+  y=field('Recibido de',payment.payer,y);
+  y=field('Monto recibido',(payment.currency==='USD'?'$':'₡')+amount+' '+payment.currency,y);
+  y=field('Medio de pago',payment.method,y);
+  if(payment.reference)y=field('Referencia',payment.reference,y);
+  y=field('Concepto',payment.concept,y);
+  y=field('Expediente',caseReference(row),y);
+  doc.setDrawColor(205,225,228);doc.line(18,Math.max(y+3,214),192,Math.max(y+3,214));
+  text('Registrado por Star Water Ingeniería S.A.',18,Math.max(y+13,224),9);
+  text('Conserve este comprobante como respaldo del pago registrado.',18,Math.max(y+20,231),9,false,[75,101,113]);
+  doc.setProperties({title:'Comprobante de pago '+payment.number,author:'Star Water'});
+  return doc;
+}
+
+function setupPayments(section,row){
+  section.hidden=false;
+  const list=section.querySelector('[data-payment-list]');
+  const payments=Array.isArray(row.details?.payments)?row.details.payments:[];
+  if(!payments.length)list.textContent='Todavía no hay pagos registrados en este expediente.';
+  for(const payment of [...payments].reverse()){
+    const item=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('p'),download=document.createElement('button');
+    item.className='requests-payment-item';title.textContent=payment.number+(payment.voidedAt?' · ANULADO':'');
+    const amount=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(payment.amount));
+    meta.textContent=payment.date+' · '+(payment.currency==='USD'?'$':'₡')+amount+' · '+payment.concept+' · '+payment.payer;
+    download.type='button';download.className='button outline';download.textContent='Descargar comprobante PDF ↓';
+    download.addEventListener('click',async()=>{
+      download.disabled=true;
+      try{makePaymentReceipt(row,payment,await getReportAssets()).save('Comprobante_'+payment.number+'.pdf');}
+      catch(error){window.alert(error.message||'No se pudo preparar el comprobante.');}
+      finally{download.disabled=false;}
+    });
+    item.append(title,meta,download);
+    if(!payment.voidedAt){
+      const voidButton=document.createElement('button');voidButton.type='button';voidButton.className='button outline';voidButton.textContent='Anular registro';
+      voidButton.addEventListener('click',async()=>{
+        const reason=window.prompt('Motivo de anulación del comprobante '+payment.number+':');
+        if(!reason?.trim())return;
+        voidButton.disabled=true;
+        try{await api('payment?id='+encodeURIComponent(row.id),{action:'void',paymentId:payment.id,reason:reason.trim()});location.reload();}
+        catch(error){window.alert(error.message);voidButton.disabled=false;}
+      });item.append(voidButton);
+    }
+    list.append(item);
+  }
+  const form=section.querySelector('[data-payment-form]');
+  form.elements.date.value=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  form.elements.payer.value=row.details?.name||'';
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
+    button.disabled=true;status.textContent='Guardando pago…';
+    try{await api('payment?id='+encodeURIComponent(row.id),{action:'add',...Object.fromEntries(new FormData(form))});location.reload();}
+    catch(error){status.textContent=error.message;button.disabled=false;}
+  });
+}
+
 function enableNegativeReport(section,row){
   section.hidden=false;
   const status=section.querySelector('[role="status"]');
@@ -497,6 +567,7 @@ function render(entry){
   }
   if(row.kind==='negativa'){
     enableNegativeReport(article.querySelector('[data-negative-report]'),row);
+    setupPayments(article.querySelector('[data-payments]'),row);
     setupTimeline(article,row);
     const documentsForm=article.querySelector('[data-negative-documents]');
     documentsForm.hidden=false;
