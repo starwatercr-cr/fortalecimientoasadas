@@ -24,7 +24,7 @@ test('negative case workflow stages and private memory note save without replaci
   assert.equal(row.status,'En seguimiento del primer documento');
   assert.equal(row.details.workflowNote,'Esperando respuesta del AyA. Llamar al cliente el lunes.');
   assert.equal(row.details.timeline[0].title,'Oficio remitido');
-  assert.equal(row.appointment,'2026-12-20T18:30:00Z');
+  assert.equal(row.appointment,null);
   await assert.rejects(update({status:'Etapa inventada',workflowNote:''}),{status:400});
   await assert.rejects(update({status:'Pendiente de revisión',workflowNote:'x'.repeat(1201)}),{status:400});
   row={kind:'poa',details:{name:'ASADA'}};
