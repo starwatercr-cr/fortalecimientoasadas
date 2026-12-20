@@ -675,16 +675,6 @@ function render(entry){
     });
   }
   const form=article.querySelector('[data-followup]');
-  const noteField=form.querySelector('[data-workflow-note]');
-  const savedNote=form.querySelector('[data-workflow-saved]');
-  let editingNote=false;
-  const showWorkflowNote=()=>{
-    const value=row.details?.workflowNote||'';
-    savedNote.hidden=!value||editingNote;
-    savedNote.querySelector('[data-workflow-saved-text]').textContent=value;
-    noteField.hidden=Boolean(value)&&!editingNote;
-    if(!editingNote)form.elements.workflowNote.value='';
-  };
   if(row.kind==='negativa'){
     const statusSelect=form.elements.status;
     const closing=[...statusSelect.options].find(option=>option.value==='Cerrado');
@@ -692,13 +682,8 @@ function render(entry){
       const option=document.createElement('option');option.value=stage;option.textContent=stage;
       closing.before(option);
     }
-    showWorkflowNote();
-    savedNote.querySelector('[data-workflow-edit]').addEventListener('click',()=>{
-      editingNote=true;
-      form.elements.workflowNote.value=row.details?.workflowNote||'';
-      showWorkflowNote();
-      form.elements.workflowNote.focus();
-    });
+    form.querySelector('[data-workflow-note]').hidden=false;
+    form.elements.workflowNote.value=row.details?.workflowNote||'';
   }
   const archive=form.querySelector('[data-archive]'), remove=form.querySelector('[data-delete]');
   const save=form.querySelector('button[type="submit"]'), message=form.querySelector('[role=status]');
@@ -743,18 +728,16 @@ function render(entry){
     try{
       const data=Object.fromEntries(new FormData(form));
       if(data.appointment) data.appointment+=':00-06:00';
-      if(row.kind==='negativa')data.workflowNote=editingNote||!row.details?.workflowNote?form.elements.workflowNote.value.trim():row.details.workflowNote;
       await api('update?id='+encodeURIComponent(row.id),data);
       row.status=data.status;
       if(row.kind!=='negativa')row.appointment=data.appointment||null;
       if(row.kind==='negativa'){
-        row.details.workflowNote=data.workflowNote;
-        editingNote=false;
-        showWorkflowNote();
+        row.details.workflowNote=data.workflowNote.trim();
+        form.elements.workflowNote.value=row.details.workflowNote;
       }
       setBadge(entry.badge,data.status);
       setBadge(badge,data.status);
-      message.textContent=row.kind==='negativa'&&data.workflowNote?'Cambios guardados. La nota interna aparece arriba.':'Cambios guardados.';
+      message.textContent='Cambios guardados.';
     }catch(error){message.textContent=error.message;}
     finally{setBusy(false);}
   });
