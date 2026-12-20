@@ -295,7 +295,7 @@ function setupPayments(section,row){
   const list=section.querySelector('[data-payment-list]');
   const payments=Array.isArray(row.details?.payments)?row.details.payments:[];
   if(!payments.length)list.textContent='Todavía no hay pagos registrados en este expediente.';
-  for(const payment of [...payments].reverse()){
+  const addPaymentToList=payment=>{
     const item=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('p'),download=document.createElement('button');
     item.className='requests-payment-item';title.textContent=payment.number+(payment.voidedAt?' · ANULADO':'');
     const amount=new Intl.NumberFormat('es-CR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(payment.amount));
@@ -318,16 +318,32 @@ function setupPayments(section,row){
         catch(error){window.alert(error.message);voidButton.disabled=false;}
       });item.append(voidButton);
     }
-    list.append(item);
-  }
+    list.prepend(item);
+    return download;
+  };
+  for(const payment of payments)addPaymentToList(payment);
   const form=section.querySelector('[data-payment-form]');
   form.elements.date.value=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   form.elements.payer.value=row.details?.name||'';
   form.addEventListener('submit',async event=>{
-    event.preventDefault();const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
+    event.preventDefault();const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]'),notice=section.querySelector('[data-payment-notice]');
     button.disabled=true;status.textContent='Guardando pago…';
-    try{await api('payment?id='+encodeURIComponent(row.id),{action:'add',...Object.fromEntries(new FormData(form))});location.reload();}
-    catch(error){status.textContent=error.message;button.disabled=false;}
+    try{
+      const {payment}=await api('payment?id='+encodeURIComponent(row.id),{action:'add',...Object.fromEntries(new FormData(form))});
+      if(!Array.isArray(row.details.payments))row.details.payments=[];
+      row.details.payments.push(payment);
+      if(row.details.payments.length===1)list.textContent='';
+      const download=addPaymentToList(payment);
+      form.reset();section.querySelector('details').open=false;
+      form.elements.date.value=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      form.elements.payer.value=row.details?.name||'';
+      notice.textContent='Pago guardado. Descargue el PDF de '+payment.number+' para enviarlo al cliente.';
+      status.textContent='';
+      download.focus();
+      try{makePaymentReceipt(row,payment,await getReportAssets()).save('Comprobante_'+payment.number+'.pdf');notice.textContent='Pago guardado y PDF descargado. Puede enviarlo al cliente por WhatsApp.';}
+      catch(error){notice.textContent='Pago guardado. Use «Descargar comprobante PDF» para preparar el archivo.';}
+    }catch(error){status.textContent=error.message;}
+    finally{button.disabled=false;}
   });
 }
 
@@ -567,7 +583,12 @@ function render(entry){
   }
   if(row.kind==='negativa'){
     enableNegativeReport(article.querySelector('[data-negative-report]'),row);
-    setupPayments(article.querySelector('[data-payments]'),row);
+    const paymentSection=article.querySelector('[data-payments]');
+    setupPayments(paymentSection,row);
+    const paymentShortcut=document.createElement('button');
+    paymentShortcut.type='button';paymentShortcut.className='button primary requests-payment-shortcut';paymentShortcut.textContent='Generar comprobante de pago';
+    paymentShortcut.addEventListener('click',()=>{paymentSection.querySelector('details').open=true;paymentSection.scrollIntoView({behavior:'smooth',block:'start'});paymentSection.querySelector('[name=amount]').focus({preventScroll:true});});
+    article.querySelector('.requests-detail-heading').append(paymentShortcut);
     setupTimeline(article,row);
     const documentsForm=article.querySelector('[data-negative-documents]');
     documentsForm.hidden=false;

@@ -166,6 +166,9 @@ test('full PDF includes the case details while the shareable summary omits perso
   assert(summary.includes('falta de caudal'));
   assert(!summary.includes('privado@example.test'));
   assert(!summary.includes('123456789'));
+  const receipt=ctx.makePaymentReceipt(row,{number:'SW-00025-P01',date:'2026-12-18',payer:'Persona de prueba',amount:'24750.00',currency:'CRC',method:'SINPE Móvil',reference:'123456',concept:'Primer abono'}, {...assets,jsPDF:ctx.jspdf.jsPDF});
+  assert.equal(Buffer.from(receipt.output('arraybuffer')).subarray(0,4).toString(),'%PDF');
+  assert.equal(receipt.getNumberOfPages(),1);
   const long={...row,details:{...row.details,description:'Detalle de seguimiento y revisión. '.repeat(100)}};
   const paginated=ctx.makeNegativeReport(long,'full',{...assets,jsPDF:ctx.jspdf.jsPDF});
   assert(paginated.getNumberOfPages()>1);
