@@ -514,6 +514,56 @@ function makePoaProposal(row,{jsPDF,fonts,currencyFont,logo}){
   return doc;
 }
 
+function setupCaseSections(article,row){
+  const sections=[
+    ['resumen','Resumen',['.requests-detail-section','[data-edit-case]','[data-negative-report]']],
+    ['gestiones','Gestiones y plazos',['[data-timeline]']],
+    ['documentos','Documentos',['.requests-documents','[data-negative-documents]']],
+    ['pagos','Pagos',['[data-payments]']],
+    ['estado','Estado',['[data-followup]']]
+  ];
+  const tabs=document.createElement('div');
+  tabs.className='requests-case-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones del expediente');
+  const panels=document.createElement('div');panels.className='requests-case-panels';
+  const controls=sections.map(([key,label,selectors])=>{
+    const tab=document.createElement('button');tab.type='button';tab.id='case-tab-'+key;
+    tab.className='requests-case-tab';tab.setAttribute('role','tab');tab.textContent=label;
+    const panel=document.createElement('div');panel.id='case-panel-'+key;panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',tab.id);panel.className='requests-case-panel';
+    tab.setAttribute('aria-controls',panel.id);
+    for(const selector of selectors){const element=article.querySelector(selector);if(element)panel.append(element);}
+    tabs.append(tab);panels.append(panel);
+    return {key,tab,panel};
+  });
+  const storageKey='star-water-case-section-'+row.id;
+  const select=key=>{
+    const active=controls.find(control=>control.key===key)||controls[0];
+    for(const control of controls){
+      const selected=control===active;
+      control.tab.setAttribute('aria-selected',String(selected));control.tab.tabIndex=selected?0:-1;
+      control.panel.hidden=!selected;
+    }
+    try{sessionStorage.setItem(storageKey,active.key);}catch{}
+  };
+  controls.forEach((control,index)=>{
+    control.tab.addEventListener('click',()=>select(control.key));
+    control.tab.addEventListener('keydown',event=>{
+      let next;
+      if(event.key==='ArrowRight')next=(index+1)%controls.length;
+      else if(event.key==='ArrowLeft')next=(index-1+controls.length)%controls.length;
+      else if(event.key==='Home')next=0;
+      else if(event.key==='End')next=controls.length-1;
+      else return;
+      event.preventDefault();select(controls[next].key);controls[next].tab.focus();
+    });
+  });
+  article.querySelector('.requests-detail-heading').after(tabs,panels);
+  let initial='resumen';
+  try{initial=sessionStorage.getItem(storageKey)||initial;}catch{}
+  select(initial);
+  return select;
+}
+
 function render(entry){
   const {row}=entry;
   const article=document.getElementById('request').content.firstElementChild.cloneNode(true);
@@ -533,12 +583,6 @@ function render(entry){
     details.append(term,description);
   }
   if(row.kind==='negativa'){
-    const jump=document.createElement('nav');jump.className='requests-section-nav';jump.setAttribute('aria-label','Secciones del expediente');
-    for(const [label,selector] of [['Datos','.requests-detail-section'],['Comprobantes','[data-payments]'],['Historial','[data-timeline]'],['Documentos','[data-negative-documents]']]){
-      const button=document.createElement('button');button.type='button';button.textContent=label;
-      button.addEventListener('click',()=>article.querySelector(selector).scrollIntoView({behavior:'smooth',block:'start'}));jump.append(button);
-    }
-    article.querySelector('.requests-detail-section').before(jump);
     const editor=article.querySelector('[data-edit-case]'),editForm=editor.querySelector('[data-edit-form]');
     editor.hidden=false;
     for(const name of ['name','phone','email','location','ownerName','ownerIdentification','operator','responseDate','reason','description']){
@@ -595,12 +639,13 @@ function render(entry){
     plan.href='/api/client-request-file?document=plano&id='+encodeURIComponent(row.id);
   }
   if(row.kind==='negativa'){
+    const selectSection=setupCaseSections(article,row);
     enableNegativeReport(article.querySelector('[data-negative-report]'),row);
     const paymentSection=article.querySelector('[data-payments]');
     setupPayments(paymentSection,row);
     const paymentShortcut=document.createElement('button');
     paymentShortcut.type='button';paymentShortcut.className='button primary requests-payment-shortcut';paymentShortcut.textContent='Generar comprobante de pago';
-    paymentShortcut.addEventListener('click',()=>{paymentSection.querySelector('details').open=true;paymentSection.scrollIntoView({behavior:'smooth',block:'start'});paymentSection.querySelector('[name=amount]').focus({preventScroll:true});});
+    paymentShortcut.addEventListener('click',()=>{selectSection('pagos');paymentSection.querySelector('details').open=true;article.querySelector('#case-tab-pagos').scrollIntoView({behavior:'smooth',block:'nearest'});paymentSection.querySelector('[name=amount]').focus({preventScroll:true});});
     article.querySelector('.requests-detail-heading').append(paymentShortcut);
     setupTimeline(article,row);
     const documentsForm=article.querySelector('[data-negative-documents]');
