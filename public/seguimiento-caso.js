@@ -5,7 +5,20 @@
   try{
     const response=await fetch('/api/client-request-public-view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:match[1],token:match[2]}),cache:'no-store'});
     if(!response.ok)throw Error('Este enlace no está disponible. Solicite uno nuevo a Star Water.');
-    const record=await response.json();document.getElementById('case-state').textContent=record.status;
+    const record=await response.json();
+    document.getElementById('case-reference').textContent=record.reference||'—';
+    document.getElementById('case-state').textContent=record.status;
+    const summary=document.getElementById('case-summary');
+    const summaryField=(label,value)=>{
+      if(!value)return;
+      const term=document.createElement('dt'),description=document.createElement('dd');
+      term.textContent=label;description.textContent=value;summary.append(term,description);
+    };
+    summaryField('Persona de contacto',record.summary?.name);
+    if(record.summary?.ownerName&&record.summary.ownerName!==record.summary.name)summaryField('Persona propietaria o sociedad',record.summary.ownerName);
+    summaryField('Ubicación de la propiedad',record.summary?.location);
+    summaryField('Entidad que respondió',record.summary?.operator);
+    if(record.createdAt)summaryField('Expediente registrado',new Date(record.createdAt).toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica',year:'numeric',month:'long',day:'numeric'}));
     const list=document.getElementById('case-steps');
     for(const step of [...record.steps].sort((a,b)=>b.date.localeCompare(a.date))){
       const li=document.createElement('li'),title=document.createElement('strong'),meta=document.createElement('p'),note=document.createElement('p');

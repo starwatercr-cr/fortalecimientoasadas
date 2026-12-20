@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import {clientRequests} from '../netlify/lib/client-requests.mjs';
 
@@ -98,6 +99,21 @@ test('inbox, archive and closed folders partition cases',async()=>{
   assert(queries[0].includes('archived_at=is.null&status=neq.Cerrado'));
   assert(queries[1].includes('archived_at=not.is.null&status=neq.Cerrado'));
   assert(queries[2].includes('status=eq.Cerrado'));
+});
+
+test('private client link shows case identity and summary without internal notes',async()=>{
+  const token='A'.repeat(43);
+  const row={case_number:25,status:'En revisión',created_at:'2026-12-18T15:00:00Z',details:{caseReference:'SW-88881234',name:'Persona cliente',ownerName:'Sociedad de prueba',location:'San Carlos',operator:'ASADA',phone:'88881234',email:'interno@example.test',workflowNote:'Nota privada',clientAccessHash:createHash('sha256').update(token).digest('hex'),timeline:[]}};
+  const d=deps(async()=>[row]);
+  const request=new Request('https://example.test/api/client-request-public-view',{method:'POST',body:JSON.stringify({id,token})});
+  const response=await clientRequests('client-request-public-view',request,d);
+  const result=await response.json();
+  assert.equal(result.reference,'SW-88881234');
+  assert.equal(result.status,'En revisión');
+  assert.deepEqual(result.summary,{name:'Persona cliente',ownerName:'Sociedad de prueba',location:'San Carlos',operator:'ASADA'});
+  assert(!JSON.stringify(result).includes('Nota privada'));
+  assert(!JSON.stringify(result).includes('interno@example.test'));
+  await assert.rejects(clientRequests('client-request-public-view',new Request('https://example.test/api/client-request-public-view',{method:'POST',body:JSON.stringify({id,token:'B'.repeat(43)})}),d),{status:404});
 });
 
 test('payments stay on the case, have unique receipt numbers and can be voided without erasure',async()=>{

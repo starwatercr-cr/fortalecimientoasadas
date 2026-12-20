@@ -47,14 +47,16 @@ export async function clientRequests(api, request, {sb, owner, body, uuid, json,
   if(api==='client-request-public-view'&&request.method==='POST'){
     const input=await body(request,1000);
     if(!uuid(input?.id)||!/^[-_A-Za-z0-9]{43}$/.test(input?.token||''))throw new PublicError(404,'Enlace no disponible.');
-    const [row]=await sb(route+'?id=eq.'+input.id+'&kind=eq.negativa&select=kind,status,details,created_at');
+    const [row]=await sb(route+'?id=eq.'+input.id+'&kind=eq.negativa&select=case_number,kind,status,details,created_at');
     const stored=row?.details?.clientAccessHash;
     const received=createHash('sha256').update(input.token).digest();
     const expected=/^[a-f0-9]{64}$/.test(stored||'')?Buffer.from(stored,'hex'):Buffer.alloc(32);
     if(!stored||!timingSafeEqual(received,expected))throw new PublicError(404,'Enlace no disponible.');
     const steps=(Array.isArray(row.details.timeline)?row.details.timeline:[]).filter(step=>step.visibility==='client').map(({date,title,note,dueDate,completedAt,voidedAt})=>({date,title,note,dueDate,completed:!!completedAt,voided:!!voidedAt}));
     const payments=(Array.isArray(row.details.payments)?row.details.payments:[]).map(({id,number,date,amount,currency,method,concept,payer,reference,voidedAt})=>({id,number,date,amount,currency,method,concept,payer,reference,voided:!!voidedAt}));
-    return json({status:row.status,createdAt:row.created_at,steps,payments});
+    const phone=String(row.details.phone||'').replace(/\D/g,'');
+    const reference=String(row.details.caseReference||'')||'SW-'+(phone.length===11&&phone.startsWith('506')?phone.slice(3):phone||row.case_number);
+    return json({reference,status:row.status,createdAt:row.created_at,summary:{name:row.details.name||'',ownerName:row.details.ownerName||'',location:row.details.location||'',operator:row.details.operator||''},steps,payments});
   }
   if (['client-request-submit','client-request-create'].includes(api) && request.method==='POST') {
     const internal=api==='client-request-create';
