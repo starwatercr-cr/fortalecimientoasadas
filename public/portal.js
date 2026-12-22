@@ -52,6 +52,7 @@
   if(!registrationInbox)return;
   const {requests}=await api('admin-registration-list');
   $('registration-count').textContent=requests.length?'('+requests.length+')':'';
+  if($('admin-pending-count'))$('admin-pending-count').textContent=String(requests.length);
   registrationInbox.innerHTML=requests.length?requests.map(x=>`<article class="portal-registration-item"><div><h3>${safe(x.asada_name)}</h3><p>Cédula jurídica: ${safe(x.legal_id)} · ${safe(x.contact_name)} · ${safe(x.role)}</p><p><a href="mailto:${encodeURIComponent(x.email)}">${safe(x.email)}</a> · ${safe(x.phone)} · ${new Date(x.created_at).toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica'})}</p></div><div class="access-options"><button class="button primary" data-registration="approve" data-id="${safe(x.id)}" type="button">Aprobar acceso</button><button class="button outline" data-registration="reject" data-id="${safe(x.id)}" type="button">Rechazar</button></div></article>`).join(''):'<p>No hay solicitudes pendientes.</p>';
  }
  registrationInbox?.addEventListener('click',async e=>{
@@ -65,6 +66,8 @@
  });
  async function loadAdmin(openId){
   const d=await api('admin-list');
+  if($('admin-total-count'))$('admin-total-count').textContent=String(d.asadas.length);
+  if($('admin-active-count'))$('admin-active-count').textContent=String(d.asadas.filter(x=>x.active&&!trialExpired(x)).length);
   const open=new Set([...adminList.querySelectorAll('details[open]')].map(x=>x.dataset.asada));
   if(openId)open.add(openId);
   const members=new Map();
@@ -76,9 +79,9 @@
    const expired=trialExpired(x),on=x.active&&!expired,trial=x.access_kind==='trial';
    const detail=trial?(expired?'Prueba vencida · Activar concede 5 días':'En prueba · vence '+new Date(x.trial_ends_at).toLocaleString('es-CR',{timeZone:'America/Costa_Rica'})):'Contratada';
    const team=members.get(x.id)||[];
-   return `<article class="water-panel">
-    <div class="portal-access-row"><div><h3>${safe(x.name)}</h3><p>${on?'Activa':'Inactiva'} · ${safe(detail)}</p></div>${accessSwitch(x.id,'asada',on,x.name)}</div>
-    ${trial?`<form data-extend-trial style="margin:12px 0"><input type="hidden" name="id" value="${safe(x.id)}"><label>Ampliar período de prueba · fecha de vencimiento<input type="date" name="date" required></label><button class="button outline" type="submit">Guardar nueva fecha</button><p role="status"></p></form>`:""}
+   return `<article class="water-panel admin-asada-card" data-name="${safe(x.name.toLowerCase())}" data-state="${on?'active':'inactive'}">
+    <div class="portal-access-row"><div><h3>${safe(x.name)}</h3><p><span class="admin-status ${on?'':'is-inactive'}">${on?'Activa':'Inactiva'}</span> ${safe(detail)}</p></div>${accessSwitch(x.id,'asada',on,x.name)}</div>
+    ${trial?`<details class="admin-trial"><summary>Gestionar período de prueba</summary><form data-extend-trial><input type="hidden" name="id" value="${safe(x.id)}"><label>Fecha de vencimiento<input type="date" name="date" required></label><button class="button outline" type="submit">Guardar nueva fecha</button><p role="status"></p></form></details>`:""}
     <details data-asada="${safe(x.id)}"${open.has(x.id)?' open':''}>
      <summary><strong>Usuarios (${team.length})</strong></summary>
      ${team.length?'<ul>'+team.map(m=>`<li><strong>${safe(m.full_name||m.email)}</strong> · ${safe(m.role)} · ${safe(m.email)}${m.active?'':' · Suspendida'}<details class="portal-user-reset"><summary>Cambiar contraseña</summary><form data-reset-user><input type="hidden" name="user" value="${safe(m.user_id)}"><label>Nueva contraseña<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><button class="button outline" type="submit">Guardar contraseña</button><p role="status" aria-live="polite"></p></form></details></li>`).join('')+'</ul>':'<p>Todavía no hay usuarios.</p>'}
@@ -95,7 +98,24 @@
     </details>
    </article>`;
   }).join('')||'<p>Aún no hay ASADAS registradas.</p>';
+  applyAdminFilters();
  }
+ function applyAdminFilters(){
+  if(!adminList||!$('admin-asada-search'))return;
+  const query=$('admin-asada-search').value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+  const state=$('admin-asada-filter').value;
+  const cards=[...adminList.querySelectorAll('.admin-asada-card')];
+  let visible=0;
+  for(const card of cards){
+   const name=card.dataset.name.normalize('NFD').replace(/\p{M}/gu,'');
+   card.hidden=Boolean(query&&!name.includes(query)||state!=='all'&&card.dataset.state!==state);
+   if(!card.hidden)visible++;
+  }
+  $('admin-list-empty').hidden=visible!==0||cards.length===0;
+  $('admin-results').textContent=cards.length?visible+' de '+cards.length+' ASADAS':'Sin ASADAS registradas';
+ }
+ $('admin-asada-search')?.addEventListener('input',applyAdminFilters);
+ $('admin-asada-filter')?.addEventListener('change',applyAdminFilters);
  let accessSaving=false;
  adminList?.addEventListener('click',async e=>{
   const btn=e.target.closest('button[data-id],button[data-convert]');
